@@ -47,6 +47,9 @@ func seed_room(path_name:String) -> bool:
 	var trail:Dictionary=World.TEA_CERAMICS.FRESH.duplicate(true)
 	trail.merge({"intro":true,"potter":true,"reused":true,"trials":{"jar":true,"fiber":true},"tea_discussed":true,"comparison_complete":true},true)
 	world.state.tea_ceramics.players[ONE]=trail
+	world.state[Revisit.STATE_KEY].claimed[ONE]=true
+	world.state.players[ONE].inventory[Revisit.TEAWARE_ITEM]=1
+	world.state.players[ONE].inventory.tea_light=1
 	return world.save()
 
 func sit(host:Session,client:Session,token:String,chair:Vector2i) -> bool:
@@ -62,6 +65,63 @@ func stand_up(host:Session,client:Session,token:String) -> bool:
 		client.input_direction(Vector2.ZERO)
 		if released:break
 	return released
+
+func tea_service(host:Session,one:Session,two:Session)->bool:
+	var service:=World.TEA_SERVICE
+	var table:=Vector2i(59,22)
+	place(host,ONE,House.COUNTER+Vector2i.DOWN)
+	place(host,TWO,table+Vector2i.LEFT)
+	if not check(await action(one,Revisit.HOUSE_DISPLAY,House.COUNTER),"Owner places the proper set at the indoor counter"):return false
+	if not check(await action(one,service.HOUSE_BREW,House.COUNTER,"light"),"Indoor counter brews a shared pot"):return false
+	if not check(await wait_for(func():return two.snapshot.get(Revisit.HOUSE_KEY,{}).get("round",{}).get("portions")==6),"The visitor sees six cups at the table"):return false
+	if not check(not await action(two,service.HOUSE_BREW,table,"light"),"A guest table can serve tea but cannot brew"):return false
+	if not check(await action(two,service.HOUSE_SIP,table),"The guest drinks at a table"):return false
+	if not check(await action(one,service.HOUSE_SIP,House.COUNTER),"The owner drinks at the counter"):return false
+	if not check(await wait_for(func():return one.snapshot.get(Revisit.HOUSE_KEY,{}).get("round",{}).get("portions")==4),"Both indoor stations draw from the same pot"):return false
+	if not check(not await action(two,service.HOUSE_SIP,table),"A guest cannot drink twice"):return false
+	if not check(host.world.save(),"The shared indoor pot saves"):return false
+	var restored:=World.new()
+	return check(restored.load_world(path) and restored.state[Revisit.HOUSE_KEY].round.portions==4,"Saved pot has four cups after both visitors drink")
+
+func freight_route(host:Session,one:Session,two:Session)->bool:
+	var route:=World.TEA_FREIGHT_ROUTE
+	var state:Dictionary=host.world.state
+	state.time=980.0
+	for token in [ONE,TWO]:
+		state.players[token].inventory.tea_light=1
+		state.players[token].inventory.tea_deep=1
+		state.players[token].inventory.fiber=2
+		place(host,token,World.TEA_CERAMICS.PACKER+Vector2i.DOWN)
+	if not check(not await action(one,route.DISPATCH,World.TEA_CERAMICS.PACKER,"1"),"A partial crate cannot be dispatched"):return false
+	for client in [one,two]:
+		for style in route.STYLES:
+			if not check(await action(client,route.LOAD,World.TEA_CERAMICS.PACKER,"1:"+style),"Both islanders can add "+style+" tea"):return false
+	if not check(await wait_for(func():return two.snapshot.get(route.KEY,{}).get("loaded",{})=={"light":2,"deep":2}),"Both clients see the combined supply"):return false
+	var projection:Dictionary=two.snapshot[route.KEY]
+	if not check(projection.mine=={"light":1,"deep":1} and not projection.has("bins") and not JSON.stringify(projection).contains(ONE),"The snapshot exposes only this contributor's quantities"):return false
+	if not check(await action(one,route.DISPATCH,World.TEA_CERAMICS.PACKER,"1"),"Dispatch seals the shared crate"):return false
+	if not check(state[route.KEY].departure==2400 and not await action(two,route.DISPATCH,World.TEA_CERAMICS.PACKER,"1"),"After 16:00 the crate waits for tomorrow and cannot be booked twice"):return false
+	if not check(host.world.save(),"Save the queued route"):return false
+	var restored:=World.new()
+	if not check(restored.load_world(path) and restored.state[route.KEY].bins.size()==2,"Reload retains both contributions and the departure"):return false
+	state.players[TWO].region="home"
+	place(host,TWO,World.TEA_CERAMICS.RECEIVER+Vector2i.DOWN)
+	if not check(await wait_for(func():return two.snapshot.get("region_id")=="home"),"The collector is now at the receiver"):return false
+	if not check(not await action(two,route.RECEIVE,World.TEA_CERAMICS.RECEIVER,"1"),"Home refuses a crate that has not arrived"):return false
+	var coins_a:=int(state.players[ONE].coins)
+	var coins_b:=int(state.players[TWO].coins)
+	one.shutdown()
+	state.time=2490.0
+	if not check(await action(two,route.RECEIVE,World.TEA_CERAMICS.RECEIVER,"1"),"Remaining islander receives the crate at the destination"):return false
+	if not check(int(state.players[ONE].coins)==coins_a+80 and int(state.players[TWO].coins)==coins_b+80,"Revenue is split by contribution even when a contributor logs off"):return false
+	if not check(await wait_for(func():return two.snapshot.get(route.KEY,{}).get("last_payment")==80)
+		and not two.snapshot[route.KEY].has("last_paid"),"The receipt shows only the player's share"):return false
+	if not check(not await action(two,route.RECEIVE,World.TEA_CERAMICS.RECEIVER,"1") and state[route.KEY].completed==1,"A stale receipt cannot pay the old crate again"):return false
+	if not check(host.world.save() and restored.load_world(path),"Save and reopen the paid crate"):return false
+	var result:Dictionary=restored.state[route.KEY]
+	return check(result.completed==1 and result.bins.is_empty()
+		and result.last_paid[ONE]==80 and int(restored.state.players[ONE].coins)==coins_a+80,
+		"Paid balance and the next empty crate are durable")
 
 func run() -> void:
 	path="user://tea-house-interior-%d.json"%OS.get_process_id()
@@ -121,6 +181,7 @@ func run() -> void:
 	if not check(not await action(one,House.SIT,first) and seat_of(host,ONE)=="","One outdoors still cannot sit after leaving"):return
 	if not check(await action(one,House.PORTAL,House.DOOR) and inside(host,ONE),"One can come back in"):return
 	await create_timer(1.05).timeout
+	if not await tea_service(host,one,two):return
 
 	# Chairs: one occupant each, two different chairs work.
 	var live_one:Vector2
@@ -157,4 +218,5 @@ func run() -> void:
 	place(host,ONE,House.EXIT+Vector2i.UP)
 	if not check(await action(one,House.PORTAL,House.EXIT) and seat_of(host,ONE)=="" and not inside(host,ONE),"Leaving releases a held seat"):return
 	if not check(seat_of(host,TWO)==seat_name(chairs[2]) and inside(host,TWO),"Two is unaffected by One leaving"):return
+	if not await freight_route(host,one,two):return
 	finish(0)

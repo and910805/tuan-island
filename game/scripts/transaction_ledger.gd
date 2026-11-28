@@ -31,11 +31,30 @@ extends RefCounted
 ## shipping, delivery, donation...). Pure self item gains (harvest, gather,
 ## fishing) are not economy transactions and are skipped, and so is pure
 ## self material spending of ROUTINE_ACTIONS (build/sow/feed).
-## Scope: request commits only (World.act + World.apply_blueprint). step()
-## settlements (market till, auto freight, conveyors, salt, livestock) and
-## value held outside coins/inventory/object items are NOT journaled yet.
+## Scope: request commits (World.act + World.apply_blueprint) plus market stall
+## settlements in step(): act market_settlement, kind sale, by = stall owner pid,
+## d.market = proceeds and sold stall stock, box [], rid derived
+## from owner pid + open day so a retried settlement cannot duplicate. Ore freight
+## tick rows (acts freight_auto_load / freight_arrive / freight_hold, d.freight
+## transit/held counters, rid from actor pid + event + ready time) are journaled by
+## step() / rest_until_dawn too. Manual freight requests (freight_load/unload/
+## dispatch/claim) journal acts freight_manual_load/unload/dispatch/claim, kind
+## transfer, d {pid:{["items"],"freight":{draft/transit/held:{ore:delta}}}}, box []
+## (builder falls back to the generic diff row if anything else changed). Other
+## step() settlements (conveyors, salt, livestock) and value held
+## outside coins/inventory/object items are still NOT journaled.
 
 const STATE_KEY := "ledger"
+const MARKET_SETTLEMENT_ACT := "market_settlement"
+const FREIGHT_LOAD_ACT := "freight_auto_load"
+const FREIGHT_ARRIVE_ACT := "freight_arrive"
+const FREIGHT_HOLD_ACT := "freight_hold"
+const FREIGHT_ACTS := [FREIGHT_LOAD_ACT, FREIGHT_ARRIVE_ACT, FREIGHT_HOLD_ACT]
+## Wire action -> journal act of manual freight rows (kind transfer, d.freight draft/transit/held buckets).
+const MANUAL_FREIGHT_ACTS := {"freight_load":"freight_manual_load","freight_unload":"freight_manual_unload","freight_dispatch":"freight_manual_dispatch","freight_claim":"freight_manual_claim"}
+const FREIGHT_BUCKETS := ["draft","transit","held"]
+const FREIGHT_REGIONS :=["mine_4","mine_5"]
+const MineFreight=preload("res://scripts/mine_freight.gd")
 const Industry=preload("res://scripts/industry.gd")
 const Shipping=preload("res://scripts/shipping.gd")
 const CropCatalog=preload("res://scripts/crop_catalog.gd")
@@ -183,6 +202,44 @@ static func diff(before: Dictionary, after: Dictionary) -> Dictionary:
 ## Builds the committed entry for one successful request, or {} when the
 ## commit is not an economy transaction. Sequence fields are set by append().
 static func committed_entry(action: String, token: String, request_id: String, before: Dictionary, after: Dictionary) -> Dictionary:
+	if MANUAL_FREIGHT_ACTS.has(action):
+		var manual: Variant = _manual_freight_entry(action, token, request_id, before, after)
+		if manual is Dictionary:return manual
+	return _generic_entry(action, token, request_id, before, after)
+
+## Freight bucket contents of one actor's job: {status: items} for draft/transit/held with items.
+static func _freight_buckets(s: Dictionary, token: String) -> Dictionary:
+	var freight: Variant = s.get("mine_freight")
+	if not freight is Dictionary or not freight.get("jobs") is Dictionary:return {}
+	var job: Variant = freight.jobs.get(token)
+	if not job is Dictionary or job.get("status") not in FREIGHT_BUCKETS or not job.get("items") is Dictionary or job.items.is_empty():return {}
+	return {job.status: job.items}
+
+## Manual freight row, or null when the generic path must decide (diff touched
+## coins / other players / boxes, or the self-check failed). {} = no row.
+static func _manual_freight_entry(action: String, token: String, request_id: String, before: Dictionary, after: Dictionary) -> Variant:
+	var change := diff(before, after)
+	var players: Dictionary = change.players
+	if not change.boxes.is_empty() or players.size() > 1 or (players.size() == 1 and not players.has(token)):return null
+	var mine: Dictionary = players.get(token, {})
+	if mine.has("coins"):return null
+	var was := _freight_buckets(before, token)
+	var now := _freight_buckets(after, token)
+	var freight: Dictionary = {}
+	for bucket in FREIGHT_BUCKETS:
+		var moved := _item_delta(was.get(bucket), now.get(bucket))
+		if not moved.is_empty():freight[bucket] = moved
+	var items: Dictionary = mine.get("items", {})
+	if freight.is_empty() and items.is_empty():return {}
+	var row: Dictionary = {}
+	if not items.is_empty():row.items = items
+	if not freight.is_empty():row.freight = freight
+	var who := pid(token)
+	var entry: Dictionary = {"ok":true, "act":MANUAL_FREIGHT_ACTS[action], "kind":"transfer", "by":who, "rid":rid(request_id), "box":[], "d":{who:row}}
+	if not _manual_freight_valid(entry.duplicate(true)):return null
+	return entry
+
+static func _generic_entry(action: String, token: String, request_id: String, before: Dictionary, after: Dictionary) -> Dictionary:
 	var change := diff(before, after)
 	var players: Dictionary = change.players
 	var boxes: Array = change.boxes
@@ -207,7 +264,7 @@ static func committed_entry(action: String, token: String, request_id: String, b
 	var kind := "consume"
 	if trade:kind = "trade"
 	elif not boxes.is_empty():kind = "container"
-	elif others > 0:kind = "transfer"
+	elif others > 0 or action == "market_collect":kind = "transfer"
 	elif int(mine.get("coins", 0)) > 0:kind = "sale"
 	elif int(mine.get("coins", 0)) < 0:kind = "purchase"
 	elif lost and gained:kind = "craft"
@@ -265,6 +322,135 @@ static func append(s: Dictionary, entry: Dictionary, pending: Array, now: float)
 	while root.entries.size() > CAP:
 		root.entries.pop_front()
 		root.dropped = int(root.dropped) + 1
+
+static func market_settlement_rid(token: String, day_index: int) -> String:
+	return rid("market_settlement:%s:%d" % [pid(token), day_index])
+
+## Journal rows for market stalls that settled between two player maps. Pure.
+static func market_settlement_entries(before_players: Dictionary, after_players: Dictionary) -> Array:
+	var rows: Array = []
+	for token in after_players:
+		var player = after_players[token]
+		var prior = before_players.get(token, {})
+		if not player is Dictionary or not prior is Dictionary:continue
+		var b = prior.get("market")
+		var a = player.get("market")
+		if not b is Dictionary or not a is Dictionary:continue
+		if b.get("pending") != true or a.get("pending") != false:continue
+		var report = a.get("report")
+		if not report is Dictionary or report.is_empty() or int(report.get("day", -1)) != int(b.get("open_day", -2)):continue
+		var coins := int(a.get("till", 0)) - int(b.get("till", 0))
+		var items: Dictionary = {}
+		var sold = report.get("sold", {})
+		if sold is Dictionary:
+			var names: Array = sold.keys()
+			names.sort()
+			for item in names:
+				if int(sold[item]) > 0:items[str(item)] = int(sold[item])
+		if coins <= 0 or items.is_empty():continue
+		var who := pid(str(token))
+		var entry: Dictionary = {"ok":true, "act":MARKET_SETTLEMENT_ACT, "kind":"sale", "by":who, "rid":market_settlement_rid(str(token), int(b.open_day)), "box":[]}
+		entry.d = {who:{"market":{"proceeds":coins,"sold":_cap_items(items, entry)}}}
+		rows.append(entry)
+	rows.sort_custom(func(x, y):return str(x.by) < str(y.by) if x.by != y.by else str(x.rid) < str(y.rid))
+	return rows
+
+## Appends market settlement rows not already journaled (by rid). Caller saves
+## (or rolls back `before`, which drops them). Never touches rejections.
+static func append_settlements(s: Dictionary, entries: Array, now: float) -> int:
+	if entries.is_empty():return 0
+	var root := _root(s)
+	var seen: Dictionary = {}
+	for old in root.entries:
+		if old is Dictionary and old.get("act") == MARKET_SETTLEMENT_ACT:seen[old.get("rid")] = true
+	var added := 0
+	for entry in entries:
+		if seen.has(entry.get("rid")):continue
+		seen[entry.get("rid")] = true
+		append(s, entry, [], now)
+		added += 1
+	return added
+
+static func freight_rid(token: String, ev: String, ready: float) -> String:
+	return rid("freight:%s:%s:%.3f" % [pid(token), ev, ready])
+
+static func _freight_items(items: Variant, mult: int) -> Dictionary:
+	var out: Dictionary = {}
+	if not items is Dictionary:return out
+	var names: Array = items.keys()
+	names.sort()
+	for item in names:
+		var q := int(items[item])
+		if q != 0:out[str(item)] = mult * q
+	return out
+
+## Journal rows for one tick's freight events (see MineFreight.step / MineAutoFreight.step). Pure.
+## "t" is transient: append_freight strips it before persisting.
+static func freight_entries(events: Array) -> Array:
+	var rows: Array = []
+	for event in events:
+		if not event is Dictionary:continue
+		var ev := str(event.get("ev"))
+		if ev not in ["load","arrive","hold"]:continue
+		var actor := str(event.get("actor"))
+		var who := pid(actor)
+		var items := _freight_items(event.get("items"), 1)
+		if items.is_empty():continue
+		var out := _freight_items(items, -1)
+		var entry: Dictionary = {"ok":true, "by":who, "rid":freight_rid(actor, ev, float(event.get("ready", 0.0))), "t":float(event.get("t", 0.0))}
+		match ev:
+			"load":
+				entry.act = FREIGHT_LOAD_ACT
+				entry.kind = "container"
+				entry.d = {who:{"freight":{"transit":items}}}
+				entry.box = [{"r":str(event.get("region")), "cell":str(event.get("cell")), "type":"private_chest", "owner":who, "items":out}]
+			"arrive":
+				entry.act = FREIGHT_ARRIVE_ACT
+				entry.kind = "container"
+				entry.d = {who:{"freight":{"transit":out}}}
+				entry.box = [{"r":"home", "cell":str(event.get("cell")), "type":"private_chest", "owner":who, "items":items}]
+			_:
+				entry.act = FREIGHT_HOLD_ACT
+				entry.kind = "transfer"
+				entry.d = {who:{"freight":{"transit":out, "held":items}}}
+				entry.box = []
+		rows.append(entry)
+	rows.sort_custom(func(x, y):
+		var px := 1 if x.act == FREIGHT_LOAD_ACT else 0
+		var py := 1 if y.act == FREIGHT_LOAD_ACT else 0
+		if px != py:return px < py
+		if x.by != y.by:return str(x.by) < str(y.by)
+		return str(x.rid) < str(y.rid))
+	return rows
+
+## Collects rows of a multi-step rest in acc {"rows","discarded"}, bounded to CAP.
+static func accumulate_freight(acc: Dictionary, rows: Array) -> void:
+	for row in rows:acc.rows.append((row as Dictionary).duplicate(true))
+	while acc.rows.size() > CAP:
+		acc.rows.pop_front()
+		acc.discarded = int(acc.discarded) + 1
+
+## Appends freight rows not already journaled (by rid). `discarded` counts rows
+## rotated out before persisting (keeps seq >= retained + dropped). Caller saves
+## (or rolls back `before`, which drops them). Never touches rejections.
+static func append_freight(s: Dictionary, rows: Array, discarded: int = 0) -> int:
+	if rows.is_empty() and discarded <= 0:return 0
+	var root := _root(s)
+	var seen: Dictionary = {}
+	for old in root.entries:
+		if old is Dictionary and old.get("act") in FREIGHT_ACTS:seen[old.get("rid")] = true
+	if discarded > 0:
+		root.seq = int(root.seq) + discarded
+		root.dropped = int(root.dropped) + discarded
+	var added := 0
+	for row in rows:
+		if seen.has(row.get("rid")):continue
+		seen[row.get("rid")] = true
+		var copy: Dictionary = (row as Dictionary).duplicate(true)
+		copy.erase("t")
+		append(s, copy, [], float(row.get("t", 0.0)))
+		added += 1
+	return added
 
 ## Entries `token` may read, newest last, as copies. A viewer sees an entry when
 ## they are its actor, a party in `d`, or it touched a box they may open
@@ -388,6 +574,89 @@ static func _keys(entry: Dictionary, keys: Array) -> bool:
 	if extra == 0:return true
 	return extra == 1 and entry.get("trunc") == true
 
+static func _freight_valid(entry: Dictionary) -> bool:
+	var act: String = entry.act
+	if entry.d.size() != 1 or not entry.d.has(entry.by):return false
+	var row: Variant = entry.d[entry.by]
+	if not row is Dictionary or row.size() != 1 or not row.get("freight") is Dictionary:return false
+	var freight: Dictionary = row.freight
+	if freight.is_empty():return false
+	for key in freight:
+		if key not in ["transit","held"] or not _items_valid(freight[key]):return false
+		for item in freight[key]:
+			if item not in MineFreight.ITEMS:return false
+	var transit: Variant = freight.get("transit")
+	if not transit is Dictionary or not entry.box is Array:return false
+	var quantity := 0
+	for item in transit:
+		var amount := int(transit[item])
+		if act == FREIGHT_LOAD_ACT and amount <= 0:return false
+		if act != FREIGHT_LOAD_ACT and amount >= 0:return false
+		quantity += absi(amount)
+	if quantity > MineFreight.CAPACITY:return false
+	if act == FREIGHT_HOLD_ACT:
+		var held: Variant = freight.get("held")
+		if entry.kind != "transfer" or freight.size() != 2 or not held is Dictionary or held.size() != transit.size() or not entry.box.is_empty():return false
+		for item in transit:
+			if not held.has(item) or int(held[item]) != -int(transit[item]):return false
+		return true
+	if entry.kind != "container" or freight.size() != 1 or entry.box.size() != 1:return false
+	var box: Variant = entry.box[0]
+	if not box is Dictionary or box.size() != 5:return false
+	for key in ["r","cell","type","owner","items"]:
+		if not box.has(key):return false
+	if box.type != "private_chest" or box.owner != entry.by or not _cell(box.cell) or not _items_valid(box.items):return false
+	if box.r not in (FREIGHT_REGIONS if act == FREIGHT_LOAD_ACT else ["home"]):return false
+	if box.items.size() != transit.size():return false
+	for item in transit:
+		if not box.items.has(item) or int(box.items[item]) != -int(transit[item]):return false
+	return true
+
+## Strict validator for manual freight rows (also the builder's self-check).
+static func _manual_freight_valid(entry: Dictionary) -> bool:
+	var act: String = entry.act
+	if entry.kind != "transfer" or entry.has("trunc") or not entry.box is Array or not entry.box.is_empty():return false
+	if not entry.d is Dictionary or entry.d.size() != 1 or not entry.d.has(entry.by):return false
+	var row: Variant = entry.d[entry.by]
+	if not row is Dictionary:return false
+	for field in row:
+		if field not in ["items", "freight"]:return false
+	var freight: Variant = row.get("freight")
+	if not freight is Dictionary or freight.is_empty():return false
+	var buckets: Array = ["draft", "transit"] if act == "freight_manual_dispatch" else (["held"] if act == "freight_manual_claim" else ["draft"])
+	if freight.size() != buckets.size():return false
+	var maps: Array = []
+	var has_items: bool = row.has("items")
+	if has_items == (act == "freight_manual_dispatch"):return false
+	if has_items:
+		if not _items_valid(row.items):return false
+		maps.append(row.items)
+	for bucket in buckets:
+		if not freight.has(bucket) or not _items_valid(freight[bucket]):return false
+		maps.append(freight[bucket])
+	var ref: Dictionary = maps[0]
+	for map in maps:
+		var quantity := 0
+		if map.size() != ref.size():return false
+		for item in map:
+			if item not in MineFreight.ITEMS or not ref.has(item):return false
+			quantity += int(map[item])
+		if absi(quantity) > MineFreight.CAPACITY:return false
+	if act in ["freight_manual_load", "freight_manual_unload"] and ref.size() != 1:return false
+	for item in ref:
+		var sum := 0
+		for map in maps:sum += int(map[item])
+		if sum != 0:return false
+	# Signs: the first map's direction fixes every other (conservation covers the rest).
+	for item in ref:
+		var first := int(ref[item])
+		if act == "freight_manual_load":
+			if first >= 0:return false
+		elif act == "freight_manual_dispatch":
+			if first >= 0:return false
+		elif first <= 0:return false
+	return true
+
 static func _committed_valid(entry, regions: Array, committed: int) -> bool:
 	if not entry is Dictionary or not _keys(entry, COMMITTED_KEYS):return false
 	if entry.ok != true or not entry.kind in KINDS:return false
@@ -397,6 +666,17 @@ static func _committed_valid(entry, regions: Array, committed: int) -> bool:
 	entry.c = int(entry.c)
 	entry.t = float(entry.t)
 	if not entry.d is Dictionary or entry.d.size() > PLAYERS_MAX:return false
+	if entry.act == MARKET_SETTLEMENT_ACT:
+		var row: Variant = entry.d.get(entry.by)
+		if entry.kind != "sale" or entry.d.size() != 1 or not row is Dictionary or row.size() != 1 or not entry.box is Array or not entry.box.is_empty():return false
+		var market: Variant = row.get("market")
+		if not market is Dictionary or market.size() != 2 or not _int(market.get("proceeds"),1,Shipping.MAX_COINS) or not _items_valid(market.get("sold")):return false
+		for sold_count: int in market.sold.values():
+			if sold_count <= 0:return false
+		market.proceeds = int(market.proceeds)
+		return true
+	if entry.act in FREIGHT_ACTS:return _freight_valid(entry)
+	if entry.act in MANUAL_FREIGHT_ACTS.values():return _manual_freight_valid(entry)
 	for who in entry.d:
 		var row = entry.d[who]
 		if not _hex(who, PID_LENGTH) or not row is Dictionary or row.is_empty():return false

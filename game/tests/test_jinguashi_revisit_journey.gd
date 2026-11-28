@@ -343,7 +343,7 @@ func jg_lantern_home() -> void:
 	jg_check(not World.trade_items().has(kit) and World.NAMES.has(kit),"lantern kit excluded from trade items")
 	jg_deny("sell",RECEIVER,kit,"這件商品尚未上架","小栗 refuses to buy the lantern kit")
 	jg_deny("ship",World.SHIPPING.cell_for(world.state),JSON.stringify([[[kit,1]],10]),"出貨項目重複或無法出售。","shipping bin refuses the lantern kit")
-	jg_deny("market_stock",World.MARKET.cell_for(world.state),kit+":1","%s不能擺上市集攤位；攤位只收農漁產、料理和花。"%JG.LANTERN_NAME,"market stall refuses the lantern kit")
+	jg_deny("market_stock",World.MARKET.cell_for(world.state),kit+":1","%s不能擺上市集攤位；攤位只收農漁產、料理、花和市集專賣的花束與家具。"%JG.LANTERN_NAME,"market stall refuses the lantern kit")
 	var spot:=Vector2i(-1,-1)
 	for tile:Vector2i in JG_LANTERN_SPOTS:
 		if ex_free(tile):

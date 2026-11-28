@@ -12,13 +12,17 @@ func run() -> void:
 	root.add_child(island)
 	var session := Session.new()
 	island.add_child(session)
-	var cert := X509Certificate.new()
-	if cert.load(settings.ca) != OK:
-		quit(1)
-		return
-	var status := session.configure_identity(settings.api, settings.get("world_id","test-island"), FileAccess.get_file_as_string(settings.key), settings.members, settings.owner, false, TLSOptions.client(cert), settings.world)
+	var tls:TLSOptions
+	var loopback:bool=settings.get("test_loopback",false)
+	if not loopback:
+		var cert:=X509Certificate.new()
+		if cert.load(settings.ca)!=OK:
+			quit(1)
+			return
+		tls=TLSOptions.client(cert)
+	var status := session.configure_identity(settings.api, settings.get("world_id","test-island"), FileAccess.get_file_as_string(settings.key), settings.members, settings.owner, loopback, tls, settings.world)
 	if status == OK and settings.has("directory"):
-		status = session.configure_directory(settings.directory, "測試島")
+		status = session.configure_directory(settings.directory, "測試島","生活",loopback)
 	if status != OK or session.host(settings.port, "", settings.world, "", "127.0.0.1", true, "websocket") != OK:
 		quit(1)
 		return

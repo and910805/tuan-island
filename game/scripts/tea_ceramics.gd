@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Weather=preload("res://scripts/weather.gd")
+
 const MAOKONG:="maokong"
 const YINGGE:="yingge"
 const TEA_NPC:=Vector2i(20,20)
@@ -45,7 +47,7 @@ static func valid(state:Dictionary) -> bool:
 	var now:=float(state.time)
 	for actor in data.players:
 		var record=data.players[actor]
-		if not state.players.has(actor) or not record is Dictionary or record.size()!=FRESH.size():return false
+		if not state.players.has(actor) or not record is Dictionary or record.size()!=FRESH.size()+int(record.has("comparison_day")):return false
 		for field in FRESH:
 			if not record.has(field):return false
 		for field in ["intro","potter","reused","auto","tea_discussed","potter_story","comparison_complete"]:
@@ -56,6 +58,7 @@ static func valid(state:Dictionary) -> bool:
 		if not buckets_valid(record.empty_items,record.empties):return false
 		if not record.trials is Dictionary or record.trials.size()!=2 or not record.trials.get("jar") is bool or not record.trials.get("fiber") is bool:return false
 		if record.comparison_complete and not (record.tea_discussed and comparison_ready(record)):return false
+		if record.has("comparison_day") and (not record.comparison_complete or not whole(record.comparison_day,0) or float(record.comparison_day)>Weather.day_index(now)):return false
 		if not time_valid(record.clay_ready,now,COOLDOWN):return false
 		if not record.harvest_ready is Dictionary:return false
 		for key in record.harvest_ready:
@@ -160,7 +163,8 @@ static func perform(record:Dictionary,player:Dictionary,action:String,p:Vector2i
 			if comparison_ready(record) and not record.comparison_complete:
 				record.tea_discussed=true
 				record.comparison_complete=true
-				return ok("茶茶記下合作成果：纖維包裝方便，陶罐則可回收再用。")
+				record.comparison_day=int(Weather.day_index(now))
+				return ok("茶茶記下包裝比較。可以在茶園查看茶罐大單的進度。")
 			if record.tea_discussed:return fail("完成兩種包裝的交貨並領回空罐，再來和茶茶比較。")
 			record.tea_discussed=true
 			return ok("茶茶：各寄一批陶罐茶和纖維茶，再領回空罐，我們一起比較。")

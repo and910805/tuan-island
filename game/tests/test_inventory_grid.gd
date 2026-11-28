@@ -59,7 +59,7 @@ func check_categories(main: Node, panel: Control, point: Vector2) -> void:
 			continue
 		if id.ends_with("_seed") or id == "sapling":
 			expected[2].append(id)
-		elif World.CROPS.has(id) or World.FISH.has(id) or id in ["egg", "tea_leaf", "tea_light", "tea_deep"]:
+		elif World.CROPS.has(World.CROP_CATALOG.base_kind(id)) or World.LIVESTOCK.quality_item(id) or World.FISH.has(id) or id in ["egg", "tea_leaf", "tea_light", "tea_deep", World.XINSHE_MUSHROOM_WORKSHOP.FRESH, World.XINSHE_MUSHROOM_WORKSHOP.DRIED]:
 			expected[3].append(id)
 		elif id not in expected[1]:
 			expected[4].append(id)

@@ -2,6 +2,7 @@ extends "res://scripts/world_view.gd"
 
 var kind := ""
 var mill_preview_facing := 0
+var plaque_design := "00"
 var thumbnail_art: RefCounted
 const CACHE_KEY:=&"tuan_build_thumbnail_art"
 ## Nominal art cell: one 32px tile with 16px of headroom above it.
@@ -156,6 +157,8 @@ func _draw() -> void:
 			draw_texture(HOME_SIGN_ART,origin+Vector2(0,6))
 		World.WALL_FIXTURES.TOOL_BOARD:
 			draw_texture_rect(TOOL_BOARD_ART,Rect2(origin+Vector2(0,8),Vector2(32,14)),false)
+		World.WALL_FIXTURES.DOOR_PLAQUE:
+			draw_texture(World.XINGANG_PLAQUE.icon(plaque_design),origin+Vector2(0,2))
 		World.WALL_FIXTURES.BAMBOO_CURTAIN:
 			BambooCurtainArt.draw_thumbnail(self,Vector2.ZERO)
 		World.WALL_FIXTURES.WATER_LISTENING_CHIME:

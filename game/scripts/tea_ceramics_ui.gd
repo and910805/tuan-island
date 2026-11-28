@@ -3,6 +3,8 @@ extends RefCounted
 const World=preload("res://scripts/world.gd")
 const View=preload("res://scripts/world_view.gd")
 const Art=preload("res://scripts/tea_ceramics_art.gd")
+const MemoryIndex=preload("res://scripts/history_index.gd")
+const MemoryUI=preload("res://scripts/tea_memory_ui.gd")
 const Residents=preload("res://scripts/tea_resident_art.gd")
 const Pixel=preload("res://scripts/inventory_pixel_theme.gd")
 const Shell=preload("res://scripts/life_ui_shell.gd")
@@ -10,7 +12,8 @@ const Helpers=preload("res://scripts/freight_ui.gd")
 const Revisit=preload("res://scripts/tea_revisit_ui.gd")
 const TeawareArt=preload("res://scripts/tea_revisit_art.gd")
 const ChachaHandwrittenMenu=preload("res://scripts/chacha_handwritten_menu.gd")
-const TITLES:={"home":"小栗的茶單與回收","journal":"第二章・茶陶合作手帳","host":"茶茶的合作茶園","potter":"陶師的工作桌","clay":"備土台","kiln":"製罐窯","pick":"茶叢","roast":"茶葉烘焙台","pack":"包裝與寄運","house":"貓空茶屋・茶陶展示桌"}
+const Route=World.TEA_FREIGHT_ROUTE
+const TITLES:={"home":"小栗的茶單與回收","journal":"第二章・茶陶合作手帳","host":"茶茶的合作茶園","potter":"陶師的工作桌","clay":"備土台","kiln":"製罐窯","pick":"茶叢","roast":"茶葉烘焙台","pack":"包裝與寄運","house":"貓空茶屋・茶陶展示桌","house_inside":"貓空茶屋・泡茶櫃檯","house_table":"貓空茶屋・一席茶","route_origin":"渡口茶運・貓空裝箱","route_home":"渡口茶運・望安收貨"}
 const JAR_NAMES:={"tea_jar":"新罐","tea_returned_jar":"回收罐","tea_worn_jar":"磨損罐","tea_spent_jar":"待修罐"}
 const JAR_ORDER:=["tea_worn_jar","tea_returned_jar","tea_jar"]
 const WORKSHOP_ART=preload("res://assets/tea-ceramics/buildings.png")
@@ -83,13 +86,18 @@ static func refresh(app)->void:
 	var now:=float(snapshot.get("time",0))
 	var tea=World.TEA_CERAMICS
 	var site:String=app.modal.get_meta("tea_site")
-	var cell:Vector2i={"home":tea.RECEIVER,"host":tea.TEA_NPC,"potter":tea.POTTER,"clay":tea.CLAY,"kiln":tea.KILN,"roast":tea.ROASTER,"pack":tea.PACKER,"house":World.TEA_REVISIT.HOUSE_SITE}.get(site,app.modal.get_meta("tea_cell"))
+	var house_service:=site in ["house","house_inside","house_table"]
+	var guest_table:=site=="house_table"
+	var route_site:=site in ["route_origin","route_home"]
+	var route:Dictionary=snapshot.get(Route.KEY,{})
+	var route_phase:=Route.stage(route,now) if not route.is_empty() else ""
+	var cell:Vector2i={"home":tea.RECEIVER,"host":tea.TEA_NPC,"potter":tea.POTTER,"clay":tea.CLAY,"kiln":tea.KILN,"roast":tea.ROASTER,"pack":tea.PACKER,"house":World.TEA_REVISIT.HOUSE_SITE,"route_home":tea.RECEIVER,"route_origin":tea.PACKER}.get(site,app.modal.get_meta("tea_cell"))
 	# 鶯歌合作陶坊：人在室內時，工作點就是室內那一格（與室外共用同一份茶陶紀錄、庫存、佇列與冷卻）；室外照舊。
 	var room:=World.POTTERY_WORKSHOP_INTERIOR
 	var indoor_cell:=room.station_cell(site)
 	var inside_workshop:=indoor_cell.x>=0 and str(snapshot.get("region_id",""))==room.REGION and room.inside(actor)
 	if inside_workshop:cell=indoor_cell
-	var region:="home" if site=="home" else ("yingge" if site in ["potter","clay","kiln"] else "maokong")
+	var region:="home" if site in ["home","route_home"] else ("yingge" if site in ["potter","clay","kiln"] else "maokong")
 	var reach:=room.STATION_REACH if inside_workshop else 3.2
 	var nearby:bool=str(snapshot.get("region_id","home"))==region and not actor.is_empty() and Vector2(actor.x,actor.y).distance_to(Vector2(cell)+Vector2(0.5,0.5))<=reach
 	var bag:Dictionary=actor.get("inventory",{})
@@ -102,9 +110,12 @@ static func refresh(app)->void:
 	remaining.pick=maxi(0,ceili(float(record.harvest_ready.get(str(tea.TEA_NODES.find(cell)),0))-now))
 	var choice:String=app.modal.get_meta("tea_choice","")
 	var display:Dictionary=snapshot.get(World.TEA_REVISIT.HOUSE_KEY,{})
-	var house_round:=World.TEA_SERVICE.current_round(snapshot,World.TEA_REVISIT.HOUSE_KEY) if site=="house" else {}
+	var house_round:=World.TEA_SERVICE.current_round(snapshot,World.TEA_REVISIT.HOUSE_KEY) if house_service else {}
 	var has_menu:=site=="journal" and ChachaHandwrittenMenu.available(snapshot)
-	var fingerprint:=JSON.stringify([record,bag,remaining,nearby,chapter_complete,choice,snapshot.get("resident_memories",[]), snapshot.get("resident_participation",{}),snapshot.get("tea_revisit",{}),display,house_round,has_menu])
+	var away:=site=="host" and bool(snapshot.get(World.WANGAN_HARVEST_AWAY_KEY,false))
+	var waiting:=World.TEA_REVISIT.waiting_for_return(snapshot)
+	var return_story:=site=="host" and not away and World.TEA_REVISIT.has_return_story(snapshot)
+	var fingerprint:=JSON.stringify([record,bag,remaining,nearby,chapter_complete,choice,snapshot.get("resident_memories",[]), snapshot.get("resident_participation",{}),snapshot.get("tea_revisit",{}),display,house_round,has_menu,away,route,route_phase,Route.next_departure(now) if route_site and not route_phase.is_empty() else -1,waiting])
 	if app.modal.get_meta("tea_fingerprint","")==fingerprint:return
 	app.modal.set_meta("tea_fingerprint",fingerprint)
 	var height:=318.0
@@ -125,10 +136,18 @@ static func refresh(app)->void:
 	elif site=="home" and intro:height=430.0
 	elif site=="kiln":height=418.0 if intro and record.kiln.is_empty() else 278.0
 	elif site=="pack":height=520.0 if not record.returning.is_empty() else 410.0
-	elif site=="host":height=(310.0 if record.get("comparison_complete",false) else 334.0) if intro else 302.0
+	elif site=="host":
+		height=(310.0 if record.get("comparison_complete",false) else 334.0) if intro else 302.0
+		if return_story:height+=54.0
 	elif site=="potter":height=296.0
 	elif site=="roast" and record.roast.is_empty():height=410.0
-	elif site=="house":height=340.0
+	elif house_service:
+		height=340.0 if site=="house" else 286.0+maxf(0.0,float(app.font_scale_factor())-1.0)*280.0
+		if site=="house_inside":app.modal.set_meta("tea_width",620.0)
+	elif route_site:
+		height=410.0+maxf(0.0,float(app.font_scale_factor())-1.0)*160.0
+		if int(route.get("last_at",-1))>=0:height+=28.0
+		app.modal.set_meta("tea_width",638.0)
 	app.modal.set_meta("tea_height",height)
 	# 第 40 章：包裝台頁底部多了「茶罐大單」入口，加寬一點讓整列按鈕放得下。
 	if site=="pack" and intro:app.modal.set_meta("tea_width",600.0)
@@ -169,35 +188,49 @@ static func refresh(app)->void:
 				stale.queue_free()
 	var actions:=HBoxContainer.new()
 	actions.add_theme_constant_override("separation",8)
+	if site in ["home","pack"] and not route.is_empty():
+		journal_action(app,heading,actions,"TeaFreightRoute","渡口茶運",open.bind(app,"route_home" if site=="home" else "route_origin"))
 	var perform:=func(id:String,title:String,action:String,ready:bool,extra:=""):
 		Helpers.action(app,actions,id,title,func():app.session.perform(action,cell,extra),ready and nearby)
 	var can_work:=intro and nearby
-	if site=="host" or site=="potter":
-		conversation(app,page,site,record,bag,nearby,perform)
-		app._resident_story_dialogue(page,"chacha" if site=="host" else "yingge_potter")
+	if route_site:
+		_route_page(app,page,actions,perform,route,route_phase,bag,site,now)
+	elif site=="host" or site=="potter":
+		conversation(app,page,site,record,bag,nearby,perform,away)
+		if return_story:
+			page.add_child(Revisit.entry_button(app,"host"))
+		if not away:
+			var first_dialogue:=page.get_child_count()
+			app._resident_story_dialogue(page,"chacha" if site=="host" else "yingge_potter")
+			for i in range(first_dialogue,page.get_child_count()):
+				var speech:=page.get_child(i) as Label
+				if speech!=null:speech.add_theme_color_override("font_color",CREAM)
 	elif site=="kiln":
 		kiln(app,page,actions,record,bag,remaining.kiln,nearby,cell)
-	elif site=="house":
+	elif house_service:
 		var lender:=bool(display.get("lender_own",false))
 		var occupied:=bool(display.get("occupied",false))
 		var state_text:="來客都看得到這組鶯歌茶陶。" if occupied else "帶著完成茶罐大單後領到的茶陶組，替茶屋布置一席茶。"
-		item_line(app,page,World.TEA_REVISIT.TEAWARE_ITEM,"茶屋展示",state_text)
+		if site=="house_inside" and occupied:state_text="這壺茶也會分給茶桌的客人。"
+		if guest_table:state_text="每壺茶都能喝一杯。" if occupied else "今天還沒擺茶陶組。先到櫃檯布置，再替大家泡一壺。"
+		item_line(app,page,World.TEA_REVISIT.TEAWARE_ITEM,"茶桌" if guest_table else ("茶屋櫃檯" if site=="house_inside" else "茶屋展示"),state_text)
 		if occupied:
 			var cups:=int(house_round.get("portions",0))
-			var note:="用一份焙茶泡一壺，每位島民可喝一杯。"
+			var note:="壺裡還沒泡茶。可以到櫃檯泡一壺。" if guest_table else "用一份焙茶泡一壺，每位島民可喝一杯。"
 			if cups>0:
 				note="%s・剩 %d／6 杯"%[World.TEA_SERVICE.style_name(house_round.style),cups]
 				if display.get("sipped_own",false):note+="・你已喝過這一壺"
 			elif house_round.get("cold",false):note="昨天的茶已放涼，可以重新泡一壺。"
 			Helpers.text(app,page,note,16)
-			for style:String in World.TEA_SERVICE.STYLES:
-				var caption:="泡淺焙" if style=="light" else "泡深焙"
-				perform.call("TeaHouseBrew_"+style,caption,World.TEA_SERVICE.HOUSE_BREW,cups==0 and int(bag.get(World.TEA_SERVICE.TEA_ITEMS[style],0))>0,style)
+			if not guest_table:
+				for style:String in World.TEA_SERVICE.STYLES:
+					var caption:="泡淺焙" if style=="light" else "泡深焙"
+					perform.call("TeaHouseBrew_"+style,caption,World.TEA_SERVICE.HOUSE_BREW,cups==0 and int(bag.get(World.TEA_SERVICE.TEA_ITEMS[style],0))>0,style)
 			perform.call("TeaHouseSip","喝一杯",World.TEA_SERVICE.HOUSE_SIP,cups>0 and not display.get("sipped_own",false))
-			if lender:
+			if lender and not guest_table:
 				perform.call("TeaHouseReclaim","收回茶陶組",World.TEA_REVISIT.HOUSE_RECLAIM,cups==0 and int(bag.get(World.TEA_REVISIT.TEAWARE_ITEM,0))<World.TEA_REVISIT.MAX_ITEM)
-		else:
-			perform.call("TeaHouseDisplay","借展茶陶組",World.TEA_REVISIT.HOUSE_DISPLAY,int(bag.get(World.TEA_REVISIT.TEAWARE_ITEM,0))>0)
+		elif not guest_table:
+			perform.call("TeaHouseDisplay","擺上茶陶組" if site=="house_inside" else "借展茶陶組",World.TEA_REVISIT.HOUSE_DISPLAY,int(bag.get(World.TEA_REVISIT.TEAWARE_ITEM,0))>0)
 	elif not intro:
 		item_line(app,page,"wrapped_jar","小栗的介紹信","還記得我說想借陶罐帶湯嗎？先請鶯歌陶師教你製罐，再從貓空寄一批茶來。空罐回到茶園後，我們就知道下次怎麼用同一只罐帶湯了。")
 		if site=="home":perform.call("TeaIntro","收下介紹信","tea_intro",chapter_complete)
@@ -286,16 +319,21 @@ static func refresh(app)->void:
 			item_line(app,page,"tea_jar","回程陶罐","可領取 %d 個"%returning.count if remaining.returning==0 else "回程中 · %d 秒"%remaining.returning)
 			jar_counts(app,page,returning.get("items",{}))
 			perform.call("TeaReclaim","領回陶罐","tea_reclaim",can_work and remaining.returning==0)
-	if site=="host":
+	if site=="host" and not away:
 		Helpers.action(app,actions,"BondOpen","和茶茶聊聊",app._resident_bond_menu.bind("chacha"),true)
-	if site!="journal":
+	if site in ["host","potter"] and not away:
+		var memory_id:String=MemoryIndex.TEA_MEMORY_IDS[region]
+		if MemoryIndex.gate_open(snapshot,memory_id,str(app.session.own_id)):
+			Helpers.action(app,actions,"TeaMemory","地方記憶",MemoryUI.open.bind(app,memory_id,open.bind(app,site,cell)),true)
+	if site!="journal" and not route_site and site not in ["house_inside","house_table"]:
 		Helpers.action(app,actions,"TeaJournal","翻閱茶陶手帳",func():open(app,"journal"),true)
 	# 第 40 章貓空與鶯歌回訪：陶師工作桌與包裝台多一顆「茶罐大單」入口（收下介紹信之後）。
 	if site in ["potter","pack"] and intro:actions.add_child(Revisit.entry_button(app,site))
 	if actions.get_child_count()>0:page.add_child(actions)
 	else:actions.free()
 	if is_instance_valid(app.modal_feedback):
-		app.modal_feedback.text="請靠近工作點再操作。" if site!="journal" and not nearby else ("Esc 回到島上" if workbench else "茶陶合作 · 進度隨島民存檔保存")
+		if site in ["house_inside","house_table"]:app.modal_feedback.text="Esc 回到茶屋"
+		else:app.modal_feedback.text="請靠近工作點再操作。" if site!="journal" and not nearby else ("Esc 回到島上" if workbench else "茶陶合作 · 進度隨島民存檔保存")
 	if not focus_name.is_empty():
 		var next:=body.find_child(focus_name,true,false) as BaseButton
 		if workbench and (not next or next.disabled):
@@ -305,6 +343,40 @@ static func refresh(app)->void:
 					break
 		if next and not next.disabled:next.grab_focus.call_deferred()
 	app._layout_preview.call_deferred()
+
+static func _route_page(app,page:Control,actions:Control,perform:Callable,route:Dictionary,phase:String,bag:Dictionary,site:String,now:float)->void:
+	var at_home:=site=="route_home"
+	if route.is_empty():
+		Helpers.text(app,page,"風鈴節開幕並完成茶罐大單後開通。")
+	else:
+		Helpers.text(app,page,"第 %d 箱・已送達 %d 箱"%[route.number,route.completed],20)
+		var caption:="班船每天 16:00 開。每份用焙茶和纖維各一份，驗收後按份數付茶款。"
+		match phase:
+			"ready":caption="茶已裝滿。下一班船在%s開船。"%_route_time(Route.next_departure(now))
+			"queued":caption="候船・%s出發，%s到望安。"%[_route_time(route.departure),_route_time(int(route.departure)+Route.TRAVEL)]
+			"onboard":caption="船已出港・%s到望安。"%_route_time(int(route.departure)+Route.TRAVEL)
+			"arrived":caption="貨箱到了。請在望安向小栗驗收，茶款會分給出貨的島民。"
+		Helpers.text(app,page,caption,16)
+		for style:String in Route.STYLES:
+			var item:="tea_"+style
+			var name:=World.TEA_SERVICE.style_name(style)
+			item_line(app,page,item,"%s %d／%d"%[name,route.loaded[style],Route.QUOTA],
+				"你放了 %d 份・每份 %d 鈴幣"%[route.mine.get(style,0),World.TEA_CERAMICS.price_for(style,"fiber")])
+			if not at_home and phase=="loading" and int(route.loaded[style])<Route.QUOTA:
+				perform.call("TeaFreightLoad_"+style,"裝"+name,Route.LOAD,int(bag.get(item,0))>0 and int(bag.get("fiber",0))>0,"%d:%s"%[route.number,style])
+		if phase=="ready" and not at_home:
+			perform.call("TeaFreightDispatch","排上班船",Route.DISPATCH,true,str(route.number))
+		if phase=="arrived" and at_home:
+			perform.call("TeaFreightReceive","驗收貨箱",Route.RECEIVE,true,str(route.number))
+		if int(route.last_at)>=0:
+			var receipt:="上一箱在%s驗收。"%_route_time(route.last_at)
+			if int(route.last_payment)>=0:receipt+="你的茶款 %d 鈴幣。"%route.last_payment
+			Helpers.text(app,page,receipt,14)
+	Helpers.action(app,actions,"TeaFreightBack","返回小栗的茶單" if at_home else "返回包裝台",open.bind(app,"home" if at_home else "pack"),true)
+
+static func _route_time(at:int)->String:
+	var minute:=posmod(at,int(World.WEATHER.DAY_SECONDS))
+	return "第 %d 日 %02d:%02d "%[floori(float(at)/World.WEATHER.DAY_SECONDS)+1,minute/60,minute%60]
 
 static func surface(fill:Color,border:Color,inset:int)->StyleBoxFlat:
 	var style:=StyleBoxFlat.new()
@@ -327,20 +399,22 @@ static func workshop_picture(index:int,extent:int)->TextureRect:
 	texture.filter_clip=true
 	return Shell.picture(texture,extent)
 
-static func conversation(app,page:VBoxContainer,site:String,record:Dictionary,bag:Dictionary,nearby:bool,perform:Callable)->void:
+static func conversation(app,page:VBoxContainer,site:String,record:Dictionary,bag:Dictionary,nearby:bool,perform:Callable,away:=false)->void:
 	var row:=HBoxContainer.new()
 	row.add_theme_constant_override("separation",14)
 	page.add_child(row)
 	var host:=site=="host"
-	var art:=Shell.picture(Residents.portrait(site),128)
-	art.name="TeaResidentPortrait"
-	art.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	row.add_child(art)
+	if not away:
+		var art:=Shell.picture(Residents.portrait(site),128)
+		art.name="TeaResidentPortrait"
+		art.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		row.add_child(art)
 	var words:=VBoxContainer.new()
 	words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation",5)
 	row.add_child(words)
-	workshop_text(app,words,"茶茶" if host else "陶師",18,GOLD)
+	workshop_text(app,words,"茶園留言簿" if away else ("茶茶" if host else "陶師"),18,GOLD)
+	if away:workshop_text(app,words,"茶茶去了望安秋收展，20:00 回來。採茶、烘焙與寄運照常。",16).name="TeaHarvestAway"
 	if not record.intro:
 		workshop_text(app,words,"先向渡口的小栗收下介紹信。" if host else "帶著小栗的介紹信來，我會拿兩份試作黏土給你。",16)
 		return
@@ -348,15 +422,18 @@ static func conversation(app,page:VBoxContainer,site:String,record:Dictionary,ba
 		var line:="各寄一批陶罐茶和纖維茶，等小栗收貨，再把空罐領回來。"
 		if record.comparison_complete:
 			line="我會留幾個罐給常往返的茶單。只寄這一趟時，纖維包也方便。"
+			if World.TEA_REVISIT.has_return_story(app.session.snapshot):
+				if World.TEA_REVISIT.waiting_for_return(app.session.snapshot):line=World.TEA_REVISIT.RETURN_TOMORROW
+				elif not World.TEA_REVISIT.completed(app.session.snapshot):line=World.TEA_REVISIT.RETURN_WELCOME
 		elif World.TEA_CERAMICS.comparison_ready(record):
 			line="兩批茶都送到了，空罐也回來了。你覺得這兩種包裝用起來怎麼樣？"
-			perform.call("TeaDiscuss","比較兩種包裝","tea_discuss",nearby)
+			perform.call("TeaDiscuss","登記包裝比較" if away else "比較兩種包裝","tea_discuss",nearby)
 		elif not record.tea_discussed:
 			line="想替小栗試寄一批茶嗎？南邊採兩份葉子就能烘一批。來聊聊怎麼裝。"
-			perform.call("TeaDiscuss","聊聊怎麼包裝","tea_discuss",nearby)
+			perform.call("TeaDiscuss","讀包裝說明" if away else "聊聊怎麼包裝","tea_discuss",nearby)
 		elif record.trials.jar and record.trials.fiber:
 			line="兩批茶都送到了。等空罐回到茶園，領回來再和我聊聊。"
-		workshop_text(app,words,line,16)
+		workshop_text(app,words,"各寄一批陶罐茶和纖維茶。完成後可把比較結果留在這裡。" if away else line,16)
 		var trials:=HBoxContainer.new()
 		trials.add_theme_constant_override("separation",8)
 		words.add_child(trials)

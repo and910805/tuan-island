@@ -13,7 +13,22 @@ func visible(control:Control)->bool:
 		if parent is ScrollContainer and not parent.get_global_rect().encloses(control.get_global_rect()):return false
 		parent=parent.get_parent()
 	return control.is_visible_in_tree()
+func check_madou_map()->void:
+	var map=preload("res://scripts/taiwan_map.gd").new()
+	root.add_child(map)
+	map.set_meta("travel_book",{"visited":{"beimen":true,"madou":true,"meinong":true,"dongshi":true}})
+	map.set_meta("jibei_open",true)
+	for region:String in ["beimen","madou","meinong","home"]:
+		map.set_meta("current_region",region)
+		var rects:Dictionary=map.layout_rects()
+		var orchard:Rect2=rects["madou"]
+		check(Rect2(Vector2.ZERO,map.custom_minimum_size).encloses(orchard),"Madou label fits the Taiwan map from "+region)
+		for label in ["beimen","meinong","dongshi","home","中部花木","花東縱谷"]:
+			check(not orchard.grow(1).intersects(rects[label]),"Madou label clears "+label+" from "+region)
+	map.queue_free()
+
 func run()->void:
+	check_madou_map()
 	var app=preload("res://main.tscn").instantiate()
 	app.village_art_preview=true
 	root.add_child(app)

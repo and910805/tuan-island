@@ -105,8 +105,28 @@ func _initialize() -> void:
 	for suffix in ["",".bak",".tmp"]:
 		if FileAccess.file_exists(path+suffix):DirAccess.remove_absolute(path+suffix)
 	check_drop_capacity_and_rollback()
+	check_drop_pickup_radius()
 	print("REGROWTH_TESTS checks=%d failures=%d"%[checks,failures])
 	quit(0 if failures==0 else 1)
+
+func check_drop_pickup_radius() -> void:
+	var world:=World.new()
+	world.add_player("collector","Collector")
+	var person:Dictionary=world.state.players.collector
+	var tile:=Vector2i(39,34)
+	var tile_key:=World.key(tile)
+	var center:=Vector2(tile)+Vector2(0.5,0.5)
+	for offset:Vector2 in [Vector2(2,0),Vector2(-2,0),Vector2(0,2),Vector2(0,-2),Vector2(1.4,1.4),Vector2(-1.4,-1.4)]:
+		var before:=int(person.inventory.stone)
+		var outside:=center+offset.normalized()*2.1
+		person.x=outside.x
+		person.y=outside.y
+		expect(world._drop_gather_items("collector",tile_key,{"stone":1}),"drop one stone for approach %s"%offset)
+		world.step(1.0,true)
+		expect(int(person.inventory.stone)==before and world.region_snapshot("home").gather_drops.has(tile_key),"outside two tiles leaves the stone on the ground")
+		person.x=center.x+offset.x
+		person.y=center.y+offset.y
+		expect(world.step(0.1,true) and int(person.inventory.stone)==before+1 and world.region_snapshot("home").gather_drops.is_empty(),"automatic pickup within two tiles from %s"%offset)
 
 func check_drop_capacity_and_rollback() -> void:
 	var world:=World.new()

@@ -415,6 +415,7 @@ func scenario()->bool:
 		if not await soak(world_ref,live_before,canon_before,state_before,json_before):return false
 	else:
 		frame_checks(world_ref,live_before,canon_before,state_before,json_before)
+		t090_stall_checks(canon_before,json_before)
 	return await shutdown_and_restart(port,state_before,canon_before,json_before)
 
 ## Default mode step 2: one simulated 3600-second physics frame (unchanged 74-check path).
@@ -436,6 +437,43 @@ func frame_checks(world_ref,live_before:PackedByteArray,canon_before:PackedByteA
 	expect(server.broadcast_clock>=0.0 and server.broadcast_clock<0.1,"frame: broadcast retains at most the fractional remainder of one interval")
 	expect(FileAccess.get_file_as_string(save_path)==json_before,"frame: periodic save wrote exactly the unchanged state, byte for byte")
 	expect(FileAccess.file_exists(save_path+".bak"),"frame: periodic save rotated the previous file to .bak")
+
+## T090 real path: opt-in telemetry through the production _physics_process, with a real
+## 1.1 s OS stall between two ticks (> MOVEMENT_INPUT_TIMEOUT_MS, >= the 1 s gap threshold).
+## The stall must run the real multiplayer.poll() recovery branch, record one gap and an
+## "rpoll" row, and change neither game state, peers nor the save file. Disabled: records nothing.
+func t090_stall_checks(canon_before:PackedByteArray,json_before:String)->void:
+	var players_before:=canon_bytes(server.world.state.players)
+	var keys_before:Array=server.world.state.players.keys()
+	var peers_before:int=server.peers.size()
+	var mtime_before:=FileAccess.get_modified_time(save_path)
+	expect(server.headless,"t090: server is headless so the recovery poll branch is reachable")
+	# Disabled first: a repeated real stall records nothing.
+	server.t090_enabled=false
+	server._physics_process(0.016)
+	OS.delay_msec(1100)
+	server._physics_process(0.016)
+	expect(server.t090_gap_count==0 and server.t090_gap_max_usec==0 and server.t090_stats.is_empty() and not server.t090_stats.has("rpoll") and server.t090_last_gap_line=="","t090 disabled: stall records no gap and no rpoll row")
+	expect(canon_bytes(server.world.state)==canon_before,"t090 disabled: world state identical after the stall")
+	# Enabled.
+	server.t090_enabled=true
+	server.t090_last_end_usec=0
+	server._physics_process(0.016)
+	expect(server.t090_gap_count==0 and server.t090_stats.has("tick"),"t090: normal tick records a tick row and no gap")
+	OS.delay_msec(1100)
+	server._physics_process(0.016)
+	var rpoll:Array=server.t090_stats.get("rpoll",[0,0,0])
+	expect(int(rpoll[0])>=1,"t090: stall recorded an rpoll row (%s)"%str(rpoll))
+	expect(server.t090_gap_count==1 and server.t090_gap_max_usec>=1000000,"t090: one gap >= 1 s recorded (%d, %d us)"%[server.t090_gap_count,server.t090_gap_max_usec])
+	var line:String=server.t090_last_gap_line
+	print(line)
+	expect(line.begins_with("SERVER_T090_GAP ") and line.contains(" outside_ms=") and line.contains(" window_max_tick_ms=") and not line.contains("last_tick_ms="),"t090: emitted GAP line has outside_ms= and window_max_tick_ms= (%s)"%line)
+	expect(canon_bytes(server.world.state)==canon_before,"t090 enabled: world state identical after the stall")
+	expect(canon_bytes(server.world.state.players)==players_before and server.world.state.players.keys()==keys_before,"t090 enabled: players (keys, x, y, region) unchanged")
+	expect(server.peers.size()==peers_before,"t090: peer count unchanged")
+	expect(FileAccess.get_modified_time(save_path)==mtime_before and FileAccess.get_file_as_string(save_path)==json_before,"t090: stall wrote no save")
+	server.t090_enabled=false
+	assert_empty("after t090 stall")
 
 ## Soak mode step 2: wait N real seconds while engine physics frames drive the production
 ## Session (world.step(dt, false) + periodic saves). The test never calls _physics_process.

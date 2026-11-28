@@ -168,6 +168,7 @@ const HINT_TEA_UNCLAIMED:="你的茶陶組還在鶯歌陶師那裡等你領。"
 const HINT_TEA_CLAIMED:="你已經領到自己的茶陶組；在家園工坊的「生活」頁可以擺出來。"
 const HINT_SALT_LOCKED:="臺南北門的鹽籃批次還沒開始：要先修好北門合作鹽田的三道閘門。"
 const HINT_SALT_NOT_DONE_NOT_READY:="北門的鹽籃批次還沒送出。你也還沒在北門親手收過鹽；先到保留手作池引海水、收一次鹽，再一起入倉、裝籃。"
+const HINT_SALT_RETURN:="阿曬正在整理倉棚。明天起可以帶剛收的海鹽到北門工寮交給他。"
 const HINT_SALT_NOT_DONE:="北門的鹽籃批次還沒送出；不下雨的日子把海鹽交給阿曬入倉，在合作社收鹽箱旁裝滿 6 籃，再到海邊公車站送出，展台就會擺上鹽籃。"
 const HINT_SALT_NOT_READY:="你還沒在北門親手收過鹽；到保留手作池收一次鹽後，可以領一只鹽籃。"
 const HINT_SALT_UNCLAIMED:="你的鹽籃還在阿曬那裡等你領。"
@@ -578,6 +579,7 @@ static func personal_hint_for(snapshot:Dictionary,id:String,token:String="") -> 
 		"tea_pottery":
 			var ready:=_comparison_done(snapshot,token)
 			if not TEA.completed(snapshot):
+				if TEA.waiting_for_return(snapshot,token):return TEA.RETURN_TOMORROW
 				return HINT_TEA_NOT_DONE if ready else HINT_TEA_NOT_DONE_NOT_READY
 			if not ready:return HINT_TEA_NOT_READY
 			return HINT_TEA_CLAIMED if _teaware_claimed(snapshot,token) else HINT_TEA_UNCLAIMED
@@ -585,6 +587,7 @@ static func personal_hint_for(snapshot:Dictionary,id:String,token:String="") -> 
 			var ready:=_raking_done(snapshot,token)
 			if not SALT.completed(snapshot):
 				if not SALT.unlocked(snapshot):return HINT_SALT_LOCKED
+				if SALT.waiting_for_return(snapshot,token):return HINT_SALT_RETURN
 				return HINT_SALT_NOT_DONE if ready else HINT_SALT_NOT_DONE_NOT_READY
 			if not ready:return HINT_SALT_NOT_READY
 			return HINT_SALT_CLAIMED if _basket_claimed(snapshot,token) else HINT_SALT_UNCLAIMED

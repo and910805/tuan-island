@@ -502,7 +502,7 @@ func not_currency() -> void:
 	deny("ship",box,JSON.stringify([[[kit,1]],1]),"出貨項目重複或無法出售。","ship a kit at the shipping box")
 	var stall:=MARKET.cell_for(world.state)
 	go(stall)
-	deny("market_stock",stall,kit+":1","%s不能擺上市集攤位；攤位只收農漁產、料理和花。"%str(DOC_NAMES.relay_crate_stack),"list a kit on the market stall")
+	deny("market_stock",stall,kit+":1","%s不能擺上市集攤位；攤位只收農漁產、料理、花和市集專賣的花束與家具。"%str(DOC_NAMES.relay_crate_stack),"list a kit on the market stall")
 	go(SHOP)
 	deny("sell",SHOP,kit,"這件商品尚未上架","sell a kit to 小栗")
 	expect(int(bag().get(kit,0))==1,"the kit is still in the backpack")

@@ -43,7 +43,8 @@ const CHEST_HISTORY_READ := World.SAVE_SCHEMA.CHEST_HISTORY.READ_ACTION
 ## Actions whose result is returned to the requester with its exact sequence via
 ## action_completed (a festival/world notice is never an acknowledgement).
 const CORRELATED_ACTIONS := ["ship", "undo_build", "cook", "queue_cook", "claim_cook", "cancel_cook", "cancel_queued_cook",
-	"order_accept",
+	"order_accept", World.AVATAR.WARDROBE,
+	World.HUAZHAI.ACTION, World.HUAZHAI_SHADES.ACTION, World.PORT_ERRAND.ACTION, World.DRAGON_BOAT.ACTION, World.DRAGON_BANK.ACTION, World.MOON_SUPPER.ACTION, World.WANGAN_CHIME_FAIR.ACTION, World.WANGAN_DRIFT_POST.ACTION, World.WANGAN_HARVEST_SHOW.ACTION, World.WANGAN_SEED_FAIR.ACTION, World.WANGAN_LIGHTHOUSE.ACTION, World.WANGAN_STAR_NIGHT.ACTION, World.LANYANG_CANAL_DAY.ACTION, World.QIGU_BIRD_DAY.ACTION, World.XINGANG_TILE_DAY.ACTION, World.PINGLIN_WINTER_TEA.ACTION, World.DADAOCHENG_NEW_YEAR.ACTION, World.WINTER_SOLSTICE.ACTION, World.SALT_MIRROR.ACTION, World.MINE_LANTERN.ACTION, World.TEA_EXHIBIT.ACTION, World.FLOWER_PARADE.ACTION, World.JIBEI_WEIR.ACTION, World.DONGSHI_OYSTER.ACTION, World.BEIMEN_TASTING.ACTION, World.MADOU_SUPPLY.ACTION, World.MEINONG_DAY.ACTION, World.XINPU_DAY.ACTION, World.YUANLI_DAY.ACTION, World.HAIKOU_WIND.ACTION, World.MAGONG_FIREWORKS.ACTION, World.LUKANG_EGG_DAY.ACTION, World.WANGAN_REPAIR_DAY.ACTION, World.WANGAN_LATE_STALLS.ACTION, World.CHISHANG_FEAST.ACTION, World.SANYI_DAY.ACTION, World.FUCHENG_QIXI.ACTION, World.DONGGANG_SHIPWRIGHT.ACTION, World.NANLIAO_KITE.ACTION, World.NANLIAO_TIDE.ACTION, World.PINGXI_WISH.ACTION, World.XINSHE_FAIR.ACTION, World.XINSHE_MUSHROOM_WORKSHOP.ACTION,
 	"axe", "pick", "night_vote", "till_area", "seed_area", "harvest_area",
 	"start_processing", "queue_processing", "claim_processing", "cancel_processing", "cancel_processing_job",
 	"feed_processing", "unload_processing_input", "toggle_auto_processing", "collect_processing_output",
@@ -90,6 +91,15 @@ var solo_rest_enabled:=false
 ## Render-only hint for the verified private single-player host (T091): the own
 ## player's pose before and after the latest physics-tick move. Never saved or sent.
 var solo_motion:Dictionary={}
+## T091 solo pacing. On a rendered private solo host the periodic local snapshot is
+## built in its physics tick but handed to receive_state from _process one idle frame
+## later, so building and applying it never share a frame. At most one payload waits;
+## every immediate local snapshot (_send_snapshot(1)) discards it, so nothing older is
+## ever applied after something newer. _solo_paced is decided once in host() and
+## cleared by shutdown(); _process runs only while it holds.
+var _solo_paced:=false
+var _solo_idle_frame:=0
+var _solo_state_pending:Dictionary={}
 const NIGHT_VOTE_TTL_MS:=30000
 var night_vote:Dictionary={}
 var night_vote_serial:=0
@@ -147,6 +157,12 @@ var save_clock:=0.0
 const T090_WINDOW_MS:=5000
 const T090_SLOW_TICK_USEC:=50000
 const T090_LEAF_PHASES:=["step","move","public","personal","encode","send","save"]
+const T090_GAP_USEC:=1000000
+const T090_SLOW_PHASES:=["step","move","public","personal","encode","send","save","rpoll"]
+var t090_last_end_usec:=0
+var t090_gap_count:=0
+var t090_gap_max_usec:=0
+var t090_last_gap_line:=""
 var t090_enabled:=OS.get_environment("T090_PROFILE")=="1"
 var t090_stats:Dictionary={}
 var t090_tick_usec:Dictionary={}
@@ -253,7 +269,7 @@ func configure_identity(api_url: String, world_id: String, server_secret: String
 	if FileAccess.file_exists(membership_path):
 		if not roster.open(membership_path):
 			return _configuration_failed(ERR_FILE_CORRUPT)
-		if not roster.is_owner(owner_account):
+		if not roster.matches_bootstrap_owner(owner_account):
 			return _configuration_failed(ERR_UNAUTHORIZED)
 	elif not roster.initialize(membership_path, world_id, owner_account, "島主"):
 		return _configuration_failed(ERR_CANT_CREATE)
@@ -301,6 +317,7 @@ func _ready() -> void:
 		if f:f.store_string(JSON.stringify(profile))
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--profile="):profile.token=arg.trim_prefix("--profile=")
+	set_process(false)
 
 func host(port:int, nickname:String, save_file:String, key_value:String="", bind_ip:String="127.0.0.1", dedicated:bool=false, transport:String="enet", solo:bool=false, world_mode:String="") -> Error:
 	if shutting_down or world != null or save_file.is_empty():return ERR_INVALID_PARAMETER
@@ -362,6 +379,9 @@ func host(port:int, nickname:String, save_file:String, key_value:String="", bind
 	headless=dedicated
 	_last_server_tick_ms=-1
 	solo_rest_enabled=solo and not dedicated and bind_ip=="127.0.0.1"
+	_solo_state_pending={}
+	_solo_paced=solo_rest_enabled and DisplayServer.get_name()!="headless"
+	set_process(_solo_paced)
 	if not dedicated:_register(1,profile.token,nickname)
 	print("SERVER_READY port=%d bind=%s transport=%s"%[port,bind_ip,transport])
 	if recovered:notice.emit("主存檔無法讀取，已使用上一份備份恢復；原檔會另行保留。",true)
@@ -369,6 +389,7 @@ func host(port:int, nickname:String, save_file:String, key_value:String="", bind
 	return OK
 
 func join(address:String,port:int,nickname:String,key_value:String,tls_options:TLSOptions=null) -> Error:
+	_solo_state_pending={}
 	_received_snapshot_base.clear()
 	_received_snapshot_frame=0
 	_sent_view_interest=Vector2i.ZERO
@@ -449,6 +470,7 @@ func _register(id:int,token:String,nickname:String) -> bool:
 
 func _attach_registered(id:int,token:String,returning:bool=false) -> void:
 	peers[id]=token
+	if _is_visitor(id):world.visiting_characters[token]=true
 	returning_peers[id]=returning
 	directions[id]=Vector2.ZERO
 	last_movement[id]=Time.get_ticks_msec()
@@ -456,7 +478,7 @@ func _attach_registered(id:int,token:String,returning:bool=false) -> void:
 	rates[id]=[]
 	_blueprint_attach(id)
 	pending.erase(id)
-	if night_vote.is_empty():_send_snapshot(id)
+	if night_vote.is_empty() or _is_visitor(id):_send_snapshot(id)
 	else:_end_night_vote("有島民加入，已取消這次休息投票。")
 	if id==1:connected_world.emit()
 	else:welcome.rpc_id(id)
@@ -520,6 +542,7 @@ func welcome() -> void:
 	connected_world.emit()
 
 func _peer_left(id:int) -> void:
+	var was_visitor:=_is_visitor(id)
 	_snapshot_bases.erase(id)
 	_view_interests.erase(id)
 	_view_layers.erase(id)
@@ -537,14 +560,17 @@ func _peer_left(id:int) -> void:
 	if world!=null:
 		if peers.has(id):
 			world.cancel_trades(peers[id])
+			world.visiting_characters.erase(peers[id])
 			world.active_tokens.erase(peers[id])
 			world.guardian_trial_forget(peers[id])
 			world.shy_forget(peers[id]) # 害羞菇的安靜等待只在連線期間有效；重連後重新計時。
 			world.crab_forget(peers[id]) # 石殼蟹冒險路線的等待同樣只在連線期間有效。
+			world.porter_forget(peers[id])
 			world.release_story_seats(peers[id]) # 暖暖座位等故事姿勢只屬於本人，離線即釋放。
 			World.LOST_CHICKS.return_bucket(world.state,peers[id])
 			World.PARTY_CART.return_member(world.state,peers[id])
 			World.LANTERN_STROLL.return_lantern(world.state,peers[id])
+			world.return_winter_solstice_bowl(peers[id])
 			if str(world.state.animal.get(World.CHICKEN_CUDDLE.FIELD,""))==peers[id]:World.CHICKEN_CUDDLE.clear(world.state.animal)
 			if str(world.state.animal.get(World.CHICKEN_FEED_FOLLOW.FIELD,""))==peers[id]:world.state.animal.erase(World.CHICKEN_FEED_FOLLOW.FIELD)
 			if str(world.state.livestock.get("cow",{}).get(World.COW_CARE.FIELD,""))==peers[id]:World.COW_CARE.clear(world.state)
@@ -552,8 +578,10 @@ func _peer_left(id:int) -> void:
 			world.fish_meet_disconnect(peers[id]) # T071：退出河岸釣魚會這一輪（貢獻保留，下面一起存檔）
 			world.showcase_disconnect(peers[id]) # T071：退出家園布置題這一輪（道具留在地塊上，下面一起存檔）
 			_forget_tool_actions(_public_actor(peers[id]))
+			world.lukang_forget(peers[id])
+			world.wangan_repair_forget(peers[id])
 		peers.erase(id)
-		if not night_vote.is_empty():_end_night_vote("有島民離開，已取消這次休息投票。")
+		if not was_visitor and not night_vote.is_empty():_end_night_vote("有島民離開，已取消這次休息投票。")
 		directions.erase(id)
 		last_movement.erase(id)
 		t090_last_input_nonzero.erase(id)
@@ -596,6 +624,17 @@ func _t090_movement_input(id:int,direction:Vector2,now:int) -> void:
 	t090_last_input_nonzero[id]=nonzero
 	t090_movement_inputs[id]=counts
 
+func _t090_note_gap(start_usec:int,last_end_usec:int) -> bool:
+	if not t090_enabled or last_end_usec<=0:return false
+	var gap:=start_usec-last_end_usec
+	if gap<T090_GAP_USEC:return false
+	t090_gap_count+=1
+	t090_gap_max_usec=maxi(t090_gap_max_usec,gap)
+	var last_tick:=int(t090_stats.get("tick",[0,0,0])[2])
+	t090_last_gap_line="SERVER_T090_GAP unix=%.3f outside_ms=%.2f window_max_tick_ms=%.2f peers=%d"%[Time.get_unix_time_from_system(),float(gap)/1000.0,float(last_tick)/1000.0,peers.size()]
+	print(t090_last_gap_line)
+	return true
+
 func _t090_finish_tick(spent:int) -> void:
 	var row:Array=t090_stats.get("tick",[0,0,0])
 	row[0]+=1
@@ -607,7 +646,7 @@ func _t090_finish_tick(spent:int) -> void:
 		var worst:="other"
 		var worst_usec:=0
 		var measured:=0
-		for phase:String in T090_LEAF_PHASES:
+		for phase:String in T090_SLOW_PHASES:
 			var usec:=int(t090_tick_usec.get(phase,0))
 			measured+=usec
 			if usec>worst_usec:
@@ -632,7 +671,9 @@ func _t090_finish_tick(spent:int) -> void:
 	# Fields are count/total_ms/max_ms. Broadcast includes all snapshot phases.
 	var fields:=PackedStringArray()
 	for phase:String in ["tick","bcast"]+T090_LEAF_PHASES:fields.append(_t090_text(phase))
-	print("SERVER_T090 window_ms=%d peers=%d %s slow50=%d slow_by=%s share=%s"%[now-t090_window_start,peers.size()," ".join(fields),t090_slow_ticks,",".join(slow) if not slow.is_empty() else "-",",".join(shares)])
+	print("SERVER_T090 window_ms=%d peers=%d %s slow50=%d slow_by=%s share=%s %s gap1000=%d/%.2f"%[now-t090_window_start,peers.size()," ".join(fields),t090_slow_ticks,",".join(slow) if not slow.is_empty() else "-",",".join(shares),_t090_text("rpoll"),t090_gap_count,float(t090_gap_max_usec)/1000.0])
+	t090_gap_count=0
+	t090_gap_max_usec=0
 	if not t090_movement_inputs.is_empty():
 		print("SERVER_T090_INPUT unix=%.3f nonzero_gap_expired=%s"%[Time.get_unix_time_from_system(),JSON.stringify(t090_movement_inputs)])
 		t090_movement_inputs.clear()
@@ -648,10 +689,12 @@ func _physics_process(dt:float) -> void:
 	if world==null or not multiplayer.is_server():return
 	t090_tick_usec.clear()
 	var started:=Time.get_ticks_usec()
+	_t090_note_gap(started,t090_last_end_usec)
 	t090_in_tick=true
 	_server_tick(dt)
 	t090_in_tick=false
 	_t090_finish_tick(Time.get_ticks_usec()-started)
+	t090_last_end_usec=Time.get_ticks_usec()
 
 func _solo_pose() -> Dictionary:
 	if not solo_rest_enabled or world==null or peers.size()!=1 or not peers.has(1) or not world.state.players.has(peers[1]):return {}
@@ -669,6 +712,32 @@ func _solo_motion_record(before:Dictionary) -> void:
 	if before.region!=after.region or before.epoch!=after.epoch or from.distance_to(to)>0.5:from=to
 	solo_motion={"id":own_id,"region":after.region,"epoch":after.epoch,"from":from,"to":to,"frame":Engine.get_physics_frames()}
 
+## Whether this periodic broadcast may leave the local snapshot for the next idle frame.
+## A payload still waiting means no idle frame ran since the last broadcast (several
+## physics steps in one rendered frame, or _process stopped): send this one now instead.
+func _solo_defer_allowed() -> bool:
+	return (_solo_paced and solo_rest_enabled and not headless and not shutting_down and world!=null
+		and peers.size()==1 and peers.has(1) and is_processing() and can_process() and _solo_state_pending.is_empty())
+
+## Builds exactly what _send_snapshot(1) would deliver, at this tick, without delivering it.
+func _solo_defer_snapshot() -> void:
+	if admission_recovery_required:return
+	var data:=_snapshot_data(1,_view_plan(1))
+	# Godot runs every physics step of a main-loop iteration before that iteration's
+	# idle step, so the _process that follows this tick in the same iteration is
+	# idle frame +1 (same rendered frame); +2 is the next rendered frame.
+	_solo_state_pending={"data":data,"player_id":String(peers[1]).sha256_text().left(16),"due":_solo_idle_frame+2}
+
+func _process(_dt:float) -> void:
+	_solo_idle_frame+=1
+	if _solo_state_pending.is_empty() or _solo_idle_frame<int(_solo_state_pending.due):return
+	var payload:=_solo_state_pending
+	_solo_state_pending={}
+	# Peer count may have changed since the build; the payload is still the newest
+	# state built for the local player, so it is applied while that player is hosted.
+	if shutting_down or world==null or admission_recovery_required or not peers.has(1) or not multiplayer.is_server():return
+	receive_state(payload.data,payload.player_id)
+
 func _server_tick(dt:float) -> void:
 	if world==null or not multiplayer.is_server():return
 	if headless:
@@ -678,7 +747,9 @@ func _server_tick(dt:float) -> void:
 		# The default peer poll runs after physics. After a long frame, read
 		# queued input before applying the ordinary movement expiry rule.
 		if recovering:
+			var rpoll_started:=_t090_begin()
 			multiplayer.poll()
+			_t090_end("rpoll",rpoll_started)
 			if world==null or not multiplayer.is_server():return
 	_tick_storage_report(dt)
 	if admission_recovery_required:return
@@ -731,7 +802,9 @@ func _server_tick(dt:float) -> void:
 		broadcast_clock=fposmod(maxf(0.0,broadcast_clock-0.1),0.1)
 		var broadcast_started:=_t090_begin()
 		_begin_broadcast_share()
-		for id in peers:_send_snapshot(id)
+		for id in peers:
+			if id==1 and _solo_defer_allowed():_solo_defer_snapshot()
+			else:_send_snapshot(id)
 		_end_broadcast_share()
 		_t090_end("bcast",broadcast_started)
 	if save_clock>=10.0:
@@ -764,6 +837,17 @@ func _server_tick(dt:float) -> void:
 func identity_allows_play(id: int) -> bool:
 	return not admission_recovery_required and (membership == null or (identities.has(id) and valid_identity_expiry(identities[id].expires)))
 
+func _is_visitor(id:int) -> bool:
+	return membership!=null and identities.has(id) and membership.role(identities[id].account_id)=="guest"
+
+static func visitor_action_allowed(action:String,extra:String) -> bool:
+	if action in ["emote","island_chat","map_signal","rescue","travel","transit",World.WALL_FIXTURES.WATER_CHIME_RING,World.Collections.VIEW_ACTION,World.AVATAR.SETUP,World.AVATAR.WARDROBE,World.QIGU_BIRD_DAY.ACTION,World.XINGANG_TILE_DAY.ACTION,World.PINGLIN_WINTER_TEA.ACTION]:
+		return true
+	if action==World.DRAGON_BOAT.ACTION:
+		return extra in ["tour_start","tour_end","tour_stroke:left","tour_stroke:right"]
+	if action==World.CHISHANG_FEAST.ACTION:return extra=="watch"
+	return false
+
 func input_direction(d:Vector2) -> void:
 	if shutting_down:return
 	if world!=null and peers.has(1):
@@ -787,7 +871,9 @@ func perform(action:String,p:Vector2i,extra:String="") -> int:
 	if world!=null:_action(1,counter,action,p,extra)
 	elif multiplayer.multiplayer_peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED:
 		request_action.rpc_id(1,counter,action,p,extra,str(snapshot.get("region_id","home")),int(snapshot.get("players",{}).get(own_id,{}).get("travel_epoch",0)))
-	elif action==World.RESIDENT_GOALS.ARU_PARK_PHOTO:
+	elif action==World.AVATAR.WARDROBE:
+		receive_action_completed.call_deferred(counter,action,{"ok":false,"message":"尚未連上島嶼，請重新連線後再試。"})
+	elif action in [World.RESIDENT_GOALS.ARU_PARK_PHOTO, World.HUAZHAI.ACTION, World.HUAZHAI_SHADES.ACTION, World.PORT_ERRAND.ACTION, World.DRAGON_BOAT.ACTION, World.DRAGON_BANK.ACTION, World.MOON_SUPPER.ACTION, World.WANGAN_CHIME_FAIR.ACTION, World.WANGAN_DRIFT_POST.ACTION, World.WANGAN_HARVEST_SHOW.ACTION, World.WANGAN_SEED_FAIR.ACTION, World.WANGAN_LIGHTHOUSE.ACTION, World.WANGAN_STAR_NIGHT.ACTION, World.LANYANG_CANAL_DAY.ACTION, World.QIGU_BIRD_DAY.ACTION, World.XINGANG_TILE_DAY.ACTION, World.PINGLIN_WINTER_TEA.ACTION, World.DADAOCHENG_NEW_YEAR.ACTION, World.WINTER_SOLSTICE.ACTION, World.SALT_MIRROR.ACTION, World.MINE_LANTERN.ACTION, World.TEA_EXHIBIT.ACTION, World.FLOWER_PARADE.ACTION, World.JIBEI_WEIR.ACTION, World.DONGSHI_OYSTER.ACTION, World.BEIMEN_TASTING.ACTION, World.MADOU_SUPPLY.ACTION, World.MEINONG_DAY.ACTION, World.XINPU_DAY.ACTION, World.YUANLI_DAY.ACTION, World.HAIKOU_WIND.ACTION, World.MAGONG_FIREWORKS.ACTION, World.LUKANG_EGG_DAY.ACTION, World.WANGAN_REPAIR_DAY.ACTION, World.WANGAN_LATE_STALLS.ACTION, World.CHISHANG_FEAST.ACTION, World.SANYI_DAY.ACTION, World.FUCHENG_QIXI.ACTION, World.DONGGANG_SHIPWRIGHT.ACTION, World.NANLIAO_KITE.ACTION, World.NANLIAO_TIDE.ACTION, World.PINGXI_WISH.ACTION, World.XINSHE_FAIR.ACTION, World.XINSHE_MUSHROOM_WORKSHOP.ACTION]:
 		# Lost link: nothing was sent, so release a pending photo confirmation as refused.
 		receive_action_completed.call_deferred(counter,action,{"ok":false})
 	return counter
@@ -845,7 +931,7 @@ func request_action(sequence:int,action:String,p:Vector2i,extra:String,region:St
 	# Controller recovery affects only the sending peer and may arrive across a region transition.
 	if world!=null and (action in ["controller_hold","controller_resume"] or context_matches(id,region,epoch)):
 		_action(id,sequence,action,p,extra)
-	elif action in ["night_vote",World.RESIDENT_GOALS.ARU_PARK_PHOTO] and peers.has(id):
+	elif action in ["night_vote",World.RESIDENT_GOALS.ARU_PARK_PHOTO,World.HUAZHAI_SHADES.ACTION, World.PORT_ERRAND.ACTION,World.DRAGON_BANK.ACTION,World.MOON_SUPPER.ACTION, World.WANGAN_CHIME_FAIR.ACTION, World.WANGAN_DRIFT_POST.ACTION, World.WANGAN_HARVEST_SHOW.ACTION, World.WANGAN_SEED_FAIR.ACTION, World.WANGAN_LIGHTHOUSE.ACTION, World.WANGAN_STAR_NIGHT.ACTION, World.LANYANG_CANAL_DAY.ACTION, World.QIGU_BIRD_DAY.ACTION, World.XINGANG_TILE_DAY.ACTION, World.PINGLIN_WINTER_TEA.ACTION, World.DADAOCHENG_NEW_YEAR.ACTION,World.WINTER_SOLSTICE.ACTION, World.SALT_MIRROR.ACTION, World.MINE_LANTERN.ACTION, World.TEA_EXHIBIT.ACTION, World.FLOWER_PARADE.ACTION, World.JIBEI_WEIR.ACTION, World.DONGSHI_OYSTER.ACTION, World.BEIMEN_TASTING.ACTION, World.MADOU_SUPPLY.ACTION, World.MEINONG_DAY.ACTION, World.XINPU_DAY.ACTION, World.YUANLI_DAY.ACTION, World.HAIKOU_WIND.ACTION, World.MAGONG_FIREWORKS.ACTION, World.LUKANG_EGG_DAY.ACTION, World.WANGAN_REPAIR_DAY.ACTION, World.WANGAN_LATE_STALLS.ACTION, World.CHISHANG_FEAST.ACTION, World.SANYI_DAY.ACTION, World.FUCHENG_QIXI.ACTION, World.DONGGANG_SHIPWRIGHT.ACTION, World.NANLIAO_KITE.ACTION, World.NANLIAO_TIDE.ACTION, World.PINGXI_WISH.ACTION, World.XINSHE_FAIR.ACTION, World.XINSHE_MUSHROOM_WORKSHOP.ACTION] and peers.has(id):
 		_complete_shipping(id,sequence,action,{"ok":false})
 
 func context_matches(id:int,region:String,epoch:int) -> bool:
@@ -856,7 +942,7 @@ func context_matches(id:int,region:String,epoch:int) -> bool:
 func _action(id:int,sequence:int,action:String,p:Vector2i,extra:String) -> void:
 	if not peers.has(id):return
 	if not accepting or not identity_allows_play(id):
-		if action=="night_vote" or action==World.RESIDENT_GOALS.ARU_PARK_PHOTO:_complete_shipping(id,sequence,action,{"ok":false})
+		if action in ["night_vote", World.RESIDENT_GOALS.ARU_PARK_PHOTO, World.HUAZHAI.ACTION, World.HUAZHAI_SHADES.ACTION, World.PORT_ERRAND.ACTION, World.DRAGON_BOAT.ACTION, World.DRAGON_BANK.ACTION, World.MOON_SUPPER.ACTION, World.WANGAN_CHIME_FAIR.ACTION, World.WANGAN_DRIFT_POST.ACTION, World.WANGAN_HARVEST_SHOW.ACTION, World.WANGAN_SEED_FAIR.ACTION, World.WANGAN_LIGHTHOUSE.ACTION, World.WANGAN_STAR_NIGHT.ACTION, World.LANYANG_CANAL_DAY.ACTION, World.QIGU_BIRD_DAY.ACTION, World.XINGANG_TILE_DAY.ACTION, World.PINGLIN_WINTER_TEA.ACTION, World.DADAOCHENG_NEW_YEAR.ACTION, World.WINTER_SOLSTICE.ACTION, World.SALT_MIRROR.ACTION, World.MINE_LANTERN.ACTION, World.TEA_EXHIBIT.ACTION, World.FLOWER_PARADE.ACTION, World.JIBEI_WEIR.ACTION, World.DONGSHI_OYSTER.ACTION, World.BEIMEN_TASTING.ACTION, World.MADOU_SUPPLY.ACTION, World.MEINONG_DAY.ACTION, World.XINPU_DAY.ACTION, World.YUANLI_DAY.ACTION, World.HAIKOU_WIND.ACTION, World.MAGONG_FIREWORKS.ACTION, World.LUKANG_EGG_DAY.ACTION, World.WANGAN_REPAIR_DAY.ACTION, World.WANGAN_LATE_STALLS.ACTION, World.CHISHANG_FEAST.ACTION, World.SANYI_DAY.ACTION, World.FUCHENG_QIXI.ACTION, World.DONGGANG_SHIPWRIGHT.ACTION, World.NANLIAO_KITE.ACTION, World.NANLIAO_TIDE.ACTION, World.PINGXI_WISH.ACTION, World.XINSHE_FAIR.ACTION, World.XINSHE_MUSHROOM_WORKSHOP.ACTION]:_complete_shipping(id,sequence,action,{"ok":false})
 		return
 	if sequence<=int(sequences[id]) or sequence>int(sequences[id])+1000:return
 	# This existing buffer action has 25 characters; retain the general bound
@@ -869,10 +955,10 @@ func _action(id:int,sequence:int,action:String,p:Vector2i,extra:String) -> void:
 		else:controller_holds.erase(id)
 		directions[id]=Vector2.ZERO
 		last_movement[id]=0
-		if action=="controller_hold" and not night_vote.is_empty():_end_night_vote("有島民的手把已斷線，已取消休息投票。")
+		if action=="controller_hold" and not _is_visitor(id) and not night_vote.is_empty():_end_night_vote("有島民的手把已斷線，已取消休息投票。")
 		return
 	if controller_holds.has(id):
-		if action=="night_vote" or action==World.RESIDENT_GOALS.ARU_PARK_PHOTO:_complete_shipping(id,sequence,action,{"ok":false})
+		if action in ["night_vote", World.RESIDENT_GOALS.ARU_PARK_PHOTO, World.HUAZHAI.ACTION, World.HUAZHAI_SHADES.ACTION, World.PORT_ERRAND.ACTION, World.DRAGON_BOAT.ACTION, World.DRAGON_BANK.ACTION, World.MOON_SUPPER.ACTION, World.WANGAN_CHIME_FAIR.ACTION, World.WANGAN_DRIFT_POST.ACTION, World.WANGAN_HARVEST_SHOW.ACTION, World.WANGAN_SEED_FAIR.ACTION, World.WANGAN_LIGHTHOUSE.ACTION, World.WANGAN_STAR_NIGHT.ACTION, World.LANYANG_CANAL_DAY.ACTION, World.QIGU_BIRD_DAY.ACTION, World.XINGANG_TILE_DAY.ACTION, World.PINGLIN_WINTER_TEA.ACTION, World.DADAOCHENG_NEW_YEAR.ACTION, World.WINTER_SOLSTICE.ACTION, World.SALT_MIRROR.ACTION, World.MINE_LANTERN.ACTION, World.TEA_EXHIBIT.ACTION, World.FLOWER_PARADE.ACTION, World.JIBEI_WEIR.ACTION, World.DONGSHI_OYSTER.ACTION, World.BEIMEN_TASTING.ACTION, World.MADOU_SUPPLY.ACTION, World.MEINONG_DAY.ACTION, World.XINPU_DAY.ACTION, World.YUANLI_DAY.ACTION, World.HAIKOU_WIND.ACTION, World.MAGONG_FIREWORKS.ACTION, World.LUKANG_EGG_DAY.ACTION, World.WANGAN_REPAIR_DAY.ACTION, World.WANGAN_LATE_STALLS.ACTION, World.CHISHANG_FEAST.ACTION, World.SANYI_DAY.ACTION, World.FUCHENG_QIXI.ACTION, World.DONGGANG_SHIPWRIGHT.ACTION, World.NANLIAO_KITE.ACTION, World.NANLIAO_TIDE.ACTION, World.PINGXI_WISH.ACTION, World.XINSHE_FAIR.ACTION, World.XINSHE_MUSHROOM_WORKSHOP.ACTION]:_complete_shipping(id,sequence,action,{"ok":false})
 		return
 	var now:=Time.get_ticks_msec()
 	var recent:Array=rates[id]
@@ -885,6 +971,12 @@ func _action(id:int,sequence:int,action:String,p:Vector2i,extra:String) -> void:
 		if action==CHEST_HISTORY_READ:_complete_shipping(id,sequence,action,result)
 		return
 	recent.append(now)
+	if _is_visitor(id) and not visitor_action_allowed(action,extra):
+		var refusal:={"ok":false,"message":"訪客可以參觀和聊天。請由島主升為正式成員後，再進行這個操作。"}
+		_send_notice(id,refusal.message,false)
+		_complete_shipping(id,sequence,action,refusal)
+		if action=="news_note":_reply_island_note(id,sequence,false)
+		return
 	if membership!=null:
 		if action in ["dock_project_start","festival_story_open"] and not _can_start_large_projects(id):
 			_send_notice(id,"請由島主或管理員啟動這項工程。",false)
@@ -945,6 +1037,18 @@ func _action(id:int,sequence:int,action:String,p:Vector2i,extra:String) -> void:
 				target=candidate
 				break
 		extra=target
+	if action==World.WANGAN_DRIFT_POST.ACTION and extra.begins_with("send:"):
+		var parts:=extra.split(":")
+		if parts.size()==4 and parts[3]!="resident":
+			var target:=""
+			for peer_id:int in peers:
+				if peer_id==id or _is_visitor(peer_id) or not identity_allows_play(peer_id):continue
+				var candidate:String=peers[peer_id]
+				if _public_actor(candidate)==parts[3]:
+					target=candidate
+					break
+			parts[3]=target
+			extra=":".join(parts)
 	# A stored receipt means World only replays an earlier answer; never animate it twice.
 	var actor:String=peers[id]
 	var person_before:Dictionary=world.state.players.get(actor,{})
@@ -1002,6 +1106,16 @@ func _action(id:int,sequence:int,action:String,p:Vector2i,extra:String) -> void:
 ## previous limit (ship / mine_auto_config byte limits, else 32 characters).
 ## World still owns every semantic check (recipe, adjacency, access, digest).
 static func extra_allowed(action:String,extra:String) -> bool:
+	if action==World.WANGAN_DRIFT_POST.ACTION:return extra.to_utf8_buffer().size()<=64
+	if action==World.WANGAN_REPAIR_DAY.ACTION:return extra.to_utf8_buffer().size()<=64
+	if action==World.WANGAN_LATE_STALLS.ACTION:return extra in ["0","1","2"]
+	if action==World.CHISHANG_FEAST.ACTION:return extra in ["thresh","cook:free","cook:egg","cook:sweet_potato","watch","claim"]
+	if action==World.SANYI_DAY.ACTION:
+		return extra=="hang" or (extra.begins_with("carve:") and extra.trim_prefix("carve:") in World.SANYI_DAY.DIRS) or (extra.begins_with("stamp:") and extra.trim_prefix("stamp:") in World.SANYI_DAY.STAIN_ARGS)
+	if action==World.FUCHENG_QIXI.ACTION:
+		return extra in ["tea","watch"] or (extra.begins_with("paper:") and extra.trim_prefix("paper:") in World.FUCHENG_QIXI.COLORS)
+	if action==World.WANGAN_HARVEST_SHOW.ACTION:
+		return extra.length()<=World.WANGAN_HARVEST_SHOW.MAX_REQUEST_BYTES and extra.to_utf8_buffer().size()<=World.WANGAN_HARVEST_SHOW.MAX_REQUEST_BYTES
 	if action=="night_rest":return extra.is_empty()
 	if action=="night_vote":
 		if extra=="open":return true
@@ -1059,10 +1173,17 @@ func _attempt_night_rest(id:int) -> void:
 func _night_vote_problem() -> String:
 	if solo_rest_enabled or not accepting:return "目前無法開始多人休息投票。"
 	for voter:int in peers:
+		if _is_visitor(voter):continue
 		if controller_holds.has(voter) or not identity_allows_play(voter):return "等所有在線島民都能操作後再投票。"
 		var reason:String=world.night_rest_reason(peers[voter])
 		if not reason.is_empty():return reason
 	return ""
+
+func _night_voter_count()->int:
+	var count:=0
+	for id:int in peers:
+		if not _is_visitor(id):count+=1
+	return count
 
 func _change_night_vote(id:int,choice:String,now:int) -> bool:
 	if not night_vote.is_empty() and now>=int(night_vote.until):
@@ -1089,7 +1210,7 @@ func _change_night_vote(id:int,choice:String,now:int) -> bool:
 	night_vote.yes[id]=true
 	directions[id]=Vector2.ZERO
 	last_movement[id]=0
-	if night_vote.yes.size()==peers.size():
+	if night_vote.yes.size()==_night_voter_count():
 		var result:Dictionary=world.rest_until_dawn(peers[id])
 		_end_night_vote(result.message,result.ok)
 		return bool(result.ok)
@@ -1103,9 +1224,10 @@ func _end_night_vote(message:String,success:bool=false) -> void:
 		_send_notice(id,message,success)
 
 func night_vote_view(id:int) -> Dictionary:
-	if solo_rest_enabled:return {}
-	if night_vote.is_empty():return {"id":0,"total":peers.size()}
-	return {"id":night_vote.id,"total":peers.size(),"yes":night_vote.yes.size(),
+	if solo_rest_enabled or _is_visitor(id):return {}
+	var total:=_night_voter_count()
+	if night_vote.is_empty():return {"id":0,"total":total}
+	return {"id":night_vote.id,"total":total,"yes":night_vote.yes.size(),
 		"mine":night_vote.yes.has(id),"seconds":maxi(0,ceili((int(night_vote.until)-Time.get_ticks_msec())/1000.0))}
 
 ## kitchen_register extra: "seat_a|seat_b", at most 32 ASCII bytes, exactly two
@@ -1277,6 +1399,7 @@ func _blueprint_caller_refusal(id:int) -> Dictionary:
 		return BlueprintProtocol.failure("這台主機沒有操作中的島民，無法使用藍圖。","not_sent") if id==1 else {"drop":true}
 	if not accepting or not identity_allows_play(id):
 		return BlueprintProtocol.failure("世界目前暫停操作，藍圖沒有施工。")
+	if _is_visitor(id):return BlueprintProtocol.failure("訪客可參觀。成為正式成員後才能使用施工藍圖。")
 	return {}
 
 func _handle_blueprint_quote(id:int,request_id:int,design_json:String,origin:Vector2i,turns:Variant,region:String,epoch:int) -> void:
@@ -1448,6 +1571,10 @@ static func _cooking_done_at(entry:Dictionary) -> float:
 var _bcast_active:=false
 var _bcast_shared:Dictionary={}
 var _bcast_cell_positions:Dictionary={}
+var _road_project_stamp:Array=[]
+var _road_project_cached:Dictionary={}
+var _year_greenhouse_stamp:Array=[]
+var _year_greenhouse_cached:Dictionary={}
 
 func _begin_broadcast_share() -> void:
 	_bcast_active=not peers.has(1)
@@ -1462,6 +1589,27 @@ func _shared(key:String,build:Callable) -> Variant:
 	if not _bcast_shared.has(key):_bcast_shared[key]=build.call()
 	var value:Variant=_bcast_shared[key]
 	return value.duplicate(true) if value is Dictionary or value is Array else value
+
+func _road_project_snapshot() -> Dictionary:
+	# Committed construction changes are visible immediately. Recheck the clock
+	# as well because standing room can change in a timed village event.
+	var state:Dictionary=world.state
+	var stamp:=[world.get_instance_id(),int(state.committed),floori(float(state.time)),
+		state.get("picnic",false),World.STONE_WORKSHOP.bridge_open(state)]
+	if stamp!=_road_project_stamp:
+		_road_project_stamp=stamp
+		_road_project_cached=world.road_project_view()
+	return _road_project_cached.duplicate(true)
+
+func _year_greenhouse_snapshot() -> Dictionary:
+	var state:Dictionary=world.state
+	# Crop maturity advances with the clock, while manual construction and care change committed.
+	var stamp:=[world.get_instance_id(),int(state.committed),floori(float(state.time)),
+		state.get("picnic",false),World.STONE_WORKSHOP.bridge_open(state)]
+	if stamp!=_year_greenhouse_stamp:
+		_year_greenhouse_stamp=stamp
+		_year_greenhouse_cached=world.year_greenhouse_view()
+	return _year_greenhouse_cached.duplicate(true)
 
 ## `view`: see World.region_snapshot. Rows it leaves out are never copied or redacted
 ## here; every row that is sent goes through the same redaction as without it.
@@ -1518,6 +1666,7 @@ func public_state(region:String="home",recipient:String="",view:Dictionary={},go
 	# 拿到自己的 own_gold_panning（只在金瓜石山城）。
 	if World.TEA_SERVICE.placed(world.state):out[World.TEA_SERVICE.STATE_KEY]=World.TEA_SERVICE.public(world.state)
 	if world.state.has(World.TEA_REVISIT.STATE_KEY):out[World.TEA_REVISIT.STATE_KEY]=World.TEA_REVISIT.public(world.state)
+	if World.TEA_REVISIT.house_open(world.state):out[World.TEA_FREIGHT_ROUTE.KEY]=World.TEA_FREIGHT_ROUTE.view(world.state)
 	# 第 40 章臺南北門回訪：公開 stocked/packed/rain_packs/day/completed/done_day；領取名單不公開，
 	# 收件人只會在 _send_snapshot 拿到自己的 claimed_own。沒有紀錄時沒有這個鍵。
 	if world.state.has(World.SALT_REVISIT.STATE_KEY):out[World.SALT_REVISIT.STATE_KEY]=World.SALT_REVISIT.public(world.state)
@@ -1525,7 +1674,9 @@ func public_state(region:String="home",recipient:String="",view:Dictionary={},go
 	if world.state.has(World.SALT_BRINE.STATE_KEY):out[World.SALT_BRINE.STATE_KEY]=World.SALT_BRINE.public(world.state)
 	# 第 40 章地方記憶展：公開只有展台格、是否暫停與展出中的展品；未開幕時沒有這個鍵。
 	# 誰看過哪件展品只在本人的 own_memory_exhibit（_send_snapshot）。
-	if World.MEMORY_EXHIBIT.unlocked(world.state):out[World.MEMORY_EXHIBIT.STATE_KEY]=World.MEMORY_EXHIBIT.public(world.state)
+	if World.MEMORY_EXHIBIT.unlocked(world.state):
+		out[World.MEMORY_EXHIBIT.STATE_KEY]=World.MEMORY_EXHIBIT.public(world.state)
+		out[World.JOINT_EXHIBIT.KEY]=World.JOINT_EXHIBIT.view(world.state)
 	# T066 N01-3: transient Aru bench scene ({} idle). Actor ids use the same hash as players' public ids.
 	out.aru_bench_scene={}
 	if region==World.REGIONS.HOME:
@@ -1609,6 +1760,7 @@ func public_state(region:String="home",recipient:String="",view:Dictionary={},go
 		person.erase("market")
 		person.erase("market_decor")
 		person.erase(World.SPRING_GARDEN.KEY)
+		person.erase(World.PORT_ERRAND.KEY) # 渡口跑腿紀錄只給本人（data.own_port_errand）
 		person.erase(World.SEA_BREEZE_FAIR.KEY)
 		person.erase(World.AUTUMN_FEAST.KEY)
 		person.erase(World.WARM_LANTERN_NIGHT.KEY)
@@ -1619,6 +1771,13 @@ func public_state(region:String="home",recipient:String="",view:Dictionary={},go
 		person.erase(World.COOKING_RELAY.KEY)
 		person.erase("summer_market") # C12 D14 食譜紀錄只給本人（data.own_summer_market）
 		person.erase(World.FOREST_MUSHROOM.KEY)
+		person.erase(World.XINSHE_MUSHROOM_WORKSHOP.KEY)
+		person.erase(World.PINGXI_WISH.KEY)
+		person.erase(World.NANLIAO_KITE.KEY)
+		person.erase(World.NANLIAO_TIDE.KEY)
+		person.erase(World.WANGAN_SEED_FAIR.KEY)
+		person.erase(World.MEINONG_RECIPE_FLAG)
+		person.erase("meinong_meal_year")
 		person.erase("harvest_relay")
 		person.erase("fish_meet")
 		person.erase("showcase")
@@ -1715,6 +1874,20 @@ func public_state(region:String="home",recipient:String="",view:Dictionary={},go
 	# Protocol 45: salt records, givers and lot owners/settings stay server-side;
 	# every region and recipient gets the same token-free shared projection.
 	out.salt_pan=_shared("salt_pan",func():return World.SALT_PAN.public(world.state,float(world.state.time)).duplicate(true))
+	# Public harvest-show table exhibit: official open-phase item IDs only, no tokens.
+	# Shared across all recipients in the same broadcast cycle; absent outside open phase.
+	if region in [World.REGIONS.HOME,World.TEA_CERAMICS.MAOKONG,World.FLOWER_NURSERY.REGION] and out.get("picnic",false):
+		var resident_tables:Array=_shared(World.WANGAN_HARVEST_RESIDENTS_KEY,world.wangan_harvest_resident_exhibits)
+		if region==World.REGIONS.HOME:
+			out[World.WANGAN_HARVEST_SHOW.EXHIBIT_KEY]=_shared(World.WANGAN_HARVEST_SHOW.EXHIBIT_KEY,world.wangan_harvest_show_exhibit)
+			if not resident_tables.is_empty():out[World.WANGAN_HARVEST_RESIDENTS_KEY]=resident_tables
+			var host_point:=World.WANGAN_HARVEST_HOST_POINT
+			var harvest_host:Dictionary=_shared(host_point,world.wangan_harvest_host)
+			if not harvest_host.is_empty():out[host_point]=harvest_host
+		else:
+			var visitor_id:="chacha" if region==World.TEA_CERAMICS.MAOKONG else "alei"
+			if resident_tables.any(func(row):return row.get("guest_id", "")==visitor_id and row.has("guest")):
+				out[World.WANGAN_HARVEST_AWAY_KEY]=true
 	if out.has("mine_freight"):out.mine_freight.jobs={}
 	if out.has("bobo_workshop"):
 		out.bobo_workshop.jobs={}
@@ -1741,6 +1914,7 @@ func _count_region_population() -> Dictionary:
 	return counts
 
 func _send_snapshot(id:int) -> void:
+	if id==1:_solo_state_pending={} # this newer local snapshot supersedes a deferred one
 	if admission_recovery_required:return
 	if id!=1 and not _can_send(id):return
 	var data:=_snapshot_data(id,_view_plan(id))
@@ -1841,6 +2015,8 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 	if bool(data.get("picnic",false)) and World.PORTER.available(data.region_id,int(data.mine_depths.unlocked)):
 		data.porter_available=World.PORTER.site_clear(data)
 		if data.porter_available:
+			var rock:Dictionary=world.porter_rock_view(route_actor)
+			if not rock.is_empty():data[World.PORTER.ROCK_VIEW]=rock
 			var team:Array=world.porter_team()
 			if team.size()>=2:
 				data.porter_watches=[]
@@ -1865,6 +2041,10 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 		data[World.BOBO_EMPTY_CART.OWN_KEY]=World.BOBO_EMPTY_CART.own_value(world.state.players[route_actor]) # 只送本人的整數，沒有紀錄為 0
 	if data.has(World.TEA_REVISIT.STATE_KEY):
 		data[World.TEA_REVISIT.STATE_KEY]["claimed_own"]=World.TEA_REVISIT.claimed_own(world.state,route_actor)
+	if data.has(World.TEA_FREIGHT_ROUTE.KEY):
+		data[World.TEA_FREIGHT_ROUTE.KEY]=World.TEA_FREIGHT_ROUTE.view(world.state,route_actor)
+	if data.has(World.JOINT_EXHIBIT.KEY):
+		data[World.JOINT_EXHIBIT.KEY]=World.JOINT_EXHIBIT.view(world.state,route_actor)
 	if data.has(World.TEA_SERVICE.STATE_KEY):
 		data[World.TEA_SERVICE.STATE_KEY]["lender_own"]=World.TEA_SERVICE.lender_own(world.state,route_actor)
 		data[World.TEA_SERVICE.STATE_KEY]["sipped_own"]=World.TEA_SERVICE.sipped_own(world.state,route_actor)
@@ -1941,9 +2121,264 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 				if obj.get("type")==World.INDUSTRY.COAST_CART and obj.get("market_cart_open",false):carts[obj.owner]=true
 			return World.MARKET_DECOR.plaza_display(world.state,carts))
 	data.own_spring_garden=World.SPRING_GARDEN.view(world.state,route_actor)
+	if data.get("region_id",World.REGIONS.HOME)==World.REGIONS.HOME:
+		data[World.ROAD_PROJECT.VIEW_KEY]=_shared(World.ROAD_PROJECT.VIEW_KEY,_road_project_snapshot)
+		var street:Dictionary=_shared(World.SHOP_STREET.VIEW_KEY,world.shop_street_view)
+		if street.get("ready",false):data[World.SHOP_STREET.VIEW_KEY]=street
+		var greenhouse:Dictionary=_shared(World.YEAR_GREENHOUSE.VIEW_KEY,_year_greenhouse_snapshot)
+		if greenhouse.get("ready",false):data[World.YEAR_GREENHOUSE.VIEW_KEY]=greenhouse
+	if data.get("region_id",World.REGIONS.HOME)==World.REGIONS.HOME and not route_actor.is_empty():
+		var errand_person:Dictionary=world.state.players.get(route_actor,{})
+		data[World.PORT_ERRAND.VIEW_KEY]=World.PORT_ERRAND.view(errand_person.get(World.PORT_ERRAND.KEY),float(world.state.time))
 	data[World.SEA_BREEZE_FAIR.VIEW_KEY]=World.SEA_BREEZE_FAIR.view(world.state,route_actor)
 	data[World.AUTUMN_FEAST.VIEW_KEY]=World.AUTUMN_FEAST.view(world.state,route_actor)
 	data[World.WARM_LANTERN_NIGHT.VIEW_KEY]=World.WARM_LANTERN_NIGHT.view(world.state,route_actor)
+	# 第 19 章花宅燈路：只送本人的完整 view（人數、亮燈、謎題題面，沒有任何 token 或答案）；raw 紀錄不出伺服器。
+	var huazhai_raw:Variant=world.state.get(World.HUAZHAI.KEY,World.HUAZHAI.fresh())
+	data[World.HUAZHAI.VIEW_KEY]=World.HUAZHAI.view(huazhai_raw if huazhai_raw is Dictionary else {"invalid":true},route_actor,float(world.state.get("time",0.0)))
+	if data.region_id==World.REGIONS.HOME:
+		var now:=float(world.state.get("time",0.0))
+		data.huazhai_shades=World.HUAZHAI_SHADES.view(world.state.get(World.HUAZHAI_SHADES.KEY,{}),now)
+		data.huazhai_fit_stops=_shared("huazhai_fit_stops",world.huazhai_fit_stops)
+		data.huazhai_public_show=world.state.get("picnic",false) and huazhai_raw is Dictionary and World.HUAZHAI.public_finale(huazhai_raw,now)
+	# Each calendar needs its owner's unlocks even while the player is away from the venue.
+	data.own_festival_access={
+		World.LANYANG_CANAL_DAY.KEY:World.LANYANG_CANAL_DAY_VENUE.unlocked(world.state),
+		World.QIGU_BIRD_DAY.KEY:world.state.get("picnic",false) and World.SALT_PAN.route_open(world.state,route_actor),
+		World.XINGANG_TILE_DAY.KEY:world.state.get("picnic",false) and World.SALT_PAN.route_open(world.state,route_actor),
+		World.PINGLIN_WINTER_TEA.KEY:World.TRANSIT.tea_unlocked(world.state),
+		"flower_parade":World.FLOWER_PARADE_VENUE.available(world.state,route_actor),
+		"salt_mirror":World.SALT_MIRROR_VENUE.enough_experience(world.state,route_actor),
+		"mine_lantern":World.MINE_LANTERN_VENUE.available(world.state,route_actor),
+		"tea_exhibit":World.TEA_EXHIBIT_VENUE.available(world.state,route_actor),
+		"jibei":world.state.get("picnic",false) and World.TRANSIT.boat_open(world.state),
+		World.DONGSHI_OYSTER.KEY:World.SALT_PAN.route_open(world.state,route_actor),
+		World.BEIMEN_TASTING.KEY:World.SALT_PAN.route_open(world.state,route_actor),
+		World.XINSHE_FAIR.KEY:World.FLOWER_NURSERY.route_open(world.state,route_actor),
+		World.MEINONG_DAY.KEY:World.SALT_PAN.route_open(world.state,route_actor),
+		World.NANLIAO_KITE.KEY:World.TRANSIT.tea_unlocked(world.state),
+		World.NANLIAO_TIDE.KEY:world.state.get("picnic",false) and World.TRANSIT.tea_unlocked(world.state),
+		World.XINPU_DAY.KEY:World.TRANSIT.tea_unlocked(world.state),
+		World.YUANLI_DAY.KEY:world.state.get("picnic",false) and World.TRANSIT.tea_unlocked(world.state),
+		World.HAIKOU_WIND.KEY:world.state.get("picnic",false) and World.SALT_PAN.route_open(world.state,route_actor),
+		World.MAGONG_FIREWORKS.KEY:world.state.get("picnic",false),
+		World.WANGAN_REPAIR_DAY.KEY:world.state.get("picnic",false),
+		World.WANGAN_LATE_STALLS.KEY:world.state.get("picnic",false),
+		World.CHISHANG_FEAST.KEY:world.state.get("picnic",false),
+		World.SANYI_DAY.KEY:world.state.get("picnic",false) and World.TRANSIT.tea_unlocked(world.state),
+		World.FUCHENG_QIXI.KEY:world.state.get("picnic",false) and World.SALT_PAN.route_open(world.state,route_actor),
+		World.LUKANG_EGG_DAY.KEY:World.FLOWER_NURSERY.route_open(world.state,route_actor),
+		World.DONGGANG_SHIPWRIGHT.KEY:world.state.get("picnic",false) and World.SALT_PAN.route_open(world.state,route_actor),
+	}
+	# 第 19 章宜蘭端午：只在宜蘭快照送本人 view（含 race.start 浮點供時序視覺）；raw 紀錄與 token 不出伺服器。
+	if data.region_id==World.DRAGON_BOAT.REGION:
+		data[World.DRAGON_BOAT.VIEW_KEY]=world.dragon_boat_view(route_actor)
+		data.dragon_bank_sites=_shared("dragon_bank_sites",world.dragon_bank_sites)
+	if data.region_id==World.REGIONS.HOME:data[World.MOON_SUPPER.VIEW_KEY]=world.moon_supper_view(route_actor)
+	if data.region_id==World.REGIONS.HOME and data.get("picnic",false):
+		var post:=World.WANGAN_DRIFT_POST
+		var venue:=World.WANGAN_DRIFT_VENUE
+		var post_time:=float(data.time)
+		var record:Variant=world.state.get(post.KEY,{})
+		var page:Dictionary=post.view(record,route_actor,post_time)
+		var mail_day:=int(World.WEATHER.day_index(post_time))%post.YEAR_DAYS==post.MAIL_DAY
+		if page.phase in ["invite","open"] or mail_day or page.sent or not page.mail.is_empty():
+			var desk:Vector2i=venue.cell_for(world.state)
+			page["desk"]=[desk.x,desk.y]
+			page["mailbox"]=[desk.x,desk.y]
+			page["covered"]=venue.covered(post_time)
+			var nearby:Array[Dictionary]=[]
+			if page.can_send:
+				for peer_id:int in peers:
+					var token:String=peers[peer_id]
+					if token==route_actor or _is_visitor(peer_id) or not identity_allows_play(peer_id) or world.player_region(token)!=World.REGIONS.HOME:continue
+					var other:Dictionary=world.state.players[token]
+					if venue.near(Vector2(float(other.x),float(other.y)),desk):
+						nearby.append({"id":_public_actor(token),"name":str(other.name)})
+			page["nearby"]=nearby
+		data[post.VIEW_KEY]=page
+	if data.region_id==World.PINGLIN.REGION and data.own_festival_access[World.PINGLIN_WINTER_TEA.KEY]:
+		var tea_record:Dictionary=world.state.get(World.PINGLIN_WINTER_TEA.KEY,{})
+		var tea_time:=float(data.time)
+		data[World.PINGLIN_WINTER_TEA.VIEW_KEY]=World.PINGLIN_WINTER_TEA.view(tea_record,route_actor,tea_time)
+		data[World.PINGLIN_WINTER_TEA.PUBLIC_KEY]=_shared(World.PINGLIN_WINTER_TEA.PUBLIC_KEY,func():
+			return World.PINGLIN_WINTER_TEA.shared_view(tea_record,tea_time))
+	if data.region_id==World.XINGANG.REGION and data.own_festival_access[World.XINGANG_TILE_DAY.KEY]:
+		var tile_record:Dictionary=world.state.get(World.XINGANG_TILE_DAY.KEY,{})
+		var tile_time:=float(data.time)
+		data[World.XINGANG_TILE_DAY.VIEW_KEY]=World.XINGANG_TILE_DAY.view(tile_record,route_actor,tile_time)
+		data[World.XINGANG_TILE_DAY.PUBLIC_KEY]=_shared(World.XINGANG_TILE_DAY.PUBLIC_KEY,func():
+			return World.XINGANG_TILE_DAY.shared_view(tile_record,tile_time))
+	if data.region_id==World.QIGU.REGION and data.own_festival_access[World.QIGU_BIRD_DAY.KEY]:
+		var bird_record:Dictionary=world.state.get(World.QIGU_BIRD_DAY.KEY,{})
+		var bird_time:=float(data.time)
+		var wet:bool=World.WEATHER.at(bird_time,World.QIGU.REGION).raining
+		data[World.QIGU_BIRD_DAY.VIEW_KEY]=World.QIGU_BIRD_DAY.view(bird_record,route_actor,bird_time,wet)
+		data[World.QIGU_BIRD_DAY.PUBLIC_KEY]=_shared(World.QIGU_BIRD_DAY.PUBLIC_KEY,func():
+			return World.QIGU_BIRD_DAY.shared_view(bird_record,bird_time,wet))
+	if data.region_id == World.REGIONS.LANYANG and data.own_festival_access[World.LANYANG_CANAL_DAY.KEY]:
+		var canal_record: Variant = world.state.get(World.LANYANG_CANAL_DAY.KEY,{})
+		var canal_time := float(data.time)
+		data[World.LANYANG_CANAL_DAY.VIEW_KEY] = World.LANYANG_CANAL_DAY.view(canal_record,route_actor,canal_time)
+		data[World.LANYANG_CANAL_DAY.PUBLIC_KEY] = _shared(World.LANYANG_CANAL_DAY.PUBLIC_KEY,func():
+			return World.LANYANG_CANAL_DAY.shared_view(canal_record,canal_time))
+	if data.region_id == World.REGIONS.HOME and data.get("picnic", false):
+		var star_record: Dictionary = world.state.get(World.WANGAN_STAR_NIGHT.KEY, {})
+		var star_time := float(data.time)
+		var star_rain := World.WANGAN_STAR_NIGHT_VENUE.raining(data)
+		data[World.WANGAN_STAR_NIGHT.VIEW_KEY] = World.WANGAN_STAR_NIGHT.view(star_record, route_actor, star_time, star_rain)
+		data[World.WANGAN_STAR_NIGHT.PUBLIC_KEY] = _shared(World.WANGAN_STAR_NIGHT.PUBLIC_KEY, func():
+			return World.WANGAN_STAR_NIGHT.shared_view(star_record, star_time, star_rain))
+	if data.get("picnic",false):
+		var lighthouse_raw: Dictionary = world.state.get(World.WANGAN_LIGHTHOUSE.KEY, {})
+		var lighthouse_time := float(data.time)
+		var lighthouse_own: Dictionary = {}
+		if data.region_id == World.REGIONS.HOME:
+			lighthouse_own = World.WANGAN_LIGHTHOUSE.view(lighthouse_raw, route_actor, lighthouse_time)
+			data[World.WANGAN_LIGHTHOUSE.VIEW_KEY] = lighthouse_own
+			data[World.WANGAN_LIGHTHOUSE_VENUE.PUBLIC_KEY] = _shared(World.WANGAN_LIGHTHOUSE_VENUE.PUBLIC_KEY, func():
+				return World.WANGAN_LIGHTHOUSE.shared_view(lighthouse_raw, lighthouse_time))
+		elif lighthouse_raw.get("cards", {}).has(route_actor):
+			lighthouse_own = World.WANGAN_LIGHTHOUSE.view(lighthouse_raw, route_actor, lighthouse_time)
+		var lighthouse_cards: Array = lighthouse_own.get("cards", [])
+		if not lighthouse_cards.is_empty():data[World.WANGAN_LIGHTHOUSE_VENUE.ALBUM_KEY] = lighthouse_cards
+		data[World.WANGAN_CHIME_FAIR.VIEW_KEY]=world.wangan_chime_fair_view(route_actor)
+		var late_stalls:=World.WANGAN_LATE_STALLS
+		data[late_stalls.VIEW_KEY]=late_stalls.view(world.state.get(late_stalls.KEY,{}),route_actor,float(data.time))
+		if data.region_id==World.REGIONS.HOME:
+			data[World.WANGAN_LATE_STALLS_SITES]=_shared(World.WANGAN_LATE_STALLS_SITES,world.wangan_late_stall_sites)
+		# The journal travels with its owner. The token-free public exhibit remains restricted to home.
+		data[World.WANGAN_HARVEST_SHOW.VIEW_KEY]=world.wangan_harvest_show_view(route_actor)
+		data[World.WANGAN_SEED_FAIR.VIEW_KEY]=World.WANGAN_SEED_FAIR.view(world.state,world.state.players[route_actor])
+	if data.region_id==World.DADAOCHENG_STREET.REGION and data.get("picnic",false):
+		data[World.DADAOCHENG_NEW_YEAR.VIEW_KEY]=world.dadaocheng_new_year_view(route_actor)
+	if data.region_id==World.REGIONS.HOME and data.get("picnic",false):
+		var thanks:Dictionary=world.dadaocheng_new_year_greetings(route_actor)
+		if not thanks.is_empty():data["dadaocheng_new_year_greetings"]=thanks
+	if data.region_id==World.SALT_PAN.REGION:
+		data[World.SALT_MIRROR.VIEW_KEY]=world.salt_mirror_view(route_actor)
+		data[World.BEIMEN_TASTING.VIEW_KEY]=world.beimen_tasting_view(route_actor)
+		var tasting_host: Dictionary = _shared(World.BEIMEN_TASTING_HOST.ID, func(): return World.BEIMEN_TASTING_HOST.pose(float(data.time)))
+		if not tasting_host.is_empty():data[World.BEIMEN_TASTING_HOST.ID]=tasting_host
+	if data.region_id==World.MADOU.REGION or data.region_id==World.REGIONS.HOME:
+		var crate:=World.MADOU_SUPPLY.view(world.state.get(World.MADOU_SUPPLY.KEY,{}),float(data.time))
+		if data.region_id==World.MADOU.REGION:
+			data[World.MADOU_SUPPLY.VIEW_KEY]=crate
+		elif crate.dispatched:
+			data[World.MADOU_DELIVERY_KEY]={"arrived":crate.arrived,"remaining":crate.remaining}
+	if data.region_id==World.MEINONG_FARM.REGION:
+		var farm_view := World.MEINONG_DAY.view(world.state.get(World.MEINONG_DAY.KEY,{}),route_actor,float(data.time))
+		farm_view["tasted"] = int(world.state.players[route_actor].get("meinong_meal_year",-1))==int(farm_view.year)
+		data[World.MEINONG_DAY.VIEW_KEY] = farm_view
+	if data.region_id==World.XINPU_DAY.REGION:
+		var yard_record:Dictionary=world.state.get(World.XINPU_DAY.KEY,{})
+		var yard_time:=float(data.time)
+		var yard_rain:bool=World.WEATHER.at(yard_time,World.XINPU_DAY.REGION).raining
+		data[World.XINPU_DAY.VIEW_KEY]=World.XINPU_DAY.view(yard_record,route_actor,yard_time,yard_rain)
+		data[World.XINPU_DAY.PUBLIC_KEY]=_shared(World.XINPU_DAY.PUBLIC_KEY,func():
+			return World.XINPU_DAY.public_view(yard_record,yard_time,yard_rain))
+	if data.region_id==World.YUANLI_DAY.REGION:
+		var weave_record:Dictionary=world.state.get(World.YUANLI_DAY.KEY,{})
+		var weave_time:=float(data.time)
+		data[World.YUANLI_DAY.VIEW_KEY]=World.YUANLI_DAY.view(weave_record,route_actor,weave_time)
+		data[World.YUANLI_DAY.PUBLIC_KEY]=_shared(World.YUANLI_DAY.PUBLIC_KEY,func():
+			return World.YUANLI_DAY.public_view(weave_record,weave_time))
+	if data.region_id==World.MAGONG_FIREWORKS.REGION:
+		var harbor_record:Dictionary=world.state.get(World.MAGONG_FIREWORKS.KEY,{})
+		var harbor_time:=float(data.time)
+		data[World.MAGONG_FIREWORKS.VIEW_KEY]=World.MAGONG_FIREWORKS.view(harbor_record,route_actor,harbor_time)
+		data[World.MAGONG_FIREWORKS.PUBLIC_KEY]=_shared(World.MAGONG_FIREWORKS.PUBLIC_KEY,func():
+			return World.MAGONG_FIREWORKS.public_view(harbor_record,harbor_time))
+	if data.region_id==World.LUKANG_EGG_DAY.REGION:
+		data[World.LUKANG_EGG_DAY.VIEW_KEY]=world.lukang_view(route_actor)
+		data[World.LUKANG_EGG_DAY.PUBLIC_KEY]=_shared(World.LUKANG_EGG_DAY.PUBLIC_KEY,func():
+			return world.lukang_public())
+	var feast:Dictionary=world.state.get(World.CHISHANG_FEAST.KEY,{})
+	if data.region_id==World.CHISHANG.REGION or feast.get("cards",{}).has(route_actor):
+		data[World.CHISHANG_FEAST.VIEW_KEY]=World.CHISHANG_FEAST.view(feast,route_actor,float(data.time))
+	# 三義木紋工坊日：只在三義快照送本人 view（已含匿名展示架）；raw 紀錄與 token 不出伺服器。
+	if data.region_id==World.SANYI.REGION and data.own_festival_access[World.SANYI_DAY.KEY]:
+		data[World.SANYI_DAY.VIEW_KEY]=World.SANYI_DAY.view(world.state.get(World.SANYI_DAY.KEY,{}),route_actor,float(data.time))
+	var sanyi_journal:=World.SANYI_DAY.journal(world.state.get(World.SANYI_DAY.KEY,{}),route_actor)
+	if not sanyi_journal.is_empty():data[World.SANYI_DAY.JOURNAL_KEY]=sanyi_journal
+	# 府城七夕祝福小街：本人 view 只在五條港小街且本人有野餐＋鹽田來信時附上（公開欄位已併入、不含 token）；
+	# 手札只在本人做過事（選過或看過）後附上，到哪都帶著。raw 紀錄與 token 不出伺服器。
+	var qixi_record:Dictionary=world.state.get(World.FUCHENG_QIXI.KEY,World.FUCHENG_QIXI.fresh())
+	if data.region_id==World.FUCHENG.REGION and data.own_festival_access[World.FUCHENG_QIXI.KEY]:
+		data[World.FUCHENG_QIXI.VIEW_KEY]=World.FUCHENG_QIXI.view(qixi_record,route_actor,float(data.time))
+	var qixi_journal:=World.FUCHENG_QIXI.journal(qixi_record,route_actor)
+	if not qixi_journal.is_empty():data[World.FUCHENG_QIXI.JOURNAL_KEY]=qixi_journal
+	if data.region_id==World.WANGAN_REPAIR_DAY.REGION and data.get("picnic",false):
+		data[World.WANGAN_REPAIR_DAY.VIEW_KEY]=world.wangan_repair_view(route_actor)
+		var repair_pub:Dictionary=_shared(World.WANGAN_REPAIR_DAY.PUBLIC_KEY,func():
+			return world.wangan_repair_public())
+		# 搬運者的公開 id 每次現算（不進共用快取，避免過期）；永遠不含 token。
+		var carriers:Dictionary={}
+		for held:Dictionary in world.wangan_repair_carriers():
+			carriers[str(int(held.rope))]=_public_actor(held.actor)
+		repair_pub["carriers"]=carriers
+		data[World.WANGAN_REPAIR_DAY.PUBLIC_KEY]=repair_pub
+	if data.region_id==World.HAIKOU_WIND.REGION:
+		var wind_record:Dictionary=world.state.get(World.HAIKOU_WIND.KEY,{})
+		var wind_time:=float(data.time)
+		data[World.HAIKOU_WIND.VIEW_KEY]=World.HAIKOU_WIND.view(wind_record,route_actor,wind_time)
+		data[World.HAIKOU_WIND.PUBLIC_KEY]=_shared(World.HAIKOU_WIND.PUBLIC_KEY,func():
+			var pub:Dictionary=World.HAIKOU_WIND.public_view(wind_record,wind_time)
+			var taken:Array=[]
+			for other:String in world.active_tokens.keys():
+				var seat:Variant=world.state.players.get(other,{}).get(World.RESIDENT_GOALS.MASTER_BENCH_SEAT,{})
+				if world.state.players.get(other,{}).get("region")==World.HAIKOU_WIND.REGION and seat is Dictionary and World.HAIKOU_WIND.is_seat(str(seat.get("cell",""))):taken.append(str(seat.cell))
+			taken.sort()
+			pub["seated"]=taken.size()
+			pub["seats"]=taken
+			return pub)
+	if data.region_id==World.DONGGANG_SHIPWRIGHT.REGION:
+		var record:Variant=world.state.get(World.DONGGANG_SHIPWRIGHT.KEY,{})
+		var now:=float(data.time)
+		data[World.DONGGANG_SHIPWRIGHT.VIEW_KEY]=World.DONGGANG_SHIPWRIGHT.view(record,route_actor,now)
+		data[World.DONGGANG_SHIPWRIGHT.PUBLIC_KEY]=_shared(World.DONGGANG_SHIPWRIGHT.PUBLIC_KEY,func():
+			return World.DONGGANG_SHIPWRIGHT.public_view(record,now))
+	if data.region_id==World.NANLIAO_HARBOR.REGION:
+		var kite_record: Dictionary = world.state.players[route_actor].get(World.NANLIAO_KITE.KEY,{})
+		var kite_time := float(data.time)
+		var tide:=World.NANLIAO_TIDE.view(world.state.players[route_actor],kite_time)
+		if tide.phase=="open":
+			var nearby:Array[Dictionary]=[]
+			for token:String in peers.values():
+				var angler:Dictionary=world.state.players.get(token,{})
+				if angler.get("region")==World.NANLIAO_TIDE.REGION:nearby.append(angler)
+			tide.standings=World.NANLIAO_TIDE.standings(nearby,tide.year)
+		data[World.NANLIAO_TIDE.VIEW_KEY]=tide
+		data[World.NANLIAO_KITE.VIEW_KEY] = World.NANLIAO_KITE.view(kite_record,kite_time,World.nanliao_kite_weather(kite_time))
+		var flight := World.nanliao_flight(world.state.get("nanliao_kite_flight",{}),kite_time)
+		if not flight.is_empty():data.nanliao_kite_flight=flight
+	var wish := World.PINGXI_WISH
+	var wish_record: Dictionary = world.state.players[route_actor].get(wish.KEY, {})
+	if data.region_id==World.PINGXI_STREET.REGION:
+		data[wish.VIEW_KEY] = wish.view(wish_record, float(data.time))
+	var wish_history := wish.history(wish_record)
+	if not wish_history.is_empty():data[wish.ALBUM_KEY] = wish_history
+	var workshop := World.XINSHE_MUSHROOM_WORKSHOP
+	var workshop_person: Dictionary = world.state.players[route_actor]
+	var workshop_raw: Dictionary = workshop_person.get(workshop.KEY, {})
+	if workshop.learned(workshop_raw):data.own_xinshe_recipe = true
+	if World.has_recipe(world.state.players[route_actor],World.MEINONG_DISH):data.own_meinong_recipe = true
+	if data.region_id==World.XINSHE_MARKET.REGION:
+		data[workshop.VIEW_KEY] = workshop.view(workshop_raw, world.xinshe_workshop_unlocked(route_actor), workshop_person.inventory, float(data.time))
+		var fair_raw: Variant = world.state.get(World.XINSHE_FAIR.KEY, {}).get(route_actor, {})
+		data[World.XINSHE_FAIR.VIEW_KEY] = World.XINSHE_FAIR.view(fair_raw if fair_raw is Dictionary else {}, route_actor, float(data.time))
+	var tasting_cards: Array = data[World.BEIMEN_TASTING.VIEW_KEY].history if data.has(World.BEIMEN_TASTING.VIEW_KEY) else World.BEIMEN_TASTING.history(world.state.get(World.BEIMEN_TASTING.KEY, {}), route_actor)
+	if not tasting_cards.is_empty():data[World.BEIMEN_TASTING_VENUE.ALBUM_KEY]=tasting_cards
+	if data.region_id==World.REGIONS.JINGUASHI:data[World.MINE_LANTERN.VIEW_KEY]=world.mine_lantern_view(route_actor)
+	if data.region_id in World.TRANSIT.TEA_STOPS:data[World.TEA_EXHIBIT.VIEW_KEY]=world.tea_exhibit_view(route_actor)
+	if data.region_id==World.FLOWER_NURSERY.REGION:data[World.FLOWER_PARADE.VIEW_KEY]=world.flower_parade_view(route_actor)
+	if data.region_id==World.JIBEI_VENUE.REGION:data[World.JIBEI_WEIR.VIEW_KEY]=world.jibei_weir_view(route_actor)
+	if data.region_id==World.DONGSHI_HARBOR.REGION:data[World.DONGSHI_OYSTER.VIEW_KEY]=world.dongshi_oyster_view(route_actor)
+	if data.region_id==World.REGIONS.HOME:data[World.WINTER_SOLSTICE.VIEW_KEY]=world.winter_solstice_view(route_actor)
+	if data.region_id==World.REGIONS.HOME:
+		for carrier:String in world.winter_solstice_carriers():
+			var visible_carrier:=_public_actor(carrier)
+			if data.players.has(visible_carrier):data.players[visible_carrier]["solstice_carrying"]=true
 	data[World.BEACH_TREASURE.VIEW_KEY]=World.BEACH_TREASURE.view(world.state,route_actor)
 	if data.region_id==World.PARTY_CART.REGION:data[World.PARTY_CART.VIEW_KEY]=World.PARTY_CART.view(world.state,route_actor)
 	if data.region_id==World.REGIONS.HOME:data[World.LANTERN_STROLL.VIEW_KEY]=World.LANTERN_STROLL.view(world.state,route_actor)
@@ -2035,6 +2470,7 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 			data.players[visible_id].erase("crop_care")
 			data.players[visible_id].erase("collection_donations")
 			data.players[visible_id].erase("collection_acquired")
+			data.players[visible_id].erase(World.Collections.SEEN_FIELD)
 			data.players[visible_id].erase("fox_tracks")
 			data.players[visible_id].erase("squirrel_day")
 			data.players[visible_id].erase("seal_seen")
@@ -2268,6 +2704,9 @@ func shutdown() -> bool:
 		notice.emit("最後一次保存失敗。世界仍開著，可以重試保存。",false)
 		return false
 	shutting_down=true
+	_solo_paced=false
+	_solo_state_pending={}
+	set_process(false)
 	blueprint_welcomed=false
 	multiplayer.multiplayer_peer.close()
 	peers.clear()
@@ -2398,6 +2837,12 @@ func send_membership(id: int) -> void:
 func request_invite_rotation(ttl: int = 3600) -> void:
 	manage_invite.rpc_id(1, "rotate", ttl)
 
+func request_visitor_invite(ttl:int=3600) -> void:
+	manage_invite.rpc_id(1,"rotate_guest",ttl)
+
+func request_guest_promotion(target_id:String) -> void:
+	manage_invite.rpc_id(1,"promote_guest:"+target_id,0)
+
 func request_invite_revocation() -> void:
 	manage_invite.rpc_id(1, "revoke", 0)
 
@@ -2412,6 +2857,9 @@ func request_member_block(target_id: String, enabled: bool) -> void:
 
 func request_public_builder(target_id: String, enabled: bool) -> void:
 	manage_invite.rpc_id(1, "public_build:" + target_id, int(enabled))
+
+func request_owner_transfer(target_id: String) -> void:
+	manage_invite.rpc_id(1, "transfer:" + target_id, 0)
 
 func _disconnect_member(account: String, kick_actor := "") -> bool:
 	if account.is_empty(): return false
@@ -2471,10 +2919,38 @@ func manage_invite(operation: String, ttl: int) -> void:
 					if peers.has(peer_id):_send_snapshot(peer_id)
 		receive_identity.rpc_id(id, {"ok":success,"operation":"public_builder","enabled":ttl==1})
 		return
-	if operation not in ["rotate", "revoke"]:
+	if operation.begins_with("transfer:") and ttl == 0:
+		var actor: String = identities[id].account_id
+		var success := membership.transfer_owner(actor, operation.trim_prefix("transfer:"))
+		if success:
+			directory_invite.clear()
+			mark_directory_dirty()
+			for peer_id in identities:
+				if identity_allows_play(peer_id):
+					send_membership(peer_id)
+					if peers.has(peer_id): _send_snapshot(peer_id)
+		receive_identity.rpc_id(id, {"ok": success, "operation": "owner_transfer"})
+		return
+	if operation.begins_with("promote_guest:") and ttl==0:
+		var actor:String=identities[id].account_id
+		var target_id:=operation.trim_prefix("promote_guest:")
+		var target:=membership.managed_account(actor,target_id)
+		var success:=membership.promote_guest(actor,target_id)
+		if success:
+			for peer_id in identities:
+				if identities[peer_id].account_id==target and peers.has(peer_id):
+					world.visiting_characters.erase(peers[peer_id])
+					if not night_vote.is_empty():_end_night_vote("在線成員已變動，請重新開始休息投票。")
+				if identity_allows_play(peer_id):
+					send_membership(peer_id)
+					if peers.has(peer_id):_send_snapshot(peer_id)
+			mark_directory_dirty()
+		receive_identity.rpc_id(id,{"ok":success,"operation":"guest_promote"})
+		return
+	if operation not in ["rotate","rotate_guest","revoke"]:
 		return
 	var account: String = identities[id].account_id
-	var result: Dictionary = membership.rotate(account, ttl) if operation == "rotate" else {"ok": membership.revoke(account)}
+	var result: Dictionary = membership.rotate(account,ttl,operation=="rotate_guest") if operation!="revoke" else {"ok":membership.revoke(account)}
 	result["operation"] = operation
 	if result.ok: send_membership(id)
 	if result.ok and not directory_address.is_empty():
@@ -2573,7 +3049,7 @@ func publish_directory() -> void:
 					continue
 				var response := {"ok": true, "synced": true, "operation": invitation.operation,
 					"message": "目錄已同步。", "generation": data.invite.generation}
-				if invitation.operation == "rotate" and data.invite.expires > Membership.now():
+				if invitation.operation in ["rotate","rotate_guest"] and data.invite.expires > Membership.now():
 					var encoded := Marshalls.raw_to_base64(identity_world.to_utf8_buffer()).replace("+", "-").replace("/", "_").trim_suffix("=").trim_suffix("=")
 					response["code"] = "TI1.%s.%s" % [encoded, invitation.code]
 					response["expires"] = data.invite.expires

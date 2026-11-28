@@ -109,17 +109,48 @@ func run() -> void:
 	entry.show_world(listed,"")
 	check(entry.chosen_world.get("world_id")=="garden" and entry.world_detail.get_child_count()==1,"Postcard displays selected world")
 	check(entry.world_state(listed)=="可加入","Available matching world can join")
-	listed.protocol=-1
-	check(entry.world_state(listed)=="需要更新","Incompatible protocol disabled")
+	listed.protocol=Main.Session.PROTOCOL-1
+	check(entry.world_state(listed)=="島嶼版本較舊","Directory identifies an older server")
+	entry.show()
+	entry.login_page.hide()
+	entry.world_page.show()
+	entry.show_world(listed,"")
+	await process_frame
+	await process_frame
+	var version_help:=entry.world_detail.find_child("WorldVersionHelp",true,false) as Button
+	var join:=entry.world_detail.find_child("JoinSelectedWorld",true,false) as Button
+	check(join!=null and join.disabled,"Directory cannot join a mismatched world")
+	check(version_help!=null and root.gui_get_focus_owner()==version_help,"Version explanation receives focus when Join is unavailable")
+	if version_help!=null:
+		version_help.pressed.emit()
+		var detail:=entry.update_dialog.find_child("UpdateRequiredDetail",true,false) as Label
+		check(detail!=null and detail.text.contains("等島主更新伺服器"),"Older server advice identifies where an update is needed")
+		entry.update_dialog.queue_free()
+		entry.update_dialog=null
+		await process_frame
+	listed.protocol=Main.Session.PROTOCOL+1
+	check(entry.world_state(listed)=="遊戲版本較舊","Directory identifies an older client")
+	listed.protocol=0
+	check(entry.world_state(listed)=="連線版本待確認","Unknown protocol has neutral wording")
+	listed.protocol=Main.Session.PROTOCOL+0.5
+	check(entry.world_state(listed)=="連線版本待確認","A fractional protocol cannot enable Join")
+	listed.protocol=0
+	listed.status="offline"
+	check(entry.world_state(listed)=="世界離線","Offline status takes precedence over unknown protocol")
+	listed.status="online"
+	entry.back()
 	ProjectSettings.set_setting("application/config/update_url","http://updates.example.test/game")
 	check(entry.configured_update_url().is_empty(),"Update destination requires HTTPS")
 	ProjectSettings.set_setting("application/config/update_url","https://updates.example.test/game")
 	check(entry.configured_update_url()=="https://updates.example.test/game","HTTPS update destination accepted")
-	entry.chosen_world=listed
+	entry.chosen_world=listed.duplicate()
+	entry.chosen_world.protocol=Main.Session.PROTOCOL-1
+	entry.pending_world_id="different-island"
 	entry.joining=true
 	entry.join_result(false,"遊戲版本過舊或不相容，請更新遊戲後再加入。","VERSION_MISMATCH")
 	check(is_instance_valid(entry.update_dialog) and entry.update_dialog.visible,"Protocol rejection opens update prompt")
 	check(has_button_text(entry.update_dialog,"查看公開下載頁"),"Configured public download page is offered")
+	check(entry.update_dialog.find_child("UpdateRequiredProtocol",true,false)==null,"A mismatched room does not inherit another island's listed protocol")
 	if is_instance_valid(entry.update_dialog):entry.update_dialog.queue_free();entry.update_dialog=null
 	for required:int in [Main.Session.PROTOCOL-1,Main.Session.PROTOCOL+1]:
 		var prompt:=Entry.make_update_prompt(entry,app,required)

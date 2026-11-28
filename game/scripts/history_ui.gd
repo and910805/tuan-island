@@ -55,18 +55,27 @@ static func open(app,mode:String="journal",cell:Vector2i=Vector2i(-1,-1),return_
 	app.modal.set_meta("history_mode",mode)
 	app.modal.set_meta("history_cell",cell)
 	if return_to.is_valid():app.modal.set_meta("history_back",return_to)
+	app.modal.set_meta("history_direct_back",from_journal and mode!="jinguashi" and return_to.is_valid())
 	if mode=="jinguashi":
 		app.modal.set_meta("suppress_world_prompts",true)
 		add_mining_page(app,body,return_to,from_journal)
-	refresh(app)
+	if mode in ["sources","replay"]:
+		# These pages are local. Only navigation should replace their controls.
+		var journal_back:Callable=return_to if from_journal and return_to.is_valid() else open.bind(app,"journal",Vector2i(-1,-1),return_to)
+		if mode=="sources":
+			add_sources_page(app,body,journal_back)
+			if is_instance_valid(app.modal_feedback):app.modal_feedback.text="Esc 回到島上・記憶可隨時再看"
+		else:add_replay_page(app,body,journal_back)
+	else:refresh(app)
 	app._layout_preview.call_deferred()
 
 static func refresh(app)->void:
 	if not is_instance_valid(app.modal) or not app.modal.has_meta("history_body"):return
+	var mode:String=app.modal.get_meta("history_mode")
+	if mode in ["sources","replay"]:return
 	var record:=own(app)
 	var s:Dictionary=app.session.snapshot
 	var fieldwork:Dictionary=s.get("history_memory",{}).get("mine_fieldwork",{})
-	var mode:String=app.modal.get_meta("history_mode")
 	if mode=="jinguashi":
 		var panning:=app.modal.find_child("MineHistoryPanning",true,false) as Label
 		var hauling:=app.modal.find_child("MineHistoryHauling",true,false) as Label
@@ -144,9 +153,10 @@ static func refresh(app)->void:
 	var body:VBoxContainer=app.modal.get_meta("history_body")
 	for child in body.get_children():body.remove_child(child);child.queue_free()
 	var shelf_back:Callable=app.modal.get_meta("history_back",Callable()) if mode!="jinguashi" else Callable()
-	var journal_back:=open.bind(app,"journal",Vector2i(-1,-1),shelf_back)
+	var direct_back:bool=app.modal.get_meta("history_direct_back",false)
+	var journal_back:Callable=shelf_back if direct_back and mode!="journal" else open.bind(app,"journal",Vector2i(-1,-1),shelf_back,direct_back)
 	if mode=="journal" and shelf_back.is_valid():
-		var back:Button=app.button("返回書櫃",shelf_back)
+		var back:Button=app.button("回到地方記憶索引" if direct_back else "返回書櫃",shelf_back)
 		back.name="BookcaseBack"
 		back.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 		body.add_child(back)
@@ -205,8 +215,6 @@ static func refresh(app)->void:
 		link.add_theme_color_override("font_color",Color("315840"))
 		body.add_child(link)
 		body.add_child(app.button("回到地方記憶",journal_back))
-	elif mode=="sources":
-		add_sources_page(app,body,journal_back)
 	elif mode=="observe" and Story.CLUES.has(World.key(cell)):
 		var clue:Dictionary=Story.CLUES[World.key(cell)]
 		text(app,body,clue.title,22)
@@ -244,8 +252,12 @@ static func refresh(app)->void:
 				var enter:Button=app.button("繼續往日分水" if int(record.round)>0 else "走進往日分水",func():open(app,"play"))
 				enter.name="MemoryEnter";enter.disabled=not close_enough;body.add_child(enter)
 			else:body.add_child(app.button("看地圖找三處水路",app._map_menu))
-		var routes:=HBoxContainer.new();body.add_child(routes)
+		var routes:=HFlowContainer.new();body.add_child(routes)
 		routes.add_child(app.button("史實與改編說明",open.bind(app,"sources",Vector2i(-1,-1),shelf_back)))
+		if not direct_back:
+			var index_entry:Button=app.button("年代與地點索引",func():preload("res://scripts/history_index_ui.gd").open(app,"","year",open.bind(app,"journal",Vector2i(-1,-1),shelf_back)))
+			index_entry.name="HistoryIndexButton"
+			routes.add_child(index_entry)
 		if record.completed:routes.add_child(app.button("再看分水場景",open_replay.bind(app,shelf_back)))
 		var coast_stories:=HBoxContainer.new()
 		coast_stories.add_theme_constant_override("separation",6)
@@ -259,7 +271,7 @@ static func refresh(app)->void:
 			var mining:Button=app.button("金瓜石・從河砂到礦車",open.bind(app,"jinguashi",Vector2i(-1,-1),journal_back,true))
 			mining.name="JinguashiHistoryJournal"
 			body.add_child(mining)
-	if is_instance_valid(app.modal_feedback):app.modal_feedback.text="Esc 回到島上・記憶可隨時再看" if close_enough or mode=="sources" else "可閱讀手帳；操作請回到蘭陽對應水口或木橋。"
+	if is_instance_valid(app.modal_feedback):app.modal_feedback.text="Esc 回到島上・記憶可隨時再看" if close_enough else "可閱讀手帳；操作請回到蘭陽對應水口或木橋。"
 	if mode in ["wangan","wangan_weir","wangan_log"] and is_instance_valid(app.modal_feedback):app.modal_feedback.text="Esc 回到島上・記憶可隨時再看"
 
 static func add_mining_page(app,body:VBoxContainer,return_to:Callable,from_journal:bool)->void:
@@ -461,9 +473,9 @@ static func add_weir_page(app,body:VBoxContainer,site:Vector2i,progress:int,coas
 	body.add_child(app.button("回到地方記憶",journal_back))
 
 static func open_replay(app,shelf_back:Callable=Callable())->void:
-	open(app,"sources",Vector2i(-1,-1),shelf_back)
-	var body:VBoxContainer=app.modal.get_meta("history_body")
-	for child in body.get_children():body.remove_child(child);child.queue_free()
+	open(app,"replay",Vector2i(-1,-1),shelf_back)
+
+static func add_replay_page(app,body:VBoxContainer,back:Callable)->void:
 	if is_instance_valid(app.modal_feedback):app.modal_feedback.text="自由重看・不改世界進度，不發放額外獎勵・Esc 離開"
 	var scene:=MemoryScene.new();scene.name="MemoryReplay";body.add_child(scene)
 	var replay:={"gates":[0,0],"round":0}
@@ -475,7 +487,7 @@ static func open_replay(app,shelf_back:Callable=Callable())->void:
 		var a:int=replay.gates[0]*2;var b:int=mini(12-a,replay.gates[1]*2)
 		if [a,b,12-a-b]==World.HISTORY_MEMORY.DEMANDS[replay.round]:replay.round=(replay.round+1)%3;replay.gates=[0,0]
 		scene.configure(replay.gates,World.HISTORY_MEMORY.DEMANDS[replay.round],replay.round,app.sound.reduced_motion))
-	body.add_child(app.button("回到地方記憶",open.bind(app,"journal",Vector2i(-1,-1),shelf_back)))
+	body.add_child(app.button("回到地方記憶",back))
 
 const BEATS:=[
 	["1813・兩圳合一","1813年，長慶源圳與邱吳成圳合併，改用「萬長春」圳號。"],

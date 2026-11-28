@@ -20,6 +20,11 @@ const Schema = preload("res://scripts/save_schema.gd")
 const Ledger = preload("res://scripts/transaction_ledger.gd")
 const Shipping = preload("res://scripts/shipping.gd")
 const Session = preload("res://scripts/session.gd")
+## file name under res://tests/fixtures -> pinned sha256 of the original bytes
+const LEGACY_FIXTURES := {
+	"legacy_v6_depths_journey.json": "540ddee671dc1ba1f39705494390822959185aae22c790e0b3fd679f4da22fc8",
+	"legacy_v24_bakery_network.json": "96dd845e2f9bfceea7ba28a5947476d90528794267348e152f91b72e973b27d8",
+}
 const CELL := Vector2i(38, 33)
 const PRIVATE_CELL := Vector2i(37, 34)
 const BENCH_CELL := Vector2i(40, 33)
@@ -198,13 +203,16 @@ func case_migration() -> void:
 
 ## 1b. Older real saves (pre-26) migrate and then journal normally.
 func case_legacy_fixture() -> void:
-	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	## Synthetic historical saves are committed under res://tests/fixtures
+	## (excluded from release exports by tests/*); both MUST exist and keep
+	## their pinned bytes, otherwise the case fails instead of skipping.
 	var ran := 0
-	for rel in ["work/depths/journey-complete.json", "work/weather/bakery-network/world-final.json"]:
-		var source := repo.path_join(rel)
+	for rel in LEGACY_FIXTURES:
+		var source := ProjectSettings.globalize_path("res://tests/fixtures/" + rel)
 		if not FileAccess.file_exists(source):
-			print("UNVERIFIED legacy fixture missing: " + rel)
+			expect(false, "Legacy fixture present (missing is a failure, not a skip): " + rel)
 			continue
+		expect(FileAccess.get_sha256(source) == LEGACY_FIXTURES[rel], "Legacy fixture bytes match pinned sha256: " + rel)
 		var copy := sandbox.path_join("legacy-%d.json" % ran)
 		var bytes := FileAccess.get_file_as_bytes(source)
 		var f := FileAccess.open(copy, FileAccess.WRITE)
@@ -225,7 +233,7 @@ func case_legacy_fixture() -> void:
 		expect(again.load_world(copy) and canon(again.state.get("ledger")) == canon(w.state.get("ledger")), "Migrated legacy save reloads with ledger: " + rel)
 		expect(int(again.state.version) == Schema.VERSION, "Legacy save stamped current version: " + rel)
 		remove_save(copy)
-	expect(ran > 0, "At least one legacy fixture was exercised")
+	expect(ran == LEGACY_FIXTURES.size(), "Every historical fixture was exercised: %d of %d" % [ran, LEGACY_FIXTURES.size()])
 
 ## 2. Malformed ledger roots reject the whole save (loader then uses .bak).
 func case_malformed() -> void:

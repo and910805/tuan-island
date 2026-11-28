@@ -83,18 +83,11 @@ func _initialize() -> void:
 	invalid.history_memory.players.clear()
 	expect(not valid(invalid),"Plaque needs a real completer")
 	reload.state.version = 3;reload.state.erase("public_kitchen")
-	# Historical fixture predates the v25 flower chapter.
+	# At this version the regional table only contained Lanyang.
+	reload.state.regions = {World.REGIONS.LANYANG:reload.state.regions[World.REGIONS.LANYANG]}
 	reload.state.erase("flower_nursery")
-	reload.state.regions.erase("tianwei")
 	reload.state.erase("salt_pan")
-	reload.state.regions.erase("beimen")
-	for region in World.REGIONS.ANGLING_RESERVES:reload.state.regions.erase(region)
-	for region in World.TRANSIT.TEA_STOPS:reload.state.regions.erase(region)
-	for region in World.TRANSIT.LOCAL:reload.state.regions.erase(region)
-	reload.state.regions.erase(World.PARTY_CART.REGION)
-	reload.state.regions.erase("jinguashi")
 	reload.state.erase("jinguashi")
-	for region in World.MINES.IDS:reload.state.regions.erase(region)
 	reload.state.erase("mine_depths")
 	reload.state.erase("history_memory")
 	expect(reload.save() and world.load_world(path) and not world.recovered_from_backup and world.state.version == preload("res://scripts/save_schema.gd").VERSION and world.state.history_memory == Memory.fresh() and world.state.lanyang_life.repaired,"Version three main save migrates with repair intact and no invented memory")

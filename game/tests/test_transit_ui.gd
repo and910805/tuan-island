@@ -23,7 +23,12 @@ func layout()->void:
 	await frames()
 	check(root.get_visible_rect().encloses(app.modal.get_global_rect()),"Ticket panel fits viewport")
 	for c in app.modal.find_children("*","Control",true,false):
-		if c is BaseButton or c is Label:check(visible(c),"Visible ticket control "+str(c.name))
+		if c.name=="TravelDepartReason":
+			# 解鎖時刻意隱藏（不留空白）；有原因文字時必須完整可見。
+			var has_reason:bool=not (c as Label).text.is_empty()
+			check(c.visible==has_reason,"Depart reason is shown exactly when it has text")
+			if has_reason:check(visible(c),"Visible ticket control TravelDepartReason with text")
+		elif c is BaseButton or c is Label:check(visible(c),"Visible ticket control "+str(c.name))
 func press(id:String)->void:
 	var button=app.modal.find_child(id,true,false)
 	check(button!=null,"Action exists "+id)
@@ -84,10 +89,14 @@ func run()->void:
 		world.state.picnic=false;position_at("home","ferry")
 		app._travel_menu();await frames()
 		check(app.modal.find_child("TravelDepart",true,false).disabled,"Picnic remains prerequisite")
+		var locked_reason:=app.modal.find_child("TravelDepartReason",true,false) as Label
+		check(locked_reason!=null and locked_reason.visible and locked_reason.text.contains("先完成渡口共餐") and visible(locked_reason),"Locked picnic reason is visible with text at %s"%str(dimensions))
 		await tap_joy(JOY_BUTTON_X)
 		check(root.gui_get_focus_owner()!=app.modal.find_child("TravelDepart",true,false) and person.region=="home","X cannot focus or activate a locked departure")
 		world.state.picnic=true;app.session._send_snapshot(1);await frames()
 		check(not app.modal.find_child("TravelDepart",true,false).disabled,"Open ticket refreshes after unlock")
+		var open_reason:=app.modal.find_child("TravelDepartReason",true,false) as Label
+		check(open_reason!=null and open_reason.text.is_empty() and not open_reason.visible,"Unlocked departure hides the empty reason (no blank space) at %s"%str(dimensions))
 		await layout()
 		check(app.modal.find_child("SelectRoute_jinguashi",true,false)==null,"New player cannot skip first route")
 		await press("SelectRoute_toucheng")

@@ -13,6 +13,7 @@ const ItemArt = preload("res://scripts/inventory_item_art.gd")
 const Slot = preload("res://scripts/item_slot.gd")
 const PixelTheme = preload("res://scripts/inventory_pixel_theme.gd")
 const LifeTheme = preload("res://scripts/life_ui_theme.gd")
+const IslandType = preload("res://scripts/island_type.gd")
 const ControllerScroll = preload("res://scripts/controller_scroll_container.gd")
 const Flower = preload("res://scripts/flower_nursery.gd")
 const Souvenir = preload("res://scripts/souvenir_exchange.gd")
@@ -66,6 +67,7 @@ func setup(snapshot: Dictionary, own_id: String, base_theme: Theme, key_name:Cal
 	body.add_child(header)
 	header.add_child(icon_rect(ItemArt.icon("backpack"), 32))
 	var heading := make_label("隨身背包", 26)
+	heading.add_theme_font_override("font", IslandType.heading())
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
 	header.add_child(icon_rect(ItemArt.icon("coins"), 32))
@@ -284,6 +286,7 @@ func make_details() -> PanelContainer:
 	identity.add_theme_constant_override("separation",0)
 	item_header.add_child(identity)
 	detail_name = make_label("", 23)
+	detail_name.add_theme_font_override("font", IslandType.heading())
 	detail_name.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(detail_name)
 	detail_category = make_label("", 15)
@@ -382,6 +385,7 @@ func meal_conflict(id:String) -> bool:
 
 static func make_label(value: String, font_size: int) -> Label:
 	var result := Label.new()
+	result.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	result.text = value
 	result.add_theme_font_size_override("font_size", font_size)
 	return result
@@ -401,7 +405,7 @@ static func category_for(id: String) -> int:
 		return 1
 	if id.ends_with("_seed") or id == "sapling":
 		return 2
-	if World.CROPS.has(World.CROP_CATALOG.base_kind(id)) or World.LIVESTOCK.quality_item(id) or World.FISH.has(id) or id in ["egg","tea_leaf","tea_light","tea_deep"]:
+	if World.CROPS.has(World.CROP_CATALOG.base_kind(id)) or World.LIVESTOCK.quality_item(id) or World.FISH.has(id) or id in ["egg","tea_leaf","tea_light","tea_deep","xinshe_fresh_shiitake","xinshe_dried_shiitake"]:
 		return 3
 	return 4
 
@@ -422,11 +426,22 @@ static func use_for(id: String, key_name:Callable=Callable()) -> String:
 	if id in World.INDUSTRY.TABLE_VASE_BLOOMS:
 		return "靠近自己的木桌或貝殼圓桌，按 %s 擺上花瓶或更換瓶裡的花。"%shortcuts.interact
 	match id:
+		"festival_rice_dumpling":return "端午正場可在宜蘭河岸買到。在合作礦場食用，最多恢復 25 點體力。"
+		"river_sachet","river_woven_sachet":return "宜蘭端午的手作香包。可從建造選單擺在家中。"
+		World.WANGAN_STAR_NIGHT.REWARD:return "從建造選單擺放。走近後按 %s，展開星禾的手繪星圖。"%shortcuts.interact
+		World.LANYANG_CANAL_DAY.REWARD:return "春圳開水日的紀念品，可從建造選單擺放在家園。"
+		World.PINGLIN_WINTER_TEA.REWARD:return "冬茶席的紀念，可從建造選單擺在家園。"
+		World.XINGANG_TILE_DAY.REWARD:return "新港陶彩日燒成的作品。放回家園會保留選過的釉色與排列。"
+		World.QIGU_BIRD_DAY.REWARD:return "七股賞鳥活動的紀念。可收進故事圖鑑，也可從建造選單擺在家園。"
+		"huazhai_plum_lantern","huazhai_wave_lantern":return "望安元宵的手作紙燈。可從建造選單擺在家中。"
 		"star_rice_ball":return "在合作礦場食用，最多恢復 %d 點體力。"%World.KITCHEN_STOVE.restore_for(id)
 		"ginger_tea":return "最多恢復 %d 點探索體力。在暖泉高地喝一杯可保暖 8 分鐘。"%World.KITCHEN_STOVE.restore_for(id)
 		"salad":return "公共廚房灶台的料理。在合作礦場食用，恢復 %d 點探索體力，並在 6 分鐘內讓採礦耗體減少 5%%。同一時間只有一種料理效果；再吃只會重新計時，不會疊加。"%World.KITCHEN_STOVE.restore_for(id)
 		"strawberry_toast":return "可送給居民，小栗特別喜歡。"
 		World.XIAOLI_SHOP.SCALE_ITEM:return "替渡口小店掛上招牌後，小栗送你的紀念秤。以前攤車上的每筆生意，都從這裡開始。"
+		"xinshe_fresh_shiitake":return "新社菇農的栽培木所採。兩份可用曬架加工。"
+		"xinshe_dried_shiitake":return "在新社曬架取得。學會食譜後，可在灶台做成甘燒乾香菇。"
+		"xinshe_braised_shiitake":return "新社菇農教的家常小菜。可在合作礦場食用，恢復 24 點探索體力。"
 		"forest_mushroom_soup","rainbow_skewer":return "公共廚房灶台的料理。在合作礦場食用，每份恢復 %d 點探索體力。"%World.KITCHEN_STOVE.restore_for(id)
 		"tea_leaf":return "在貓空合作茶園採得，兩份可在烘焙台製成一批茶。"
 		"clay":return "由鶯歌合作陶坊供應；兩份可在工坊窯內燒製一只陶罐。"
@@ -463,6 +478,9 @@ static func use_for(id: String, key_name:Callable=Callable()) -> String:
 		"iron_ore": return "金瓜石礦道 B4 和 B6 的伴生礦，可與木炭熔成鐵錠。"
 		"fired_brick": return "用鶯歌陶土燒成的紅磚，可以從出貨箱出售。"
 		"roof_tile": return "陶窯燒成的紅陶屋瓦。每片可在自己的地板上鋪一格紅陶瓦屋頂，拆下會退回。"
+		"market_bouquet": return "在工作台做成的風鈴花束，帶到渡口市集擺上攤位出售。不能放進出貨箱。"
+		"market_flower_box": return "在工作台做成的渡口木花箱。可到家園工坊「家具」放置（占一格、擋路，拆除退回），或帶到渡口市集擺上攤位。"
+		"market_woven_mat": return "在工作台做成的海風編織墊。可到家園工坊「家具」放置（占一格、可走過，拆除退回），或帶到渡口市集擺上攤位。"
 		"woodwork_parts": return "在木工台用木板和硬木製作。可組裝農機，也能交給波波修礦車。"
 		"iron_ingot": return "用鐵礦與木炭熔出的金屬錠，可以從出貨箱出售。"
 		"copper_ingot": return "在小熔爐或玻璃爐用銅礦和木炭熔煉。波波修礦車與鈴婆婆做紀念鐘時會用到。"

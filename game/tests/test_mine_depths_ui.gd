@@ -1,6 +1,8 @@
 extends SceneTree
 const World=preload("res://scripts/world.gd")
 const UI=preload("res://scripts/mine_ui.gd")
+const MudTelegraph=preload("res://scripts/mudling_telegraph.gd")
+const MudAudio=preload("res://scripts/mudling_telegraph_audio.gd")
 var app
 var checks:=0
 var failures:=0
@@ -111,6 +113,7 @@ func check_mud_event(world:World,id:String,path:String)->void:
 	check(not world.act(id,"mud-empty","mine_mud_lure",World.MINES.MUD_GATE).ok,"A player without bait can still use the main mine")
 	person.inventory.radish=1
 	app.session._send_snapshot(1)
+	check(MudTelegraph.warning_state(app.view.data,app.session.own_id).is_empty(),"Life mode has no combat warning")
 	for arg:String in OS.get_cmdline_user_args():
 		if not arg.begins_with("--mud-preview="):continue
 		root.size=Vector2i(1280,800)
@@ -151,6 +154,21 @@ func check_adventure_mud(world:World,id:String,path:String)->void:
 	await process_frame
 	if not await press("MineMudDuel"):return
 	check(person.has("mud_duel") and not person.mud_duel.dodged,"Adventure menu starts the warning")
+	app.session._send_snapshot(1)
+	var windup:=MudTelegraph.warning_state(app.view.data,app.session.own_id)
+	check(not windup.is_empty() and not windup.get("dodged",true),"Adventure shows a danger lane from the live snapshot")
+	var cue:AudioStreamPlayer=app.sound.get_node_or_null(MudAudio.PLAYER_NAME)
+	check(cue!=null and cue.stream==MudAudio.make_stream(MudAudio.CUE),"Adventure windup schedules the linked sound")
+	for arg:String in OS.get_cmdline_user_args():
+		if not arg.begins_with("--mud-windup-preview=") or DisplayServer.get_name()=="headless":continue
+		root.size=Vector2i(1280,800)
+		await process_frame
+		app.view.queue_redraw()
+		await RenderingServer.frame_post_draw
+		var labels:Array=app.view.world_labels.filter(func(entry:Dictionary):return entry.id=="mine_mud")
+		check(labels.size()==1 and not labels[0].show_badge,"The dodge prompt has no unavailable interaction key")
+		var path_to_save:=arg.trim_prefix("--mud-windup-preview=")
+		check(root.get_texture().get_image().save_png(path_to_save)==OK,"Capture the windup lane in the real cave")
 	check(not world.act(id,"adventure-early","mine_mud_duel",gate,"strike").ok,"Early strike cannot clear the alcove")
 	check(world.step(World.MINES.MUD_WINDUP+0.1,true),"Advance to the first recovery window")
 	check(not world.act(id,"adventure-no-dodge","mine_mud_duel",gate,"strike").ok,"A player who stood still cannot clear the encounter")
@@ -158,8 +176,12 @@ func check_adventure_mud(world:World,id:String,path:String)->void:
 	check(world.act(id,"adventure-retry","mine_mud_duel",gate,"start").ok,"Player can retry without losing tools")
 	for step in 15:world.move_player(id,Vector2.LEFT,1.0/60.0)
 	check(person.mud_duel.dodged,"Actual lateral movement counts as a dodge")
+	app.session._send_snapshot(1)
+	var dodge:=MudTelegraph.warning_state(app.view.data,app.session.own_id)
+	check(dodge.get("dodged",false),"After sidestepping, the client marks the danger lane as cleared")
 	check(world.step(World.MINES.MUD_WINDUP+0.1,true),"Reach the counter window")
 	app.session._send_snapshot(1)
+	check(MudTelegraph.warning_state(app.view.data,app.session.own_id).is_empty(),"The lane disappears in the counter window")
 	for arg:String in OS.get_cmdline_user_args():
 		if not arg.begins_with("--adventure-preview="):continue
 		root.size=Vector2i(1280,800)

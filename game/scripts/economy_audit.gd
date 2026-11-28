@@ -44,6 +44,7 @@ const JinguashiRevisit=preload("res://scripts/jinguashi_revisit.gd")
 const Jinguashi=preload("res://scripts/jinguashi.gd")
 const GoldPanning=preload("res://scripts/gold_panning.gd")
 const OreRoute=preload("res://scripts/ore_route.gd")
+const PortErrand=preload("res://scripts/port_errand.gd")
 const Souvenir=preload("res://scripts/souvenir_exchange.gd")
 const Goals=preload("res://scripts/resident_goals.gd")
 const Bond=preload("res://scripts/resident_bond.gd")
@@ -70,8 +71,12 @@ const FLOOR:=0.01
 const START:={"wood":12,"stone":4,"fiber":10,"radish_seed":5,"lettuce_seed":3,"wheat_seed":3,"sapling":2}
 ## world.gd 種子攤 buy sapling（手抄，程式裡是寫死的 20）。
 const SAPLING_PRICE:=20
-## 回訪紀念物（各回訪模組完成時給一個，手抄）。
-const MEMENTO_KITS:=["water_share_plaque_kit","mine_lantern_kit","tea_ware_kit","salt_basket_kit"]
+## 回訪紀念物（各回訪模組完成時給一個，手抄）；huazhai_keepsake_lantern＝花宅燈路首次終曲的紀念（每人一次）。
+const MEMENTO_KITS:=[World.PINGLIN_WINTER_TEA.REWARD,World.XINGANG_TILE_DAY.REWARD,World.QIGU_BIRD_DAY.REWARD,World.LANYANG_CANAL_DAY.REWARD,World.WANGAN_STAR_NIGHT.REWARD,World.NANLIAO_KITE_ART.CHARM,"pingxi_wish_lamp","water_share_plaque_kit","mine_lantern_kit","tea_ware_kit","salt_basket_kit","huazhai_keepsake_lantern","dragon_boat_model","pomelo_platter","solstice_pattern_bowl","salt_mirror_tray","rail_desk_lamp","two_tone_tea_cup","flower_cart_mini","weir_scene_tray",World.DONGSHI_OYSTER.KEEPSAKE,
+	World.NANLIAO_TIDE.REWARD,World.DONGGANG_SHIPWRIGHT.REWARD,World.WANGAN_DRIFT_POST.REWARD,
+	World.XINPU_DAY.REWARD,World.YUANLI_DAY.REWARD,World.MAGONG_FIREWORKS.REWARD,
+	preload("res://scripts/chishang_rice_feast.gd").REWARD,preload("res://scripts/sanyi_wood_grain_day.gd").REWARD,
+	preload("res://scripts/fucheng_qixi_day.gd").REWARD]
 ## world.gd craft 的前置（手抄）：採掘機要先開到第 5 層、水力加工台要先開到第 4 層。
 const CRAFT_NEEDS:={"mine_drill_kit":5,"waterworks_kit":4}
 
@@ -113,8 +118,8 @@ static func sale_table() -> Dictionary:
 ## 一個物品賣給系統最多能拿到的鈴幣：出貨箱價，或市集攤位在主題日的價（×1.3 進位）。
 static func best_sale(item:String,prices:Dictionary={}) -> int:
 	var table:Dictionary=prices if not prices.is_empty() else sale_table()
-	if not table.has(item):return 0
-	var base:int=int(table[item])
+	var base:int=int(World.MARKET_MERCH.BASE_PRICES.get(item,table.get(item,0)))
+	if base<=0:return 0
 	var category:String=Market.category_of(item,table)
 	if category.is_empty():return base
 	var best:int=base
@@ -205,9 +210,19 @@ static func conversions() -> Array:
 	list.append(conv("buy:stall_flour","buy",{COIN:World.FLOUR_PRICE},{World.FLOUR_ITEM:1},[],true))
 	list.append(conv("buy:stall_sugar","buy",{COIN:World.SUGAR_PRICE},{World.SUGAR_ITEM:1},[],true))
 	list.append(conv("buy:summer_roots","buy",{COIN:World.SUMMER_MARKET.ROOTS_PRICE},{"radish":1,"carrot":1},[],true))
+	# 第 19 章花宅手作燈攤（只在會場開時營業，所以 timed）。成品燈擺放後是另一個節點：
+	# 拆除只退回那盞燈，不會退成材料（world.gd HUAZHAI.STALL_FIELD）。
+	for item:String in World.HUAZHAI.ALL_STALL_OFFERS:
+		list.append(conv("buy:huazhai_stall:"+item,"buy",{COIN:int(World.HUAZHAI.ALL_STALL_OFFERS[item])},{item:1},[],true))
+		if World.BUILD[item].has(item):continue
+		var placed:=built(item+"@"+World.HUAZHAI.STALL_FIELD)
+		list.append(conv("build_stall:"+item,"build",{item:1},{placed:1}))
+		list.append(conv("remove_stall:"+item,"remove",{placed:1},{item:1}))
 	# --- 賣給系統 ---
 	for item:String in prices:
 		list.append(conv("sell:"+item,"sell",{item:1},{COIN:best_sale(item,prices)}))
+	for item:String in World.MARKET_MERCH.BASE_PRICES:
+		list.append(conv("sell:market:"+item,"sell",{item:1},{COIN:best_sale(item,prices)}))
 	# --- 茶陶（tea_ceramics.gd，手抄）---
 	list.append(conv("tea:clay","tea",{"stone":2},{"clay":1}))
 	list.append(conv("tea:fire","tea",{"clay":2},{"tea_jar":1}))
@@ -249,6 +264,8 @@ static func conversions() -> Array:
 	list.append(conv("gather:copper_jinguashi","source",{},{"copper_ore":int(Jinguashi.YIELD)},[PICK],true))
 	list.append(conv("gold_panning","source",{},{str(GoldPanning.ITEM):1},[],true))
 	list.append(conv("ore_route","source",{},{COIN:int(OreRoute.PAY)},[],true))
+	list.append(conv("port_errand","source",{},{COIN:int(PortErrand.PAY)},[],true)) # 第 20 章渡口跑腿：每角色每世界日 24 鈴幣，不收費
+
 	for depth in range(1,Mines.MAX_DEPTH+1):
 		var out:={}
 		_add(out,str(Mines.ORES[depth-1]),int(Mines.YIELDS[depth-1]))
@@ -289,6 +306,11 @@ static func conversions() -> Array:
 	list.append(conv("woodland:ornament","other",{World.Squirrel.ACORN:World.Squirrel.COST},{World.Squirrel.KIT:1}))
 	list.append(conv("mine_survey","source",{},{"gold_sample":1},[],true))
 	list.append(conv("starter_kit","source",ChapterOne.STARTER_COST,ChapterOne.STARTER_ITEMS,[],true))
+	var shiitake := World.XINSHE_MUSHROOM_WORKSHOP
+	list.append(conv("xinshe:harvest","source",{},{shiitake.FRESH:shiitake.HARVEST_YIELD},[],true))
+	list.append(conv("xinshe:dry","process",{shiitake.FRESH:shiitake.START_COST},{shiitake.DRIED:1},[],true))
+	var tasting_pack := World.BEIMEN_TASTING_VENUE.TASTING_PACK
+	list.append(conv("beimen:tasting_pack","reward",{},{tasting_pack:1},[],true))
 	# --- 任務、訂單、委託（一次性或每日一次）---
 	for resident:String in Village.QUESTS:
 		var quests:Array=Village.QUESTS[resident]
@@ -317,6 +339,12 @@ static func conversions() -> Array:
 	list.append(conv(Shop.SCALE_ACTION,"reward",{},{Shop.SCALE_ITEM:1},[XIAOLI_SIGN_HUNG],true))
 	for item:String in MEMENTO_KITS:
 		list.append(conv("memento:"+item,"reward",{},{item:1},[],true))
+	for item:String in ["festival_rice_dumpling","river_sachet","river_woven_sachet"]:
+		var price:int=World.DRAGON_BANK.SNACK_PRICE if item=="festival_rice_dumpling" else World.DRAGON_BANK.CRAFT_PRICE
+		list.append(conv("dragon_bank:"+item,"buy",{COIN:price},{item:1},[],true))
+	for id:String in World.MAGONG_FIREWORKS.STALL_IDS:
+		var offer:Dictionary=World.MAGONG_FIREWORKS.STALL_OFFERS[id]
+		list.append(conv("magong_stall:"+id,"buy",{COIN:int(offer.price)},{String(offer.item):1},[],true))
 	return list
 
 ## 會收走物品、但不在 conversions() 裡的需求（公共工程、交貨、送禮）。每一項的材料都
@@ -334,6 +362,11 @@ static func demands() -> Array:
 	# C12 eat_meal (world.gd): one serving of any D01-D16 dish that has no older eating action, taken in a mine.
 	for dish:Dictionary in World.KITCHEN_STOVE.DISHES:
 		if not dish.id in World.KITCHEN_STOVE.LEGACY_EAT:list.append({"id":"eat_meal:"+str(dish.id),"items":{str(dish.id):1}})
+	var shiitake_dish := World.XINSHE_MUSHROOM_WORKSHOP.DISH
+	list.append({"id":"eat_meal:"+shiitake_dish,"items":{shiitake_dish:1}})
+	list.append({"id":"eat_meal:"+World.MEINONG_DISH,"items":{World.MEINONG_DISH:1}})
+	var dumpling:String=World.DRAGON_BANK.SNACK_ITEM
+	list.append({"id":"eat_meal:"+dumpling,"items":{dumpling:1}})
 	list.append({"id":"table_warmer","items":TableWarmer.INSTALL_COST})
 	list.append({"id":"lanyang_repair","items":Lanyang.REPAIR_COST})
 	list.append({"id":"station_repair","items":StationLife.REPAIR_COST})

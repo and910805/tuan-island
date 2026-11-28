@@ -18,8 +18,8 @@ extends SceneTree
 ## watered, board, picnic, travel_book.visited, alpha's 5 extra tea_worn_jar, beta's 4
 ## tea_light + 1 extra tea_deep (2 with her earned one), the standing spots (alpha 20.5,21.5 at the 鶯歌 potter; beta
 ## 26.5,21.5 at the 貓空 packer), receipts cleared. No tea_revisit key is preset. World
-## time starts where the offline tea timers left it (day 1, spring) and only advances by
-## the server's real-time ticks.
+## time starts where the offline tea timers left it (day 1, spring). One server step
+## crosses midnight after checking the same-day refusals.
 ## Everything after the seed goes through client Sessions over the network. Beta walks
 ## (input_direction) from the packer to the 貓空 transfer, rides `transit` to 鶯歌 and walks
 ## to the potter to claim.
@@ -349,7 +349,13 @@ func scenario()->bool:
 		var snap:Dictionary=c.session.snapshot
 		expect(c.revisit()==null and TR.player_ready(snap) and not TR.completed(snap),"case 1 %s: ready, no record yet"%c.label)
 		expect(TR.today(snap)==1 and TR.order_season(snap)=="spring" and TR.order(snap)=={"light":4,"deep":2},"case 1 %s: day 1 spring order 4/2"%c.label)
+		expect(TR.waiting_for_return(snap),"%s gets a private next-day invitation"%c.label)
 		private_check(c,[beta if c==alpha else alpha],"case 1")
+	await refuse(alpha,TR.JAR_ACTION,TR.POTTER,"tea_returned_jar",TR.RETURN_TOMORROW,"case 1 cannot hand in a jar on the comparison day",[beta])
+	await refuse(beta,TR.FILL_ACTION,TR.PACKER,"deep",TR.RETURN_TOMORROW,"case 1 cannot fill on the comparison day",[alpha])
+	var midnight:=World.WEATHER.DAY_SECONDS
+	if not expect(server.world.step(midnight-float(server.world.state.time)+1.0,true),"Advance the world past midnight"):return false
+	if not expect(await wait_until(func():return TR.today(alpha.session.snapshot)==2 and TR.today(beta.session.snapshot)==2,3.0),"Both clients see the next day"):return false
 	expect(TR.jar_block(alpha.session.snapshot,"tea_returned_jar",alpha.bag())=="" and TR.fill_block(beta.session.snapshot,"deep",beta.bag())==TR.NEED_JARS%[0,0],"case 1 client helpers: alpha can hand a jar, beta must wait for one")
 
 	# 2. Refusals leave both ends unchanged.
@@ -369,7 +375,7 @@ func scenario()->bool:
 	await succeed(beta,TR.FILL_ACTION,TR.PACKER,"deep","case 3 beta fills a deep jar",[alpha])
 	await wait_until(func():return TR.filled_total(alpha.session.snapshot)==1,3.0)
 	for c:Client in [alpha,beta]:
-		expect(public_row(c)==row(1,0,0,1,1,false,0),"case 3 %s sees one filled, day 1 (%s)"%[c.label,public_row(c)])
+		expect(public_row(c)==row(1,0,0,1,2,false,0),"case 3 %s sees one filled, day 2 (%s)"%[c.label,public_row(c)])
 	await refuse(beta,TR.FILL_ACTION,TR.PACKER,"deep",TR.NEED_JARS%[1,1],"case 3 beta needs another checked jar",[alpha])
 
 	# 4. Replay of a used sequence is dropped.
@@ -396,7 +402,7 @@ func scenario()->bool:
 	expect(str(done.message)==TR.COMPLETE_OK,"case 5 completion message")
 	await wait_until(func():return TR.completed(alpha.session.snapshot) and TR.completed(beta.session.snapshot),3.0)
 	for c:Client in [alpha,beta]:
-		expect(public_row(c)==row(1,5,4,2,1,true,1),"case 5 %s sees the completed record (%s)"%[c.label,public_row(c)])
+		expect(public_row(c)==row(1,5,4,2,2,true,2),"case 5 %s sees the completed record (%s)"%[c.label,public_row(c)])
 	await refuse(beta,TR.SEND_ACTION,TR.PACKER,"",TR.ALREADY_DONE,"case 5 send after completion",[alpha])
 
 	# 6. Claims once each; the claim set stays private.
@@ -442,7 +448,7 @@ func scenario()->bool:
 	expect(disk_valid(disk),"case 8 saved world passes SaveSchema")
 	var rec=disk.get(TR.STATE_KEY,{})
 	expect(rec is Dictionary and rec.size()==6,"case 8 save: record has exactly six fields")
-	expect(text(canon(rec.get("jars")))==text({"tea_returned_jar":1,"tea_worn_jar":5}) and text(canon(rec.get("filled")))==text({"deep":2,"light":4}) and int(rec.get("day",-1))==1 and rec.get("completed")==true and int(rec.get("done_day",-1))==1,"case 8 save: jars/filled/day/completed/done_day")
+	expect(text(canon(rec.get("jars")))==text({"tea_returned_jar":1,"tea_worn_jar":5}) and text(canon(rec.get("filled")))==text({"deep":2,"light":4}) and int(rec.get("day",-1))==2 and rec.get("completed")==true and int(rec.get("done_day",-1))==2,"case 8 save: jars/filled/day/completed/done_day")
 	var claimers:Array=rec.get("claimed",{}).keys()
 	claimers.sort()
 	var want:=[ALPHA,BETA]
@@ -461,7 +467,7 @@ func scenario()->bool:
 	if not expect(joined(alpha) and joined(beta),"case 9 both rejoin"):return false
 	await settle([alpha,beta])
 	for c:Client in [alpha,beta]:
-		expect(public_row(c)==row(1,5,4,2,1,true,1) and c.revisit().get("claimed_own")==true,"case 9 %s: restart consistent"%c.label)
+		expect(public_row(c)==row(1,5,4,2,2,true,2) and c.revisit().get("claimed_own")==true,"case 9 %s: restart consistent"%c.label)
 	gamma=await join("gamma",GAMMA,port2)
 	if not expect(joined(gamma),"case 9 late joiner gamma joins"):return false
 	await settle([alpha,beta,gamma])

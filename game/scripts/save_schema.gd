@@ -14,10 +14,58 @@ const ROOF_FIXTURES = preload("res://scripts/roof_fixtures.gd")
 const WELCOME_SIGN = preload("res://scripts/welcome_sign.gd")
 const CHEST_HISTORY = preload("res://scripts/chest_history.gd")
 const SPRING_GARDEN = preload("res://scripts/spring_garden_day.gd")
+const PORT_ERRAND = preload("res://scripts/port_errand.gd")
 const SEA_BREEZE_FAIR = preload("res://scripts/sea_breeze_fair.gd")
 const AUTUMN_FEAST = preload("res://scripts/autumn_feast.gd")
 const LANTERN_STROLL = preload("res://scripts/lantern_stroll.gd")
 const WARM_LANTERN_NIGHT = preload("res://scripts/warm_lantern_night.gd")
+const HUAZHAI_SHADES = preload("res://scripts/huazhai_paper_shades.gd")
+const HUAZHAI = preload("res://scripts/huazhai_lantern_festival.gd")
+const DRAGON_BOAT = preload("res://scripts/dragon_boat_festival.gd")
+const MOON_SUPPER = preload("res://scripts/moon_supper.gd")
+const WANGAN_CHIME_FAIR = preload("res://scripts/wangan_chime_fair.gd")
+const WANGAN_HARVEST_SHOW = preload("res://scripts/wangan_harvest_show.gd")
+const DADAOCHENG_NEW_YEAR = preload("res://scripts/dadaocheng_new_year.gd")
+const WINTER_SOLSTICE = preload("res://scripts/winter_solstice.gd")
+const SALT_MIRROR = preload("res://scripts/salt_mirror_night.gd")
+const BEIMEN_TASTING = preload("res://scripts/beimen_tasting.gd")
+const MADOU_SUPPLY = preload("res://scripts/madou_supply.gd")
+const QIGU_BIRD_DAY = preload("res://scripts/qigu_bird_day.gd")
+const PINGLIN_WINTER_TEA = preload("res://scripts/pinglin_winter_tea.gd")
+const XINGANG_TILE_DAY = preload("res://scripts/xingang_tile_day.gd")
+const XINGANG_PLAQUE = preload("res://scripts/xingang_plaque_art.gd")
+const MEINONG_DAY = preload("res://scripts/meinong_radish_day.gd")
+const XINPU_DAY = preload("res://scripts/xinpu_persimmon_day.gd")
+const YUANLI_DAY = preload("res://scripts/yuanli_weaving_day.gd")
+const HAIKOU_WIND = preload("res://scripts/haikou_wind_night.gd")
+const MAGONG_FIREWORKS = preload("res://scripts/magong_fireworks.gd")
+const LUKANG_EGG_DAY = preload("res://scripts/lukang_egg_day.gd")
+const CHISHANG_VALLEY = preload("res://scripts/chishang_valley.gd")
+const SANYI_WORKSHOP = preload("res://scripts/sanyi_workshop.gd")
+const FUCHENG_STREET = preload("res://scripts/fucheng_blessing_street.gd")
+const CHISHANG_FEAST = preload("res://scripts/chishang_rice_feast.gd")
+const SANYI_DAY = preload("res://scripts/sanyi_wood_grain_day.gd")
+const FUCHENG_QIXI = preload("res://scripts/fucheng_qixi_day.gd")
+const WANGAN_DRIFT_POST=preload("res://scripts/wangan_drift_post.gd")
+const WANGAN_REPAIR_DAY=preload("res://scripts/wangan_repair_day.gd")
+const WANGAN_LATE_STALLS=preload("res://scripts/wangan_late_stalls.gd")
+const DONGGANG_SHIPWRIGHT=preload("res://scripts/donggang_shipwright.gd")
+const NANLIAO_KITE = preload("res://scripts/nanliao_kite_day.gd")
+const NANLIAO_TIDE = preload("res://scripts/nanliao_tide_fair.gd")
+const WANGAN_SEED_FAIR = preload("res://scripts/wangan_seed_fair.gd")
+const PINGXI_WISH = preload("res://scripts/pingxi_wish_night.gd")
+const XINSHE_FAIR = preload("res://scripts/xinshe_flower_market.gd")
+const XINSHE_WORKSHOP = preload("res://scripts/xinshe_mushroom_workshop.gd")
+const WANGAN_LIGHTHOUSE = preload("res://scripts/wangan_lighthouse.gd")
+const WANGAN_STAR_NIGHT = preload("res://scripts/wangan_star_night.gd")
+const LANYANG_CANAL_DAY = preload("res://scripts/lanyang_canal_day.gd")
+const AVATAR = preload("res://scripts/avatar_appearance.gd")
+const MINE_LANTERN = preload("res://scripts/mine_lantern_night.gd")
+const TEA_EXHIBIT = preload("res://scripts/tea_travel_exhibit.gd")
+const FLOWER_PARADE = preload("res://scripts/flower_parade.gd")
+const JIBEI_WEIR = preload("res://scripts/jibei_weir_day.gd")
+const DONGSHI_OYSTER = preload("res://scripts/dongshi_oyster_day.gd")
+const FLOWER_PARADE_VENUE = preload("res://scripts/flower_parade_venue.gd")
 const BEACH_TREASURE = preload("res://scripts/beach_treasure.gd")
 const LOST_CHICKS = preload("res://scripts/lost_chicks.gd")
 const COOKING_RELAY = preload("res://scripts/cooking_relay.gd")
@@ -267,6 +315,25 @@ static func valid_gather_drops(value:Variant,size:Vector2i,now:float,players:Dic
 					if not items.has(item) or not whole(reserved[item],float(items[item])) or reserved[item]<=0:return false
 	return true
 
+## 已通過 DragonBoat.valid 的紀錄：整數欄位轉 int、start 轉 float（就地修改）。
+static func _normalize_dragon_boat(record:Dictionary) -> void:
+	if record.is_empty():return
+	record["year"]=int(record["year"])
+	record["races"]=int(record["races"])
+	var race:Dictionary=record["race"]
+	if not race.is_empty():
+		race["start"]=float(race["start"])
+		race["power"]=int(race["power"])
+		for id:Variant in race["crew"]:
+			var m:Dictionary=race["crew"][id]
+			var beats:Array=[]
+			for b:Variant in m["beats"]:beats.append(int(b))
+			m["beats"]=beats
+			m["hits"]=int(m["hits"])
+			if not (m["last"] as Dictionary).is_empty():m["last"]["beat"]=int(m["last"]["beat"])
+	for id:Variant in record["tours"]:
+		record["tours"][id]["step"]=int(record["tours"][id]["step"])
+
 static func validate(s:Dictionary,crops:Dictionary,build:Dictionary,recipes:Dictionary,size:Vector2i,tree_time:float) -> bool:
 	var version = s.get("version",0)
 	if not whole(version,VERSION) or version < 1:return false
@@ -336,6 +403,30 @@ static func validate(s:Dictionary,crops:Dictionary,build:Dictionary,recipes:Dict
 		if not s.regions.has(region):s.regions[region]=Regions.fresh()
 	if not s.regions.has(Regions.Cart.REGION):s.regions[Regions.Cart.REGION]=Regions.fresh()
 	if s.regions.get(Regions.Cart.REGION)!=Regions.fresh():return false
+	# Existing rooms predate the Jibei ferry destination.
+	if not s.regions.has(Regions.JIBEI):s.regions[Regions.JIBEI]=Regions.fresh()
+	if not s.regions.has(Regions.Dadaocheng.REGION):s.regions[Regions.Dadaocheng.REGION]=Regions.fresh()
+	# Dongshi harbor (first stage) is public and holds no state: an older room gets one fresh, empty layer.
+	if not s.regions.has(Regions.Dongshi.REGION):s.regions[Regions.Dongshi.REGION]=Regions.fresh()
+	if not s.regions.has(Regions.Xinshe.REGION):s.regions[Regions.Xinshe.REGION]=Regions.fresh()
+	if not s.regions.has(Regions.Pingxi.REGION):s.regions[Regions.Pingxi.REGION]=Regions.fresh()
+	if not s.regions.has(Regions.Nanliao.REGION):s.regions[Regions.Nanliao.REGION]=Regions.fresh()
+	if not s.regions.has(XINPU_DAY.REGION):s.regions[XINPU_DAY.REGION]=Regions.fresh()
+	if not s.regions.has(YUANLI_DAY.REGION):s.regions[YUANLI_DAY.REGION]=Regions.fresh()
+	if not s.regions.has(HAIKOU_WIND.REGION):s.regions[HAIKOU_WIND.REGION]=Regions.fresh()
+	if not s.regions.has(MAGONG_FIREWORKS.REGION):s.regions[MAGONG_FIREWORKS.REGION]=Regions.fresh()
+	if not s.regions.has(LUKANG_EGG_DAY.REGION):s.regions[LUKANG_EGG_DAY.REGION]=Regions.fresh()
+	if not s.regions.has(CHISHANG_VALLEY.REGION):s.regions[CHISHANG_VALLEY.REGION]=Regions.fresh()
+	# 三義木雕街是公共、無狀態的街區：較舊的存檔載入時補上一層全新的空圖層（不升版）。
+	if not s.regions.has(SANYI_WORKSHOP.REGION):s.regions[SANYI_WORKSHOP.REGION]=Regions.fresh()
+	# 五條港小街同樣是公共、無狀態的街區：舊存檔補上一層全新的空圖層（不升版）。
+	if not s.regions.has(FUCHENG_STREET.REGION):s.regions[FUCHENG_STREET.REGION]=Regions.fresh()
+	if not s.regions.has(DONGGANG_SHIPWRIGHT.REGION):s.regions[DONGGANG_SHIPWRIGHT.REGION]=Regions.fresh()
+	if not s.regions.has(Regions.Meinong.REGION):s.regions[Regions.Meinong.REGION]=Regions.fresh()
+	if not s.regions.has(Regions.Madou.REGION):s.regions[Regions.Madou.REGION]=Regions.fresh()
+	if not s.regions.has(Regions.Qigu.REGION):s.regions[Regions.Qigu.REGION]=Regions.fresh()
+	if not s.regions.has("xingang"):s.regions.xingang=Regions.fresh()
+	if not s.regions.has("pinglin"):s.regions.pinglin=Regions.fresh()
 	if s.regions.size() != Regions.ALL.size()-1:return false
 	if version<8:
 		if not s.has("bobo_workshop"):
@@ -440,6 +531,87 @@ static func validate(s:Dictionary,crops:Dictionary,build:Dictionary,recipes:Dict
 	if not preload("res://scripts/showcase.gd").valid(s):return false
 	if not AUTUMN_FEAST.valid(s):return false
 	if not WARM_LANTERN_NIGHT.valid(s):return false
+	# 第 19 章花宅燈路（不升版）：state.huazhai_festival 可省略（舊存檔、未參加的世界）；
+	# 存在時須通過 Huazhai.valid，並把 JSON 讀回的浮點 year／lit 正規化為 int。
+	if s.has(HUAZHAI_SHADES.KEY):
+		var shades:Variant=s[HUAZHAI_SHADES.KEY]
+		if not HUAZHAI_SHADES.valid(shades):return false
+		if shades is Dictionary and not shades.is_empty():
+			if int(shades.year)>int(HUAZHAI.calendar(float(s.get("time",0.0))).year):return false
+			shades.year=int(shades.year)
+	if s.has(HUAZHAI.KEY):
+		if not HUAZHAI.valid(s[HUAZHAI.KEY]):return false
+		var huazhai:Dictionary=s[HUAZHAI.KEY]
+		if not huazhai.is_empty():
+			if huazhai.has("finale_at") and float(huazhai.finale_at)>float(s.get("time",0.0)):return false
+			huazhai["year"]=int(huazhai["year"])
+			var lit:Array=[]
+			for n:Variant in huazhai["lit"]:lit.append(int(n))
+			huazhai["lit"]=lit
+	# 第 19 章宜蘭端午（不升版）：state.dragon_boat_festival 可省略（舊存檔、空 world）；
+	# 存在時須通過 DragonBoat.valid，並把 JSON 讀回的浮點整數欄位正規化為 int（start 保持浮點）。
+	if s.has(DRAGON_BOAT.KEY):
+		if not DRAGON_BOAT.valid(s[DRAGON_BOAT.KEY]):return false
+		_normalize_dragon_boat(s[DRAGON_BOAT.KEY])
+	if s.has(MOON_SUPPER.KEY) and not MOON_SUPPER.valid(s[MOON_SUPPER.KEY]):return false
+	if s.has(WANGAN_CHIME_FAIR.KEY) and not WANGAN_CHIME_FAIR.valid(s[WANGAN_CHIME_FAIR.KEY]):return false
+	if s.has(WANGAN_HARVEST_SHOW.KEY) and not WANGAN_HARVEST_SHOW.valid(s[WANGAN_HARVEST_SHOW.KEY]):return false
+	if s.has(DADAOCHENG_NEW_YEAR.KEY) and not DADAOCHENG_NEW_YEAR.valid(s[DADAOCHENG_NEW_YEAR.KEY]):return false
+	if s.has(JIBEI_WEIR.KEY) and not JIBEI_WEIR.valid(s[JIBEI_WEIR.KEY]):return false
+	# 東石蚵殼串日（不升版）：state.dongshi_oyster_day 可省略（舊存檔）；存在時須通過 valid、
+	# 年度與回航開始時間不得比存檔時間新，並把 JSON 讀回的浮點整數欄位正規化。
+	if s.has(DONGSHI_OYSTER.KEY):
+		if not DONGSHI_OYSTER.valid(s[DONGSHI_OYSTER.KEY]):return false
+		if not DONGSHI_OYSTER.within_clock(s[DONGSHI_OYSTER.KEY],float(s.get("time",0.0))):return false
+		DONGSHI_OYSTER.normalize(s[DONGSHI_OYSTER.KEY])
+	if s.has(FLOWER_PARADE.KEY) and not FLOWER_PARADE.valid(s[FLOWER_PARADE.KEY]):return false
+	if s.has(TEA_EXHIBIT.KEY) and not TEA_EXHIBIT.valid(s[TEA_EXHIBIT.KEY]):return false
+	if s.has(MINE_LANTERN.KEY) and not MINE_LANTERN.valid(s[MINE_LANTERN.KEY]):return false
+	if s.has(SALT_MIRROR.KEY) and not SALT_MIRROR.valid(s[SALT_MIRROR.KEY]):return false
+	if s.has(BEIMEN_TASTING.KEY) and not BEIMEN_TASTING.valid(s[BEIMEN_TASTING.KEY]):return false
+	if s.has(MADOU_SUPPLY.KEY) and (not s.get("picnic",false) or not MADOU_SUPPLY.valid(s[MADOU_SUPPLY.KEY],float(s.time))):return false
+	if s.has(QIGU_BIRD_DAY.KEY) and (not s.get("picnic",false) or not QIGU_BIRD_DAY.valid(s[QIGU_BIRD_DAY.KEY],float(s.time))):return false
+	if s.has(PINGLIN_WINTER_TEA.KEY) and (not s.get("picnic",false) or not PINGLIN_WINTER_TEA.valid(s[PINGLIN_WINTER_TEA.KEY],float(s.time))):return false
+	if s.has(XINGANG_TILE_DAY.KEY) and (not s.get("picnic",false) or not XINGANG_TILE_DAY.valid(s[XINGANG_TILE_DAY.KEY],float(s.time))):return false
+	if s.has(MEINONG_DAY.KEY) and not MEINONG_DAY.valid(s[MEINONG_DAY.KEY],float(s.time)):return false
+	if s.has(XINPU_DAY.KEY) and not XINPU_DAY.valid(s[XINPU_DAY.KEY],float(s.time)):return false
+	if s.has(YUANLI_DAY.KEY) and not YUANLI_DAY.valid(s[YUANLI_DAY.KEY],float(s.time)):return false
+	if s.has(HAIKOU_WIND.KEY) and not HAIKOU_WIND.valid(s[HAIKOU_WIND.KEY],float(s.time)):return false
+	if s.has(MAGONG_FIREWORKS.KEY) and not MAGONG_FIREWORKS.valid(s[MAGONG_FIREWORKS.KEY],float(s.time)):return false
+	if s.has(LUKANG_EGG_DAY.KEY) and not LUKANG_EGG_DAY.valid(s[LUKANG_EGG_DAY.KEY],float(s.time)):return false
+	if s.has(WANGAN_DRIFT_POST.KEY) and not WANGAN_DRIFT_POST.valid(s[WANGAN_DRIFT_POST.KEY],float(s.time)):return false
+	if s.has(WANGAN_REPAIR_DAY.KEY) and not WANGAN_REPAIR_DAY.valid(s[WANGAN_REPAIR_DAY.KEY]):return false
+	if s.has(WANGAN_LATE_STALLS.KEY) and not WANGAN_LATE_STALLS.valid(s[WANGAN_LATE_STALLS.KEY]):return false
+	if s.has(CHISHANG_FEAST.KEY) and (not CHISHANG_FEAST.valid(s[CHISHANG_FEAST.KEY]) or not CHISHANG_FEAST.within_clock(s[CHISHANG_FEAST.KEY],s.time)):return false
+	# 三義木紋工坊日（不升版）：state.sanyi_wood_grain_day 可省略（舊存檔）；存在時須通過 valid、
+	# 窗牌年度不得比存檔時間新，有人參加過就必須已完成野餐；JSON 讀回的浮點整數欄位正規化為 int。
+	if s.has(SANYI_DAY.KEY):
+		var wood_grain:Variant=s[SANYI_DAY.KEY]
+		if not SANYI_DAY.valid(wood_grain) or not SANYI_DAY.within_clock(wood_grain,float(s.time)):return false
+		if not (wood_grain["plaques"] as Dictionary).is_empty() and not s.get("picnic",false):return false
+		s[SANYI_DAY.KEY]=SANYI_DAY.normalize(wood_grain)
+	# 府城七夕祝福小街（不升版）：state.fucheng_qixi_day 可省略（舊存檔）；存在時須通過 valid、
+	# 卡片年度不得比存檔時間新，有人參加過就必須已完成野餐；JSON 讀回的浮點整數欄位正規化為 int。
+	if s.has(FUCHENG_QIXI.KEY):
+		var qixi:Variant=s[FUCHENG_QIXI.KEY]
+		if not FUCHENG_QIXI.valid(qixi) or not FUCHENG_QIXI.within_clock(qixi,float(s.time)):return false
+		if not (qixi["cards"] as Dictionary).is_empty() and not s.get("picnic",false):return false
+		s[FUCHENG_QIXI.KEY]=FUCHENG_QIXI.normalize(qixi)
+	if s.has(DONGGANG_SHIPWRIGHT.KEY) and not DONGGANG_SHIPWRIGHT.valid(s[DONGGANG_SHIPWRIGHT.KEY],float(s.time)):return false
+	if s.has("nanliao_kite_flight"):
+		var flight: Variant = s.nanliao_kite_flight
+		if not flight is Dictionary or flight.size()!=2 or flight.get("pattern") not in ["fish","bird","airship"]:return false
+		var start: Variant = flight.get("start")
+		if not (start is int or start is float) or not is_finite(float(start)) or float(start)<0.0 or float(start)>float(s.time):return false
+	if s.has(XINSHE_FAIR.KEY):
+		if not s[XINSHE_FAIR.KEY] is Dictionary:return false
+		for actor: Variant in s[XINSHE_FAIR.KEY]:
+			var record: Variant = s[XINSHE_FAIR.KEY][actor]
+			if not actor is String or not XINSHE_FAIR.valid(record) or record.actor != actor or not XINSHE_FAIR.within_clock(record, s.get("time", 0.0)):return false
+	if s.has(WANGAN_LIGHTHOUSE.KEY) and not WANGAN_LIGHTHOUSE.valid(s[WANGAN_LIGHTHOUSE.KEY]):return false
+	if s.has(WANGAN_STAR_NIGHT.KEY) and (not s.get("picnic", false) or not WANGAN_STAR_NIGHT.valid(s[WANGAN_STAR_NIGHT.KEY])):return false
+	if s.has(LANYANG_CANAL_DAY.KEY) and (not s.get("history_memory",{}).get("plaque",false) or not LANYANG_CANAL_DAY.valid(s[LANYANG_CANAL_DAY.KEY])):return false
+	if s.has(WINTER_SOLSTICE.KEY) and not WINTER_SOLSTICE.valid(s[WINTER_SOLSTICE.KEY]):return false
 	if not BEACH_TREASURE.valid(s):return false
 	if not COOKING_RELAY.valid(s):return false
 	if not LOST_CHICKS.valid(s):return false
@@ -474,6 +646,16 @@ static func validate(s:Dictionary,crops:Dictionary,build:Dictionary,recipes:Dict
 		if person.has("blue_outfit_unlocked") and not person.blue_outfit_unlocked is bool:return false
 		if person.region in Mines.IDS and Mines.IDS.find(person.region)>=int(s.mine_depths.get("unlocked",0)):return false
 		if version < 5 and person.region == Regions.JINGUASHI:return false
+		if person.region==DONGGANG_SHIPWRIGHT.REGION:
+			if not person.travel_book.visited.has(DONGGANG_SHIPWRIGHT.REGION):return false
+			# Earlier builds let players walk past the visible harbor edge.
+			# Recover their standing position while preserving the rest of the record.
+			var feet:=Vector2(person.x,person.y)
+			for corner:Vector2 in Industry.FOOT_BOX:
+				if DONGGANG_SHIPWRIGHT.in_bounds(Vector2i((feet+corner).floor())):continue
+				person.x=DONGGANG_SHIPWRIGHT.ARRIVAL.x
+				person.y=DONGGANG_SHIPWRIGHT.ARRIVAL.y
+				break
 		if person.region != Regions.HOME and not Regions.land(Vector2i(int(person.x),int(person.y)),person.region):return false
 	for region in Regions.ALL:
 		if region == Regions.HOME:continue
@@ -633,6 +815,7 @@ static func validate(s:Dictionary,crops:Dictionary,build:Dictionary,recipes:Dict
 	if not tea_revisit.valid(s):return false
 	if not tea_revisit.artifacts_valid(s):return false
 	if not tea_revisit.house_valid(s):return false
+	if not preload("res://scripts/tea_freight_route.gd").valid(s):return false
 	if s.has(tea_revisit.HOUSE_KEY) and not preload("res://scripts/tea_service.gd").valid_round(s,s[tea_revisit.HOUSE_KEY]):return false
 	# 第 40 章茶陶上桌（不升版）：state.tea_service 可省略；存在時需已野餐、共餐桌有位置、
 	# 茶罐大單已完成、出借人與喝過的人都是世界裡的玩家，杯數＝6−喝過的人數。
@@ -650,6 +833,7 @@ static func validate(s:Dictionary,crops:Dictionary,build:Dictionary,recipes:Dict
 	# 第 40 章風鈴節廣場地方記憶展（不升版）：player.memory_exhibit 可省略；存在時由
 	# MemoryExhibit.valid 檢查形狀、已知且不重複的展品、風鈴節已開幕、看過的展品已展出。
 	if not preload("res://scripts/memory_exhibit.gd").valid(s):return false
+	if not preload("res://scripts/joint_exhibit.gd").valid(s):return false
 	# T015 交易稽核日誌（不升版）：state.ledger 可省略（舊存檔沒有，第一筆經濟交易提交時才建立）；
 	# 存在時由 TransactionLedger.valid 檢查形狀、容量、序號遞增、假名／請求摘要格式，並把 JSON 浮點數還原成整數。
 	if not preload("res://scripts/transaction_ledger.gd").valid(s,Regions.ALL):return false
@@ -1107,6 +1291,13 @@ static func validate_region(s:Dictionary,crops:Dictionary,build:Dictionary,recip
 		# C12 D05 森林菇湯委託：可省略；存在時是 1..3 的階段，且渡口公告板已修好。
 		var forest_commission:=preload("res://scripts/forest_mushroom_commission.gd")
 		if p.has(forest_commission.KEY) and not forest_commission.valid(p[forest_commission.KEY],s):return false
+		if p.has(XINSHE_WORKSHOP.KEY) and not XINSHE_WORKSHOP.valid(p[XINSHE_WORKSHOP.KEY],float(s.time)):return false
+		if p.has(PINGXI_WISH.KEY) and (not s.get("picnic",false) or not PINGXI_WISH.valid(p[PINGXI_WISH.KEY],float(s.time))):return false
+		if p.has("meinong_dry_recipe") and (not p.meinong_dry_recipe is bool or not p.meinong_dry_recipe):return false
+		if p.has("meinong_meal_year") and not whole(p.meinong_meal_year,float(MEINONG_DAY.calendar(s.time).year)):return false
+		if p.has(NANLIAO_KITE.KEY) and (not s.get("picnic",false) or not NANLIAO_KITE.valid(p[NANLIAO_KITE.KEY],float(s.time))):return false
+		if p.has(NANLIAO_TIDE.KEY) and (not s.get("picnic",false) or not NANLIAO_TIDE.valid(p[NANLIAO_TIDE.KEY],float(s.time))):return false
+		if p.has(WANGAN_SEED_FAIR.KEY) and (not s.get("picnic",false) or not WANGAN_SEED_FAIR.valid(p[WANGAN_SEED_FAIR.KEY],float(s.time))):return false
 		# T066 第三批紀念小物：可省略；存在時只能是已完成行動的紀念小物（值為 true）。
 		var goals:=preload("res://scripts/resident_goals.gd")
 		if p.has(goals.DIANDIAN_SEAT_KEY) and (not p[goals.DIANDIAN_SEAT_KEY] is bool or not p[goals.DIANDIAN_SEAT_KEY] or not goals.done(p,"diandian").has(1) or goals.Bond.stage(p,"diandian")<2):return false
@@ -1165,6 +1356,10 @@ static func validate_region(s:Dictionary,crops:Dictionary,build:Dictionary,recip
 		if p.has("market") and not preload("res://scripts/market_stall.gd").valid(p.market,float(s.time),{}):return false # T071 市集攤位（可省略）
 		if p.has("market_decor") and not preload("res://scripts/market_decor.gd").valid_for_player(p.market_decor,preload("res://scripts/resident_goals.gd").done(p,"xiaoli").has(3)):return false
 		if not preload("res://scripts/xiaoli_shop.gd").valid_save(p,preload("res://scripts/resident_goals.gd").done(p,"xiaoli").has(4)):return false
+		if p.has(PORT_ERRAND.KEY):
+			if not p[PORT_ERRAND.KEY] is Dictionary or not PORT_ERRAND.valid(p[PORT_ERRAND.KEY]):return false
+			p[PORT_ERRAND.KEY].day=int(p[PORT_ERRAND.KEY].day)
+			p[PORT_ERRAND.KEY].step=int(p[PORT_ERRAND.KEY].step)
 		if p.has(SPRING_GARDEN.KEY):
 			if not p[SPRING_GARDEN.KEY] is Dictionary or not SPRING_GARDEN.valid(p[SPRING_GARDEN.KEY]):return false
 			p[SPRING_GARDEN.KEY].mask=int(p[SPRING_GARDEN.KEY].mask)
@@ -1199,7 +1394,12 @@ static func validate_region(s:Dictionary,crops:Dictionary,build:Dictionary,recip
 		if p.has("greenhouse_glass_crafted") and not p.greenhouse_glass_crafted is bool:return false
 		if p.has("greenhouse_cross_season_crop") and (not p.greenhouse_cross_season_crop is String or not crops.has(p.greenhouse_cross_season_crop)):return false
 		if p.name.length()>12 or not number(p.get("x"),0,size.x) or not number(p.get("y"),0,size.y):return false
+		p.name=AVATAR.clean_name(p.name)
+		if p.has(AVATAR.FIELD):
+			if not AVATAR.valid(p[AVATAR.FIELD]):return false
+			p[AVATAR.FIELD]=AVATAR.normalized(p[AVATAR.FIELD])
 		if not counts(p.get("inventory")) or not whole(p.get("coins")):return false
+		if p.has(XINGANG_PLAQUE.FIELD) and not XINGANG_PLAQUE.valid(p[XINGANG_PLAQUE.FIELD]):return false
 		if p.has("crop_care") and not whole(p.crop_care,preload("res://scripts/crop_catalog.gd").CARE_TARGET):return false
 		if p.has("squirrel_day") and not whole(p.squirrel_day,int(preload("res://scripts/weather.gd").day_index(float(s.time)))):return false
 		if p.has("seal_seen") and not p.seal_seen is bool:return false
@@ -1491,6 +1691,7 @@ static func validate_region(s:Dictionary,crops:Dictionary,build:Dictionary,recip
 			if obj.has("leaf_mat_part") and obj.type!=Industry.LEAF_MAT:return false
 			if obj.has("braided_rug_part") and obj.type!=Industry.BRAIDED_RUG:return false
 			if obj.has("lamp_off") and (obj.type not in Industry.SWITCHABLE_LAMPS or field!="objects" or not obj.lamp_off is bool):return false
+			if obj.has(HUAZHAI.STALL_FIELD) and (obj.type!=Industry.PAPER_TEA_LAMP or field!="objects" or obj[HUAZHAI.STALL_FIELD]!=true):return false
 			if obj.has("leaf_mat_shade"):
 				if obj.type!=Industry.LEAF_MAT or field!="ground" or not obj.leaf_mat_shade is String or not Industry.MAT_SHADES.has(obj.leaf_mat_shade):return false
 			if obj.has("forest_arch_part") and obj.type!=Industry.FOREST_ARCH:return false
@@ -1604,7 +1805,7 @@ static func validate_region(s:Dictionary,crops:Dictionary,build:Dictionary,recip
 			if obj.has(BARK_FRAME.FIELD) and (obj.type!=WALL_FIXTURES.BARK_FRAME or not BARK_FRAME.valid_display(obj[BARK_FRAME.FIELD])):return false
 			if obj.type in WALL_FIXTURES.KINDS:
 				if field!="objects":return false
-				if obj.type in [WALL_FIXTURES.LIFEBUOY,WALL_FIXTURES.BARK_FRAME,WALL_FIXTURES.HOME_SIGN,WALL_FIXTURES.BAMBOO_CURTAIN] and not obj.items.is_empty():return false
+				if obj.type in [WALL_FIXTURES.LIFEBUOY,WALL_FIXTURES.BARK_FRAME,WALL_FIXTURES.HOME_SIGN,WALL_FIXTURES.BAMBOO_CURTAIN,WALL_FIXTURES.DOOR_PLAQUE] and not obj.items.is_empty():return false
 				var coords:=tile.split(",")
 				# Undo records only contain changed cells. World checks attachment support on restoration.
 				if not partial_history and not WALL_FIXTURES.has_support(s[field],Vector2i(int(coords[0]),int(coords[1])),str(obj.owner),str(obj.type),s.get("edges",{})):return false
@@ -1628,6 +1829,8 @@ static func validate_region(s:Dictionary,crops:Dictionary,build:Dictionary,recip
 					if tea not in ["mist_tea_brew","ginger_tea"] or not whole(obj.items[tea],2) or obj.items[tea]<1:return false
 					cups+=int(obj.items[tea])
 				if cups>2:return false
+			if obj.has("parade_bloom") and (field!="objects" or obj.type!=FLOWER_PARADE.KEEPSAKE or obj.parade_bloom not in FLOWER_PARADE_VENUE.FLOWERS):return false
+			if obj.has(XINGANG_PLAQUE.FIELD) and (field!="objects" or obj.type not in [XINGANG_TILE_DAY.REWARD,WALL_FIXTURES.DOOR_PLAQUE] or not XINGANG_PLAQUE.valid(obj[XINGANG_PLAQUE.FIELD])):return false
 			if obj.has("style") and (not obj.style is String or BUILD_STYLES.entry(obj.style+"."+obj.type).is_empty()):return false
 			if obj.type in ["author_sign","author_shelf","expedition_tent",WALL_FIXTURES.HOME_SIGN] and (not obj.get("author") is String or obj.author.length()>12):return false
 			if field=="ground" and obj.type not in ["floor","stone_floor","path","spring_pebble_path",Industry.LEAF_MAT]:return false

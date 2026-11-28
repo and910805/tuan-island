@@ -12,7 +12,7 @@
 | `--world-id` | `WORLD_ID` | 身分服務已配置的世界 ID |
 | `--identity-server-key-file` | `IDENTITY_SERVER_KEY_FILE` | 私有檔案路徑，內容為該世界的服務憑證 |
 | `--members` | `MEMBERS_PATH` | 持久名冊檔案路徑 |
-| `--owner-account` | `OWNER_ACCOUNT` | 已配置的島主帳號 ID |
+| `--owner-account` | `OWNER_ACCOUNT` | 初次建立名冊的島主帳號 ID |
 | `--public-address` | `GAME_PUBLIC_ADDRESS` | 世界目錄公開 WSS 位址 |
 | `--world-name` | `GAME_WORLD_NAME` | 世界目錄顯示名稱 |
 
@@ -41,5 +41,9 @@ configure_directory(address, world_name, mode="生活", allow_test_loopback=fals
 營運端遷移既有角色時，先離線備份並核實帳號與舊角色的對應，再匯入名冊。玩家端不接收內部角色 ID、伺服器憑證或邀請雜湊。
 
 在 `configure_identity()` 後、`host()` 前設定目錄。兩個目錄欄位要一起提供。名冊保存發布版本後才送出目錄快照，邀請輪替與撤銷要等相符版本確認。邀請解析提供世界預覽，實際加入由世界伺服器核對名冊和邀請。
+
+原始 `OWNER_ACCOUNT` 一直用於核對這份名冊的部署來源。遊戲內透過島嶼通行簿移交當前島主，保留原始部署設定供重啟使用。成功移交會一併保存角色權限、管理紀錄與舊邀請的撤銷，並將更新發送到世界目錄。兩位玩家都保留原有的角色和私人資產。
+
+通行簿可發成員邀請或訪客邀請。兩者共用目前有效的一封邀請，建立訪客角色後沿用同一份名冊與八人上限。訪客可在原有參觀權限下走動、聊天和觀景。遊戲伺服器在島主升格前限制工具、收成、箱子、施工藍圖和交易，訪客接近地面掉落物時也不會撿取。升格保存完成即生效，沿用原本的角色。使用訪客邀請時，世界伺服器與身分目錄需一起部署支援訪客欄位的版本。
 
 隔離網路測試使用 `work/access/network_identity.py --directory` 驗證 HTTPS/WSS、私人目錄、邀請與重連。0.18 結果位於 `work/admission/network-evidence.json`。`work/admission/crash_recovery.py` 在三個寫入邊界強制結束 Godot 後重啟，`capture_failure.py` 讓真實入口收到保存失敗回覆並擷取畫面。雲端部署尚待驗收。

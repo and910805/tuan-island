@@ -1,5 +1,7 @@
 extends SceneTree
 const ShippingPanel=preload("res://scripts/shipping_panel.gd")
+const IslandMap=preload("res://scripts/island_map.gd")
+const World=preload("res://scripts/world.gd")
 var checks:=0
 var failures:=0
 func check(ok:bool,message:String)->void:
@@ -116,6 +118,7 @@ func run()->void:
 	check(player.coins==before+int(quote.total) and int(player.inventory.get("radish",0))==0,"Real Session sale commits coins and inventory")
 	check(int(persisted.players[id].coins)==player.coins and int(persisted.players[id].inventory.get("radish",0))==0,"Both changes are on disk")
 	check(not panel.pending and panel.cart.is_empty(),"Successful shipment clears receipt")
+	check(not panel.repair_route.is_visible_in_tree(), "An ordinary shipment cannot open a first-repair route")
 	check(not panel.slots.radish.visible,"Sold-out item leaves held inventory grid after receipt acknowledgement")
 	if not photo.is_empty() and stage=="success":
 		await process_frame
@@ -152,6 +155,29 @@ func run()->void:
 	check(panel.cart==held_cart,"Pending submission blocks duplicate confirm and edits")
 	panel.complete({"ok":false,"message":"操作太快了，稍等一下再試。"})
 	check(not panel.pending and panel.cart==held_cart and panel.notice.text.contains("操作太快"),"Failure restores editing and retains receipt")
+	player.inventory.radish = 1
+	app.session.world.state.chapter_one.harvests[id] = {"radish": 1}
+	app.session._send_snapshot(1)
+	panel.clear_cart()
+	panel.select_category(1)
+	panel.set_amount("radish", 1)
+	panel.confirm_button.grab_focus()
+	await tap(JOY_BUTTON_A)
+	check(panel.reviewing and not panel.repair_route.is_visible_in_tree(), "Review never opens a first-repair route")
+	await tap(JOY_BUTTON_A)
+	check(panel.repair_route.is_visible_in_tree() and root.gui_get_focus_owner() == panel.repair_route,
+		"The first qualified shipment links to the board and transfers controller focus")
+	await tap(JOY_BUTTON_A)
+	var map: IslandMap = app.map_view
+	check(is_instance_valid(map) and map.home_route == IslandMap.FIRST_REPAIR_ROUTE, "The receipt route opens the local map")
+	if is_instance_valid(map):
+		var board: Vector2i = World.CHAPTER_ONE.STEPS.works.cell
+		check(not map.home_route_cells.is_empty() and map.home_route_cells[-1].distance_to(board) == 1.0,
+			"The walking route ends at a walkable neighbor of the board")
+		var repaired: Dictionary = app.session.snapshot.duplicate(true)
+		repaired.board = true
+		map.update_world(repaired, app.session.own_id)
+		check(map.home_route_cells.is_empty(), "A repair by another resident clears the obsolete route")
 	app.session.shutdown()
 	await create_timer(0.8).timeout
 	app.queue_free()

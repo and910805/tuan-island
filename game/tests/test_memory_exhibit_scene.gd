@@ -27,6 +27,7 @@ extends SceneTree
 ##  stand_strip (crop: empty / plaque+unread / seen).
 const World=preload("res://scripts/world.gd")
 const Exhibit=preload("res://scripts/memory_exhibit.gd")
+const Joint=World.JOINT_EXHIBIT
 const Revisit=preload("res://scripts/lanyang_revisit.gd")
 const UI=preload("res://scripts/memory_exhibit_ui.gd")
 const Art=preload("res://scripts/memory_exhibit_art.gd")
@@ -311,6 +312,7 @@ func write_completed()->void:
 	w.state[Revisit.STATE_KEY]={"gates":[3,2],"day":1,"checked":["upstream","middle","tail"],"completed":true,"claimed":{}}  # PRESET
 
 func reset()->void:
+	w.state.erase(Joint.KEY)  # PRESET
 	if is_instance_valid(app.modal):app._close_modal()
 	w.state.board=true  # PRESET
 	w.state.picnic=true  # PRESET
@@ -446,6 +448,40 @@ func size_flow()->void:
 	app._close_modal()
 	for cell:Vector2i in Exhibit.CANDIDATES:w.state.objects.erase(k(cell))
 	await refresh()
+	await joint_flow()
+
+func joint_flow()->void:
+	write_unlock(true)  # Restore the valid history fixture after the latecomer-only display scenario.
+	var collection:Dictionary={}
+	for item:String in Joint.ITEMS:collection[item]=true
+	person().collection_acquired=collection  # PRESET: travel awards are covered by their own journeys.
+	person().inventory[Joint.ITEMS[0]]=1
+	await open_at_stand()
+	if not await press("MemoryJoint"):return
+	check(label_text("JointStatus").contains("0／4"),"The new exhibition starts empty ("+tag+")")
+	await shot("joint_planning")
+	if not await press("JointStart"):return
+	var original:Dictionary=person().inventory.duplicate(true)
+	for i in Joint.REQUIRED:
+		if not await press("JointCard_"+Joint.ITEMS[i]):return
+		if not await press("JointRegister"):return
+	check(person().inventory==original,"Exhibit registration leaves every original with the collector ("+tag+")")
+	if not await press("JointOpen"):return
+	check(label_text("JointStatus").contains("展出 3 地"),"Three locations open the exhibition ("+tag+")")
+	if not await press("JointCard_"+Joint.ITEMS[3]):return
+	if not await press("JointRegister"):return
+	check(label_text("JointStatus").contains("展出 4 地") and label_text("JointSource").contains("東港"),"A fourth location can add its story after the opening ("+tag+")")
+	var window:Control=app.modal
+	var scroll:=control("ModalScroll") as ScrollContainer
+	check(root.get_visible_rect().encloses(window.get_global_rect()),"The joint exhibit fits in the viewport ("+tag+")")
+	check(scroll!=null and scroll.get_v_scroll_bar().max_value<=scroll.get_v_scroll_bar().page+1.0,"The joint exhibit fits without scrolling ("+tag+")")
+	await shot("joint_opened")
+	if not await press("JointEvent"):return
+	check(app.modal.get_meta("fc_sel","")=="donggang_shipwright","The selected exhibit links to its own event ("+tag+")")
+	app._close_modal()
+	var reloaded:=World.new()
+	check(w.save() and reloaded.load_world(path) and Joint.view(reloaded.state).registered.size()==4 and int(Joint.view(reloaded.state).opened_day)>0,
+		"Reload retains the opening and all exhibits ("+tag+")")
 
 func run()->void:
 	create_timer(115.0).timeout.connect(func():

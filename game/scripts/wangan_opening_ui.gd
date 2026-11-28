@@ -2,6 +2,7 @@ extends RefCounted
 ## 望安開場的用戶端呈現：下船卡、左上角第一株作物指引、小栗留的田的地面標記。
 ## 只讀快照，不送出任何動作，也不寫入存檔。
 const Opening=preload("res://scripts/wangan_opening.gd")
+const PortErrand=preload("res://scripts/port_errand.gd")
 const ChapterOne=preload("res://scripts/chapter_one.gd")
 const Art=preload("res://scripts/life_ui_theme.gd")
 const Pixel=preload("res://scripts/inventory_pixel_theme.gd")
@@ -181,6 +182,11 @@ static func tracker_text(app,step:Dictionary) -> String:
 	match str(step.get("id","")):
 		"find":return "%s\n%s"%[heading,text]
 		"till":return "%s\n%s\n%s 鋤頭 · 點草地"%[heading,text,app.binding_label("hoe")]
+		"fund_seed":
+			match str(step.source):
+				"ship": return "%s\n渡口出貨箱 · 靠近按 %s" % [text, app.binding_label("interact")]
+				"blocked": return "%s\n挪開擋住出貨箱的物件" % text
+			return "%s\n砍樹或敲石，走近撿起後出貨" % text
 		"buy_seed":return "%s\n%s\n靠近種子攤按 %s"%[heading,text,app.binding_label("interact")]
 		"sow":
 			var seed:=str(step.get("seed","radish"))
@@ -201,9 +207,9 @@ static func tracker_text(app,step:Dictionary) -> String:
 static func draw_plot(view,s:Dictionary,owner:String,step:Dictionary) -> Rect2:
 	if step.is_empty():return Rect2()
 	if Opening.plot_usable(s,owner):draw_plot_fence(view,s)
-	if not view.photograph_mode and not view.hide_interaction_prompt and view.label_hide_rects.is_empty():
+	if not view.photograph_mode and not view.hide_interaction_prompt and view.label_hide_rects.is_empty() and view.focused_label!=PortErrand.POINT:
 		draw_dock_directions(view,dock_directions(s,owner,step))
-	if step.get("id","")=="buy_seed":return Rect2()
+	if step.get("id","") in ["buy_seed", "fund_seed"]:return Rect2()
 	return draw_step_cue(view,step)
 
 static func dock_directions(snapshot:Dictionary,owner:String,step:Dictionary)->Array[Vector2i]:
@@ -254,7 +260,7 @@ static func draw_step_cue(view,step:Dictionary) -> Rect2:
 	var at:Vector2=view.screen(Vector2(target)).round()
 	var bounds:=Rect2(at,Vector2(32,32))
 	var step_id:String=step.get("id","")
-	if step_id in ["buy_seed","works","starter_kit","tea_intro"]:
+	if step_id in ["buy_seed","fund_seed","works","starter_kit","tea_intro"]:
 		bounds=Rect2(at+Vector2(-8,-21),Vector2(48,54))
 	var inner:=bounds.grow(-3.0)
 	var corners:=[inner.position,Vector2(inner.end.x,inner.position.y),Vector2(inner.position.x,inner.end.y),inner.end]
@@ -268,7 +274,7 @@ static func draw_step_cue(view,step:Dictionary) -> Rect2:
 	return bounds
 
 static func step_target(step:Dictionary) -> Vector2i:
-	if step.get("id","") in ["find","till","buy_seed","sow","water","harvest","ship","works","starter_kit","tea_intro"]:
+	if step.get("id","") in ["find","till","fund_seed","buy_seed","sow","water","harvest","ship","works","starter_kit","tea_intro"]:
 		return step.get("cell",ChapterOne.NO_PLOT_CELL)
 	return ChapterOne.NO_PLOT_CELL
 

@@ -55,6 +55,7 @@ func run()->void:
 		ok=ok and (args[0]=="reconnect" or receipts.size()==2 and receipts.all(func(r):return r.ok))
 	else:
 		ok=private_data.get("route",{})=={} and private_data.get("sources",[])==[] and job.is_empty() and receipts.size()==2 and receipts.all(func(r):return not r.ok)
+	ok=ok and not session.snapshot.has(World.TRANSACTION_LEDGER.STATE_KEY)
 	if not ok:
 		push_error("Unexpected ENet route visibility or receipts %s / %s / %s"%[private_data,job,receipts])
 		quit(1)

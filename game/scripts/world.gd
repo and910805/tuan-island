@@ -40,6 +40,7 @@ const TRANSACTION_LEDGER=preload("res://scripts/transaction_ledger.gd")
 ## rejection itself (a refused request still leaves state untouched); merged into
 ## state.ledger.rejected by the next committed request's atomic save.
 var _ledger_pending: Array = []
+var _freight_rest_journal: Variant = null  ## T015: rest_until_dawn freight row accumulator {"rows","discarded"}; null outside a rest
 const PLOT_PERMISSIONS=preload("res://scripts/plot_permissions.gd")
 const MINE_DRILL=preload("res://scripts/mine_drill.gd")
 const WATERWORKS=preload("res://scripts/waterworks.gd")
@@ -68,6 +69,7 @@ const MEADOW_ADVENTURE=preload("res://scripts/meadow_adventure.gd")
 var _meadow_round:Dictionary={}
 ## Adventure-route wait cycle ({"open_at":world_seconds}); host memory only, never saved.
 var _crab_watch:Dictionary={}
+var _porter_rocks:Dictionary={}
 const TEA_CERAMICS=preload("res://scripts/tea_ceramics.gd")
 const MINE_FREIGHT=preload("res://scripts/mine_freight.gd")
 const BOX_CAPACITY=preload("res://scripts/box_capacity.gd")
@@ -108,12 +110,82 @@ const ARU_BENCH=preload("res://scripts/aru_bench_rest.gd")
 const RESIDENT_GOALS=preload("res://scripts/resident_goals.gd")
 const MARKET=preload("res://scripts/market_stall.gd")
 const MARKET_DECOR=preload("res://scripts/market_decor.gd")
+const MARKET_MERCH=preload("res://scripts/market_merchandise.gd")
 const XIAOLI_SHOP=preload("res://scripts/xiaoli_shop.gd")
 const SPRING_GARDEN=preload("res://scripts/spring_garden_day.gd")
+const PORT_ERRAND=preload("res://scripts/port_errand.gd")
 const SEA_BREEZE_FAIR=preload("res://scripts/sea_breeze_fair.gd")
 const AUTUMN_FEAST=preload("res://scripts/autumn_feast.gd")
 const LANTERN_STROLL=preload("res://scripts/lantern_stroll.gd")
 const WARM_LANTERN_NIGHT=preload("res://scripts/warm_lantern_night.gd")
+const HUAZHAI_SHADES=preload("res://scripts/huazhai_paper_shades.gd")
+const HUAZHAI=preload("res://scripts/huazhai_lantern_festival.gd") # 第 19 章元宵・花宅燈路（state.huazhai_festival 只在伺服器）
+const DRAGON_BANK=preload("res://scripts/dragon_boat_riverbank.gd")
+const DRAGON_BOAT=preload("res://scripts/dragon_boat_festival.gd") # 第 19 章宜蘭端午・划槳聽鼓（state.dragon_boat_festival 只在伺服器）
+const MOON_SUPPER=preload("res://scripts/moon_supper.gd")
+const MOON_SUPPER_VENUE=preload("res://scripts/moon_supper_venue.gd")
+const MOON_SUPPER_GUESTS=preload("res://scripts/moon_supper_guests.gd")
+const WINTER_SOLSTICE=preload("res://scripts/winter_solstice.gd")
+const JIBEI_WEIR=preload("res://scripts/jibei_weir_day.gd")
+const JIBEI_VENUE=preload("res://scripts/jibei_weir_venue.gd")
+const JIBEI_SHORE=preload("res://scripts/jibei_shore.gd")
+const DADAOCHENG_STREET=preload("res://scripts/dadaocheng_street.gd")
+const DONGSHI_HARBOR=preload("res://scripts/dongshi_harbor.gd")
+const MADOU=preload("res://scripts/madou_orchard.gd")
+const QIGU=preload("res://scripts/qigu_wetland.gd")
+const QIGU_BIRD_DAY=preload("res://scripts/qigu_bird_day.gd")
+const PINGLIN=preload("res://scripts/pinglin_tea_street.gd")
+const PINGLIN_WINTER_TEA=preload("res://scripts/pinglin_winter_tea.gd")
+const XINGANG=preload("res://scripts/xingang_pottery.gd")
+const XINGANG_TILE_DAY=preload("res://scripts/xingang_tile_day.gd")
+const XINGANG_PLAQUE=preload("res://scripts/xingang_plaque_art.gd")
+const MADOU_SUPPLY=preload("res://scripts/madou_supply.gd")
+const MADOU_DELIVERY_KEY := "madou_supply_delivery"
+const MEINONG_FARM=preload("res://scripts/meinong_farm.gd")
+const MEINONG_DAY=preload("res://scripts/meinong_radish_day.gd")
+const XINPU_DAY=preload("res://scripts/xinpu_persimmon_day.gd")
+const YUANLI_DAY=preload("res://scripts/yuanli_weaving_day.gd")
+const HAIKOU_WIND=preload("res://scripts/haikou_wind_night.gd")
+const MAGONG_FIREWORKS=preload("res://scripts/magong_fireworks.gd")
+const LUKANG_EGG_DAY=preload("res://scripts/lukang_egg_day.gd")
+const DONGGANG_SHIPWRIGHT=preload("res://scripts/donggang_shipwright.gd")
+const DONGGANG_POINT_PREFIX:="donggang:"
+const XINPU_POINT_PREFIX:="xinpu:"
+const MEINONG_DISH := "meinong_dried_radish"
+const MEINONG_RECIPE_FLAG := "meinong_dry_recipe"
+const NANLIAO_HARBOR=preload("res://scripts/nanliao_harbor.gd")
+const NANLIAO_KITE=preload("res://scripts/nanliao_kite_day.gd")
+const NANLIAO_KITE_ART=preload("res://scripts/nanliao_kite_art.gd")
+const NANLIAO_TIDE=preload("res://scripts/nanliao_tide_fair.gd")
+const PINGXI_STREET=preload("res://scripts/pingxi_street.gd")
+const PINGXI_WISH=preload("res://scripts/pingxi_wish_night.gd")
+const XINSHE_MARKET=preload("res://scripts/xinshe_market.gd")
+const XINSHE_FAIR=preload("res://scripts/xinshe_flower_market.gd")
+const XINSHE_FAIR_VENUE=preload("res://scripts/xinshe_fair_venue.gd")
+const XINSHE_MUSHROOM_WORKSHOP=preload("res://scripts/xinshe_mushroom_workshop.gd")
+const DONGSHI_OYSTER=preload("res://scripts/dongshi_oyster_day.gd") # 東石蚵殼串日（state.dongshi_oyster_day 只在伺服器）
+const DADAOCHENG_NEW_YEAR=preload("res://scripts/dadaocheng_new_year.gd")
+const NEW_YEAR_SEED:="strawberry_seed"
+const NEW_YEAR_SEED_COUNT:=3
+const FLOWER_PARADE=preload("res://scripts/flower_parade.gd")
+const FLOWER_PARADE_VENUE=preload("res://scripts/flower_parade_venue.gd")
+const TEA_EXHIBIT=preload("res://scripts/tea_travel_exhibit.gd")
+const TEA_EXHIBIT_VENUE=preload("res://scripts/tea_exhibit_venue.gd")
+const MINE_LANTERN=preload("res://scripts/mine_lantern_night.gd")
+const MINE_LANTERN_VENUE=preload("res://scripts/mine_lantern_venue.gd")
+const BEIMEN_TASTING=preload("res://scripts/beimen_tasting.gd")
+const BEIMEN_TASTING_VENUE=preload("res://scripts/beimen_tasting_venue.gd")
+const BEIMEN_TASTING_HOST=preload("res://scripts/beimen_tasting_host.gd")
+const WANGAN_LIGHTHOUSE=preload("res://scripts/wangan_lighthouse.gd")
+const WANGAN_LIGHTHOUSE_VENUE=preload("res://scripts/wangan_lighthouse_venue.gd")
+const WANGAN_STAR_NIGHT=preload("res://scripts/wangan_star_night.gd")
+const WANGAN_STAR_NIGHT_VENUE=preload("res://scripts/wangan_star_night_venue.gd")
+const LANYANG_CANAL_DAY=preload("res://scripts/lanyang_canal_day.gd")
+const LANYANG_CANAL_DAY_VENUE=preload("res://scripts/lanyang_canal_day_venue.gd")
+const AVATAR=preload("res://scripts/avatar_appearance.gd")
+const SALT_MIRROR=preload("res://scripts/salt_mirror_night.gd")
+const SALT_MIRROR_VENUE=preload("res://scripts/salt_mirror_venue.gd")
+const SOLSTICE_DELIVERY_REACH:=2.4
 const BEACH_TREASURE=preload("res://scripts/beach_treasure.gd")
 const LOST_CHICKS=preload("res://scripts/lost_chicks.gd")
 const COOKING_RELAY=preload("res://scripts/cooking_relay.gd")
@@ -130,6 +202,8 @@ const GOLD_PANNING=preload("res://scripts/gold_panning.gd")
 const ORE_ROUTE=preload("res://scripts/ore_route.gd")
 const BOBO_EMPTY_CART=preload("res://scripts/bobo_empty_cart.gd") # T066 N03-4 最後一趟空車
 const TEA_REVISIT=preload("res://scripts/tea_revisit.gd")
+const TEA_FREIGHT_ROUTE=preload("res://scripts/tea_freight_route.gd")
+const JOINT_EXHIBIT=preload("res://scripts/joint_exhibit.gd")
 const TEA_SERVICE=preload("res://scripts/tea_service.gd")
 const SALT_REVISIT=preload("res://scripts/salt_revisit.gd")
 const SALT_BRINE=preload("res://scripts/salt_brine.gd")
@@ -144,6 +218,43 @@ const FORESTRY=preload("res://scripts/forestry.gd")
 const WOODLAND=preload("res://scripts/woodland_stock.gd")
 const INDUSTRY=preload("res://scripts/industry.gd")
 const STONE_WORKSHOP=preload("res://scripts/stone_workshop.gd")
+const ROAD_PROJECT=preload("res://scripts/road_project.gd")
+const SHOP_STREET=preload("res://scripts/shop_street_project.gd")
+const YEAR_GREENHOUSE=preload("res://scripts/year_round_greenhouse.gd")
+const WANGAN_CHIME_FAIR=preload("res://scripts/wangan_chime_fair.gd")
+const WANGAN_DRIFT_POST=preload("res://scripts/wangan_drift_post.gd")
+const WANGAN_DRIFT_VENUE=preload("res://scripts/wangan_drift_post_venue.gd")
+const WANGAN_REPAIR_DAY=preload("res://scripts/wangan_repair_day.gd")
+const WANGAN_LATE_STALLS=preload("res://scripts/wangan_late_stalls.gd")
+const CHISHANG=preload("res://scripts/chishang_valley.gd")
+const SANYI=preload("res://scripts/sanyi_workshop.gd")
+## 臺南・五條港小街（日常路線，無狀態）；府城七夕祝福小街由 FUCHENG_QIXI 接線（見 _fucheng_qixi）。
+const FUCHENG=preload("res://scripts/fucheng_blessing_street.gd")
+const CHISHANG_FEAST=preload("res://scripts/chishang_rice_feast.gd")
+## 三義木紋工坊日：規則在 sanyi_wood_grain_day.gd；刻紋／蓋章都在木雕街 SANYI.SITES.workshop，掛牌在 SANYI.SITES.rack。
+const SANYI_DAY=preload("res://scripts/sanyi_wood_grain_day.gd")
+const SANYI_DAY_SITES:={"carve":"workshop","stamp":"workshop","hang":"rack"}
+## 府城七夕祝福小街：規則在 fucheng_qixi_day.gd；paper / tea / watch 分別在五條港小街
+## FUCHENG.SITES 的 paper / tea / stage（FUCHENG_QIXI.SITES_BY_VERB）。
+const FUCHENG_QIXI=preload("res://scripts/fucheng_qixi_day.gd")
+const WANGAN_LATE_STALLS_SITES:=WANGAN_LATE_STALLS.SITES_KEY
+const WANGAN_LATE_STALLS_PREFIX:=WANGAN_LATE_STALLS.POINT
+const WANGAN_CHIME_CELL:=WANGAN_CHIME_FAIR.CELL
+const WANGAN_CHIME_REACH:=2.4
+const WANGAN_HARVEST_SHOW=preload("res://scripts/wangan_harvest_show.gd")
+const WANGAN_SEED_FAIR=preload("res://scripts/wangan_seed_fair.gd")
+const WANGAN_HARVEST_HOST=preload("res://scripts/wangan_harvest_host.gd")
+const WANGAN_HARVEST_HOST_POINT:="wangan_harvest_host"
+const WANGAN_HARVEST_RESIDENTS=preload("res://scripts/wangan_harvest_resident_exhibits.gd")
+const WANGAN_HARVEST_RESIDENTS_KEY:="wangan_harvest_resident_tables"
+const WANGAN_HARVEST_AWAY_KEY:=WANGAN_HARVEST_SHOW.AWAY_KEY
+const WANGAN_HARVEST_RESIDENTS_PREFIX:="harvest_resident:"
+const WANGAN_HARVEST_RESIDENT_SITES:=[
+	[Vector2i(39,28),Vector2i(41,27),Vector2i(41,32),Vector2i(38,32)],
+	[Vector2i(47,31),Vector2i(48,30),Vector2i(46,32),Vector2i(47,28)],
+]
+const WANGAN_HARVEST_CELL:=WANGAN_HARVEST_SHOW.CELL
+const WANGAN_HARVEST_REACH:=2.4
 const PAVILION=preload("res://scripts/imperfect_tea_pavilion.gd")
 const Collections=preload("res://scripts/collections.gd")
 const FishingTracking=preload("res://scripts/fishing_tracking.gd")
@@ -209,7 +320,7 @@ const WOOD_WINDOW_FIELD := "wood_window"
 const LEGACY_WINDOW_COST := {"wood":6,"stone":1}
 const KIT_SPRINKLER_COST := {"name":"小型灑水器","sprinkler_kit":1}
 const LEGACY_MEDIUM_SPRINKLER_COST := {"sprinkler_kit":1,"copper_joint":3,"plank":4}
-const UNDO_SOLID := ["ore_display", "wall", "window", "chest", "private_chest", "supply_box", "bench", INDUSTRY.STONE_WORKBENCH, "bed", INDUSTRY.CEDAR_BED, INDUSTRY.MUSHROOM_STOOL, INDUSTRY.MUSHROOM_TABLE, INDUSTRY.BAMBOO_TEA_TABLE, INDUSTRY.TEA_DISPLAY_CABINET, INDUSTRY.TEA_SNACK_SHELF, INDUSTRY.HOLLOW_BED, INDUSTRY.ACORN_CABINET, "inn_quilt_bed", "inn_stone_footbath", "table", INDUSTRY.ROUNDED_TABLE, INDUSTRY.GRID_BOOKCASE, "stove",INDUSTRY.KITCHEN_STOVE,"long_bench","master_bench","spring_stone_bench",RESIDENT_GOALS.COTTON_SOFA,RESIDENT_GOALS.BAMBOO_BENCH,"small_smelter","sofa","planter","sketch_easel","guest_wardrobe","inn_lattice_wardrobe",RESIDENT_GOALS.COAST_WARDROBE,RESIDENT_GOALS.FOREST_WARDROBE,"inn_fabric_screen","wood_mailbox",INDUSTRY.MUSHROOM_POST,INDUSTRY.QUIET_BIRDHOUSE,"rope_rack",POSTCARDS.RACK,"towel_rack","inn_tea_table","inn_luggage_rack","flower_pot","greenhouse_rack","garden_basin",RESIDENT_GOALS.GARDEN_CHAIR,"crop_observation_desk",INDUSTRY.LEAF_DESK,INDUSTRY.SEED_CABINET,NURSERY_BOX.KIND,INDUSTRY.AQUARIUM,INDUSTRY.COAST_FISH_COUNTER,INDUSTRY.COAST_REGISTER,INDUSTRY.COAST_CART,INDUSTRY.BEACH_CHAIR,INDUSTRY.RIVERSIDE_SCREEN,INDUSTRY.BAMBOO_LOUNGER,INDUSTRY.SHELL_TABLE,INDUSTRY.GLASS_FLOWER_TABLE,INDUSTRY.VINE_ARCH,INDUSTRY.FOREST_ARCH,INDUSTRY.POT_RACK,"master_flower_bed","fish_display","author_sign","author_shelf","expedition_tent","sprinkler","medium_sprinkler","large_sprinkler","water_tank","water_tower","water_pump","waterworks","mine_drill","sawmill","charcoal_kiln","forester","mill","seed_maker","loom","glass_furnace","small_smelter","jam_pot","clay_kiln","dye_table","assembly_table","animal_collector"]
+const UNDO_SOLID := ["ore_display", "wall", "window", "chest", "private_chest", "supply_box", "bench", INDUSTRY.STONE_WORKBENCH, "bed", INDUSTRY.CEDAR_BED, INDUSTRY.MUSHROOM_STOOL, INDUSTRY.MUSHROOM_TABLE, INDUSTRY.BAMBOO_TEA_TABLE, INDUSTRY.TEA_DISPLAY_CABINET, INDUSTRY.TEA_SNACK_SHELF, INDUSTRY.HOLLOW_BED, INDUSTRY.ACORN_CABINET, "inn_quilt_bed", "inn_stone_footbath", "table", INDUSTRY.ROUNDED_TABLE, INDUSTRY.GRID_BOOKCASE, "stove",INDUSTRY.KITCHEN_STOVE,"long_bench","master_bench","spring_stone_bench",RESIDENT_GOALS.COTTON_SOFA,RESIDENT_GOALS.BAMBOO_BENCH,"small_smelter","sofa","planter","sketch_easel",MARKET_MERCH.FLOWER_BOX,"guest_wardrobe","inn_lattice_wardrobe",RESIDENT_GOALS.COAST_WARDROBE,RESIDENT_GOALS.FOREST_WARDROBE,"inn_fabric_screen","wood_mailbox",INDUSTRY.MUSHROOM_POST,INDUSTRY.QUIET_BIRDHOUSE,"rope_rack",POSTCARDS.RACK,"towel_rack","inn_tea_table","inn_luggage_rack","flower_pot","greenhouse_rack","garden_basin",RESIDENT_GOALS.GARDEN_CHAIR,"crop_observation_desk",INDUSTRY.LEAF_DESK,INDUSTRY.SEED_CABINET,NURSERY_BOX.KIND,INDUSTRY.AQUARIUM,INDUSTRY.COAST_FISH_COUNTER,INDUSTRY.COAST_REGISTER,INDUSTRY.COAST_CART,INDUSTRY.BEACH_CHAIR,INDUSTRY.RIVERSIDE_SCREEN,INDUSTRY.BAMBOO_LOUNGER,INDUSTRY.SHELL_TABLE,INDUSTRY.GLASS_FLOWER_TABLE,INDUSTRY.VINE_ARCH,INDUSTRY.FOREST_ARCH,INDUSTRY.POT_RACK,"master_flower_bed","fish_display","author_sign","author_shelf","expedition_tent","sprinkler","medium_sprinkler","large_sprinkler","water_tank","water_tower","water_pump","waterworks","mine_drill","sawmill","charcoal_kiln","forester","mill","seed_maker","loom","glass_furnace","small_smelter","jam_pot","clay_kiln","dye_table","assembly_table","animal_collector"]
 ## Q05 bakery: the flour mill kit and the mill itself unlock only once the
 ## shared public kitchen has opened (state.public_kitchen.opened). Every route
 ## (plain/sourced craft, build, blueprint simulation, undo restore) uses this.
@@ -314,6 +425,10 @@ const CRAFT := {
 	# Chapter 40 水塔 (= INDUSTRY.TOWER_KIT): same Lanyang-revisit lock as the gate kit
 	# (INDUSTRY.TOWER_LOCKED) on the plain and the sourced craft path.
 	"water_tower_kit":{"name":"水塔","ingredients":{"plank":6,"copper_joint":2,"stone":6},"yield":1},
+	# Chapter 20 market merchandise (= MARKET_MERCH.CRAFT).
+	MARKET_MERCH.BOUQUET:MARKET_MERCH.CRAFT[MARKET_MERCH.BOUQUET],
+	MARKET_MERCH.FLOWER_BOX:MARKET_MERCH.CRAFT[MARKET_MERCH.FLOWER_BOX],
+	MARKET_MERCH.WOVEN_MAT:MARKET_MERCH.CRAFT[MARKET_MERCH.WOVEN_MAT],
 }
 # One point per harvested plot, including each successful repeat harvest.
 const EXPLORATION_LEVEL_THRESHOLDS := [0,1,2,4,6,8,10,11,12,14]
@@ -498,6 +613,8 @@ const BUILD := {
 	WALL_FIXTURES.TOOL_BOARD:{"name":"壁掛工具板","wood":8,"copper_ingot":2},
 	WALL_FIXTURES.BAMBOO_CURTAIN:{"name":"半透竹簾","bamboo":6,"fiber":2},
 	WALL_FIXTURES.WATER_LISTENING_CHIME:{"name":"聽水風鈴","bamboo":4,"copper_ingot":1,"fiber":2},
+	# 第 19 章：已領到的新港彩陶牌也能掛在自己木門的南面。只花那一塊普通彩陶牌，拆下就退回同一塊。
+	WALL_FIXTURES.DOOR_PLAQUE:{"name":WALL_FIXTURES.DOOR_PLAQUE_NAME,XINGANG_TILE_DAY.REWARD:1},
 	"towel_rack":{"name":"浴巾收納架","wood":10,"cotton_cloth":6},
 	"inn_welcome_sign":{"name":"暖暖的迎賓牌","hardwood":8,"clay":2},
 	"inn_tea_table":{"name":"暖薑茶小桌","hardwood":8,"clay":3},
@@ -527,6 +644,40 @@ const BUILD := {
 	# water-share plaque (walk-through, removal returns the kit, no price, no trade).
 	# Decoration only: no lighting mechanic.
 	"mine_lantern":{"name":"礦燈","mine_lantern_kit":1},
+	# 第 19 章元宵・花宅燈路首次終曲的紀念：背包物品與擺設同 id（同 flower_pot），不擋路、拆除退回。
+	HUAZHAI.KEEPSAKE:{"name":HUAZHAI.KEEPSAKE_NAME,HUAZHAI.KEEPSAKE:1},
+	# 花宅燈攤季節輪替燈：同 KEEPSAKE（背包物品與擺設同 id、不擋路、拆除退回成品）。
+	HUAZHAI.PLUM_LANTERN:{"name":HUAZHAI.PLUM_LANTERN_NAME,HUAZHAI.PLUM_LANTERN:1},
+	HUAZHAI.WAVE_LANTERN:{"name":HUAZHAI.WAVE_LANTERN_NAME,HUAZHAI.WAVE_LANTERN:1},
+	# 第 19 章宜蘭端午首次領取的紀念：背包物品與擺設同 id（同花宅小燈），不擋路、拆除退回成品、不交易。
+	DRAGON_BOAT.KEEPSAKE:{"name":DRAGON_BOAT.KEEPSAKE_NAME,DRAGON_BOAT.KEEPSAKE:1},
+	"river_sachet":{"name":"花繡香包","river_sachet":1},
+	"river_woven_sachet":{"name":"金綠編織香包","river_woven_sachet":1},
+	MOON_SUPPER.KEEPSAKE:{"name":MOON_SUPPER.KEEPSAKE_NAME,MOON_SUPPER.KEEPSAKE:1},
+	WINTER_SOLSTICE.KEEPSAKE:{"name":WINTER_SOLSTICE.KEEPSAKE_NAME,WINTER_SOLSTICE.KEEPSAKE:1},
+	JIBEI_WEIR.KEEPSAKE:{"name":JIBEI_WEIR.KEEPSAKE_NAME,JIBEI_WEIR.KEEPSAKE:1},
+	DONGSHI_OYSTER.KEEPSAKE:{"name":DONGSHI_OYSTER.KEEPSAKE_NAME,DONGSHI_OYSTER.KEEPSAKE:1},
+	WANGAN_STAR_NIGHT.REWARD:{"name":"望安手繪星圖",WANGAN_STAR_NIGHT.REWARD:1},
+	LANYANG_CANAL_DAY.REWARD:{"name":"木製水閘模型",LANYANG_CANAL_DAY.REWARD:1},
+	QIGU_BIRD_DAY.REWARD:{"name":"七股候鳥木牌",QIGU_BIRD_DAY.REWARD:1},
+	XINGANG_TILE_DAY.REWARD:{"name":"新港彩陶牌",XINGANG_TILE_DAY.REWARD:1},
+	PINGLIN_WINTER_TEA.REWARD:{"name":"坪林茶席桌墊",PINGLIN_WINTER_TEA.REWARD:1},
+	XINPU_DAY.REWARD:{"name":XINPU_DAY.REWARD_NAME,XINPU_DAY.REWARD:1},
+	YUANLI_DAY.REWARD:{"name":YUANLI_DAY.REWARD_NAME,YUANLI_DAY.REWARD:1},
+	MAGONG_FIREWORKS.REWARD:{"name":MAGONG_FIREWORKS.REWARD_NAME,MAGONG_FIREWORKS.REWARD:1},
+	CHISHANG_FEAST.REWARD:{"name":CHISHANG_FEAST.REWARD_NAME,CHISHANG_FEAST.REWARD:1},
+	# 三義木紋工坊日首次掛牌的窗牌：背包物品與擺設同 id，拆除退回窗牌本身。
+	SANYI_DAY.REWARD:{"name":SANYI_DAY.REWARD_NAME,SANYI_DAY.REWARD:1},
+	# 府城七夕祝福小街首次選紙或茶的紀念：背包物品與擺設同 id，拆除退回紀念本身。
+	FUCHENG_QIXI.REWARD:{"name":FUCHENG_QIXI.REWARD_NAME,FUCHENG_QIXI.REWARD:1},
+	DONGGANG_SHIPWRIGHT.REWARD:{"name":DONGGANG_SHIPWRIGHT.REWARD_NAME,DONGGANG_SHIPWRIGHT.REWARD:1},
+	PINGXI_WISH.LAMP:{"name":PINGXI_WISH.LAMP_NAME,PINGXI_WISH.LAMP:1},
+	NANLIAO_KITE_ART.CHARM:{"name":NANLIAO_KITE_ART.CHARM_NAME,NANLIAO_KITE_ART.CHARM:1},
+	NANLIAO_TIDE.REWARD:{"name":NANLIAO_TIDE.REWARD_NAME,NANLIAO_TIDE.REWARD:1},
+	FLOWER_PARADE.KEEPSAKE:{"name":FLOWER_PARADE.KEEPSAKE_NAME,FLOWER_PARADE.KEEPSAKE:1},
+	TEA_EXHIBIT.KEEPSAKE:{"name":TEA_EXHIBIT.KEEPSAKE_NAME,TEA_EXHIBIT.KEEPSAKE:1},
+	MINE_LANTERN.KEEPSAKE:{"name":MINE_LANTERN.KEEPSAKE_NAME,MINE_LANTERN.KEEPSAKE:1},
+	SALT_MIRROR.KEEPSAKE:{"name":SALT_MIRROR.KEEPSAKE_NAME,SALT_MIRROR.KEEPSAKE:1},
 	# Chapter 40: 貓空與鶯歌回訪 memento (TEA_REVISIT.TEAWARE_*): same rules as the mine
 	# lantern (walk-through, removal returns the kit, no price, no trade). Decoration only:
 	# no serving mechanic.
@@ -540,6 +691,10 @@ const BUILD := {
 	# Chapter 40 home water tower (INDUSTRY.TOWER_*): a solid network piece like
 	# water_tank; fields `water` 0..TOWER_CAPACITY and `enabled` (tower_toggle action).
 	"water_tower":{"name":"水塔","water_tower_kit":1},
+	# Chapter 20 market furniture: item id == object id, BUILD uses exactly one crafted item and
+	# removal refunds it. Box is solid (UNDO_SOLID); mat is walk-through (not in UNDO_SOLID).
+	MARKET_MERCH.FLOWER_BOX:{"name":MARKET_MERCH.NAMES[MARKET_MERCH.FLOWER_BOX],MARKET_MERCH.FLOWER_BOX:1},
+	MARKET_MERCH.WOVEN_MAT:{"name":MARKET_MERCH.NAMES[MARKET_MERCH.WOVEN_MAT],MARKET_MERCH.WOVEN_MAT:1},
 }
 const FISH := Collections.FISH
 const RECIPES := {"soup":{"name":"熱蘿蔔湯","ingredients":{"radish":2},"time":10.0,"yield":2}, "bread":{"name":"小麥麵包","ingredients":{"wheat":2},"time":15.0,"yield":1}, "feed":{"name":"混合飼料","ingredients":{"wheat":1,"fiber":2},"time":5.0,"yield":4},"salad":{"name":"菜園沙拉","ingredients":{"lettuce":1,"tomato":1},"time":10.0,"yield":2},"baked_potato":{"name":"烤馬鈴薯","ingredients":{"potato":2},"time":15.0,"yield":2},"grilled_fish":{"name":"香煎鯽魚","ingredients":{"carp":1},"time":10.0,"yield":1},"carrot_soup":{"name":"胡蘿蔔濃湯","ingredients":{"carrot":2},"time":15.0,"yield":2},"pumpkin_pie":{"name":"南瓜派","ingredients":{"pumpkin":1,"flour":1,"egg":1},"time":120.0,"yield":4},
@@ -566,13 +721,15 @@ const RECIPES := {"soup":{"name":"熱蘿蔔湯","ingredients":{"radish":2},"time
 	"strawberry_toast":{"name":"草莓吐司","ingredients":{"bread":1,"strawberry_jam":1},"time":20.0,"yield":2},
 	# C12 D05 / D14: dishes that had no recipe at all. Cookable only on the 2x2 公共廚房灶台
 	# (stove_recipes); the numbers are KitchenStove.DISHES, the single source of the D-table.
+	MEINONG_DISH:{"name":"美濃蘿蔔乾","ingredients":{"radish":2,"sea_salt":1},"time":60.0,"yield":2},
 	"forest_mushroom_soup":{"name":"森林菇湯","ingredients":{"star_mushroom":2,"chime_herb":1},"time":60.0,"yield":2},
+	XINSHE_MUSHROOM_WORKSHOP.DISH:{"name":"甘燒乾香菇","ingredients":{XINSHE_MUSHROOM_WORKSHOP.DRIED:1},"time":20.0,"yield":1},
 	"rainbow_skewer":{"name":"彩虹蔬菜串","ingredients":{"radish":1,"carrot":1,"eggplant":1},"time":60.0,"yield":3}}
 const OTHER_SALES := {"duck_egg":34,"quality_duck_egg":42,"quality_egg":37,"quality_milk":45,"quality_wool":60,WANGAN_COAST.SHELL_ITEM:18,"fired_brick":16,"ochre_earth":10,"iron_ingot":20,"seafood_rice":62,"milk":36,"wool":48,"tea_pudding":60,"corn_chowder":30,"egg":30,"soup":32,"bread":48,"salad":36,"baked_potato":36,"grilled_fish":26,"carrot_soup":50,"pumpkin_pie":80,"garden_cookie":36,"salt_grilled_fish":34,"strawberry_jam":49,"cucumber_salad":26,"trout_hotpot":60,"roasted_sweet_potato":41,"eggplant_rice":51,"mist_tea_brew":44,"watermelon_platter":38}
 ## Flower seeds, blue_dye and sugar are deliberately absent from CROPS prices and
 ## OTHER_SALES: they can never be sold or shipped (no seed-saving arbitrage).
 ## sea_salt is likewise never sellable, shippable or buyable (no automation pump).
-const NAMES := {"copper_pick":CRAFT.copper_pick.name,"iron_pick":CRAFT.iron_pick.name,"precision_pick":CRAFT.precision_pick.name,"copper_axe":CRAFT.copper_axe.name,"iron_axe":CRAFT.iron_axe.name,"precision_axe":CRAFT.precision_axe.name,"copper_hoe":CRAFT.copper_hoe.name,"iron_hoe":CRAFT.iron_hoe.name,"precision_hoe":CRAFT.precision_hoe.name,"copper_can":CRAFT.copper_can.name,"iron_can":CRAFT.iron_can.name,"precision_can":CRAFT.precision_can.name,"copper_rod":CRAFT.copper_rod.name,"iron_rod":CRAFT.iron_rod.name,"precision_rod":CRAFT.precision_rod.name,"copper_seed_pouch":CRAFT.copper_seed_pouch.name,"iron_seed_pouch":CRAFT.iron_seed_pouch.name,"precision_seed_pouch":CRAFT.precision_seed_pouch.name,"copper_sickle":CRAFT.copper_sickle.name,"iron_sickle":CRAFT.iron_sickle.name,"precision_sickle":CRAFT.precision_sickle.name,XIAOLI_SHOP.SCALE_ITEM:XIAOLI_SHOP.SCALE_NAME,REGIONS.Bamboo.ITEM:"竹材",INDUSTRY.TEA_SET:CRAFT[INDUSTRY.TEA_SET].name,INDUSTRY.TABLE_VASE:CRAFT[INDUSTRY.TABLE_VASE].name,"table_vase_bluebell":"桌邊花瓶・鈴蘭藍花","table_vase_orange":"桌邊花瓶・蜜橙花","shell_bottle_scallop":CRAFT.shell_bottle_scallop.name,"shell_bottle_conch":CRAFT.shell_bottle_conch.name,"shell_bottle_tide":CRAFT.shell_bottle_tide.name,"duck_egg":"鴨蛋", "quality_duck_egg":"優良鴨蛋",Squirrel.ACORN:"橡果", Squirrel.KIT:"橡果掛飾","quality_egg":"優良雞蛋","quality_milk":"優良鮮奶","quality_wool":"優良羊毛","quality_radish":"優良奶白蘿蔔", "quality_lettuce":"優良圓葉萵苣", "quality_wheat":"優良星點小麥", "quality_carrot":"優良糖心胡蘿蔔", "quality_potato":"優良小馬鈴薯", "quality_tomato":"優良太陽番茄", "quality_pumpkin":"優良琥珀南瓜", "quality_cauliflower":"優良雲朵花椰菜", "quality_sweet_corn":"優良甜玉米", "quality_strawberry":"優良蜜香草莓", "quality_cucumber":"優良波點黃瓜", "quality_cabbage":"優良雪白高麗菜", "quality_sugar_beet":"優良霜糖甜菜", "quality_star_mushroom":"優良星夜菇", "quality_sweet_potato":"優良栗香地瓜", "quality_eggplant":"優良紫絨茄子", "quality_rice":"優良月牙稻米", "quality_watermelon":"優良小圓西瓜", "quality_ginger":"優良暖泉薑", "quality_cotton":"優良棉球花", "quality_mist_tea":"優良霧竹茶", "quality_bluebell":"優良鈴蘭藍花", "quality_orange_blossom":"優良蜜橙花", "quality_chime_herb":"優良風鈴香草", WANGAN_COAST.SHELL_ITEM:"潮紋貝殼","ginger_tea":"暖薑茶","forest_mushroom_soup":"森林菇湯","rainbow_skewer":"彩虹蔬菜串","animal_collector_kit":"動物自動收集器組件","field_sprinkler_kit":"小型灑水器組件","medium_sprinkler_kit":"中型灑水器組件","large_sprinkler_kit":"大型灑水器組件","orange_dye":"橙色染料","fired_brick":"紅磚",TERRACOTTA_ROOF.TILE:TERRACOTTA_ROOF.TILE_NAME,"woodwork_parts":"木工零件","iron_ore":"鐵礦","iron_ingot":"鐵錠","copper_ingot":"銅錠","hardwood":"硬木","keepsake_lingpopo_memorial_kit":"鈴婆婆的風鈴節紀念鐘","keepsake_xinghe_sign_kit":"星禾的共同花園牌","keepsake_achao_oar_kit":"阿潮的紀念木槳","seafood_rice":"海鮮燉飯","keepsake_aru_bird_kit":"阿榆手刻小木鳥","egg_basket":"收集籃","flower_pot":"陶花盆","rope":"繩索","strawberry_toast":"草莓吐司","seaweed":"海苔","star_rice_ball":"星點飯糰","tea_pudding":"茶香布丁","corn_chowder":"玉米濃湯","supply_box_kit":"便攜補給箱","moon_squid":"月光小魷","gold_shrimp":"金邊蝦","sardine":"藍背沙丁","flounder":"奶油比目魚","crystal_sand":"晶砂","ochre_earth":"赭土","vein_quartz":"脈石英","warm_stone":"暖岩片","glass":"溫室玻璃","tea_leaf":"新鮮茶葉","clay":"陶土","tea_jar":"陶罐","tea_returned_jar":"回收陶罐","tea_worn_jar":"磨損陶罐","tea_spent_jar":"待修陶罐","tea_light":"淺焙茶","tea_deep":"深焙茶","mine_drill_kit":"礦脈採掘機","waterworks_kit":"水力加工台","gold_ore":"含金礦料","gold_sample":"金工收藏樣本","wood":"木材", "stone":"石材", "fiber":"纖維", "radish":"蘿蔔", "lettuce":"萵苣", "wheat":"小麥", "radish_seed":"蘿蔔種子", "lettuce_seed":"萵苣種子", "wheat_seed":"小麥種子", "carp":"圓肚鯽魚", "minnow":"銀線溪魚", "redfish":"紅尾小鯉", "loach":"斑點泥鰍", "egg":"雞蛋", "feed":"飼料", "soup":"蘿蔔湯", "bread":"麵包", "sapling":"小樹苗","carrot":"胡蘿蔔","potato":"馬鈴薯","tomato":"番茄","carrot_seed":"胡蘿蔔種子","potato_seed":"馬鈴薯種子","tomato_seed":"番茄種子","salad":"菜園沙拉","baked_potato":"烤馬鈴薯","grilled_fish":"香煎鯽魚","carrot_soup":"胡蘿蔔濃湯","reinforced_pick":"強化石鎬","copper_ore":"銅礦","copper_joint":"銅接頭","sprinkler_kit":"小型灑水器","plank":"木板","resin":"樹脂","charcoal":"木炭","pipe_kit":"銅水管","tank_kit":"儲水桶","pump_kit":"河水泵","sawmill_kit":"鋸木台","kiln_kit":"炭窯","forester_kit":"林務工作站","conveyor_kit":"輸送帶","tiller":"手推耕田機","seeder":"手推播種機","harvester":"手推收割機","pumpkin":"南瓜","pumpkin_seed":"南瓜種子","flour":"麵粉","pumpkin_pie":"南瓜派","mill_kit":"麵粉磨坊","bluebell":"鈴蘭藍花","orange_blossom":"蜜橙花","chime_herb":"風鈴香草","bluebell_seed":"鈴蘭藍花種子","orange_blossom_seed":"蜜橙花種子","chime_herb_seed":"風鈴香草種子","blue_dye":"藍色染料","sugar":"糖","garden_cookie":"花園餅乾","sea_salt":"海鹽","salt_wheel_kit":"鹽田水車組","salt_rake_kit":"收鹽台組","salt_grilled_fish":"香煎溪魚","cauliflower":"花椰菜","cauliflower_seed":"花椰菜種子","sweet_corn":"甜玉米","sweet_corn_seed":"甜玉米種子","star_spot":"星斑魚","bamboo_ayu":"竹影香魚","glass_shrimp":"玻璃小蝦","snow_trout":"雪點鱒魚","strawberry":"草莓","strawberry_seed":"草莓種子","cucumber":"黃瓜","cucumber_seed":"黃瓜種子","strawberry_jam":"草莓果醬","cucumber_salad":"涼拌黃瓜","cabbage":"高麗菜","cabbage_seed":"高麗菜種子","sugar_beet":"甜菜","sugar_beet_seed":"甜菜種子","star_mushroom":"星夜菇","star_mushroom_seed":"星夜菇菌種","trout_hotpot":"雪點鱒魚火鍋","sweet_potato":"地瓜","sweet_potato_seed":"地瓜種子","eggplant":"茄子","eggplant_seed":"茄子種子","rice":"稻米","rice_seed":"稻種","roasted_sweet_potato":"烤地瓜","eggplant_rice":"茄子燴飯","watermelon":"西瓜","watermelon_seed":"西瓜種子","ginger":"暖泉薑","ginger_seed":"薑種","cotton":"棉球花","cotton_seed":"棉球花種子","mist_tea":"霧竹茶","mist_tea_seed":"霧竹茶種","mist_tea_brew":"霧竹茶飲","watermelon_platter":"夏日西瓜盤","milk":"鮮奶","wool":"羊毛","cotton_cloth":"布料","wool_cloth":"羊毛布","veg_basket_rack_kit":"菜籃小架","relay_crate_stack_kit":"接力菜箱堆","carp_banner_kit":"鯽魚布旗","float_garland_kit":"浮球串飾","lantern_post_kit":"紙燈籠柱","flower_arch_kit":"花草拱架","trio_keepsake_kit":"三活動紀念牌","water_share_plaque_kit":"分水木牌","diversion_gate_kit":"分流閘","water_tower_kit":"水塔","mine_lantern_kit":"礦燈","tea_ware_kit":"茶陶組","salt_basket_kit":"鹽籃","keepsake_aru_kit":"有點歪的第一塊板","keepsake_milu_kit":"試吃會的空碗","keepsake_bobo_kit":"排成小島的石頭","keepsake_chacha_kit":"換下來的舊竹片","keepsake_achao_kit":"鬆開的舊繩結","keepsake_mianmian_kit":"縫線有點歪的玩具","keepsake_xinghe_kit":"留了一格空白的花圃圖紙","keepsake_lingpopo_kit":"留著你的顏色的鈴","keepsake_xiaoli_kit":"招牌的試寫木片","keepsake_luoluo_kit":"寫給以後的信封","keepsake_diandian_kit":"畫著放鬆的手的速寫","keepsake_nuannuan_kit":"亮起來的門牌","keepsake_nuannuan_room_kit":"暖暖的房間名牌","keepsake_bobo_cart_kit":"祖父的礦車"}
+const NAMES := {FUCHENG_QIXI.REWARD:FUCHENG_QIXI.REWARD_NAME,CHISHANG_FEAST.REWARD:CHISHANG_FEAST.REWARD_NAME,NANLIAO_TIDE.REWARD:NANLIAO_TIDE.REWARD_NAME,DONGGANG_SHIPWRIGHT.REWARD:BUILD[DONGGANG_SHIPWRIGHT.REWARD].name,WANGAN_DRIFT_POST.REWARD:WANGAN_DRIFT_POST.REWARD_NAME,XINPU_DAY.REWARD:BUILD[XINPU_DAY.REWARD].name,YUANLI_DAY.REWARD:BUILD[YUANLI_DAY.REWARD].name,SANYI_DAY.REWARD:BUILD[SANYI_DAY.REWARD].name,MAGONG_FIREWORKS.REWARD:BUILD[MAGONG_FIREWORKS.REWARD].name,PINGLIN_WINTER_TEA.REWARD:BUILD[PINGLIN_WINTER_TEA.REWARD].name,XINGANG_TILE_DAY.REWARD:BUILD[XINGANG_TILE_DAY.REWARD].name,QIGU_BIRD_DAY.REWARD:BUILD[QIGU_BIRD_DAY.REWARD].name,LANYANG_CANAL_DAY.REWARD:BUILD[LANYANG_CANAL_DAY.REWARD].name,WANGAN_STAR_NIGHT.REWARD:BUILD[WANGAN_STAR_NIGHT.REWARD].name,MEINONG_DISH:"美濃蘿蔔乾",NANLIAO_KITE_ART.CHARM:NANLIAO_KITE_ART.CHARM_NAME,PINGXI_WISH.LAMP:PINGXI_WISH.LAMP_NAME,XINSHE_MUSHROOM_WORKSHOP.FRESH:"新社鮮香菇",XINSHE_MUSHROOM_WORKSHOP.DRIED:"新社乾香菇",XINSHE_MUSHROOM_WORKSHOP.DISH:"甘燒乾香菇","copper_pick":CRAFT.copper_pick.name,"iron_pick":CRAFT.iron_pick.name,"precision_pick":CRAFT.precision_pick.name,"copper_axe":CRAFT.copper_axe.name,"iron_axe":CRAFT.iron_axe.name,"precision_axe":CRAFT.precision_axe.name,"copper_hoe":CRAFT.copper_hoe.name,"iron_hoe":CRAFT.iron_hoe.name,"precision_hoe":CRAFT.precision_hoe.name,"copper_can":CRAFT.copper_can.name,"iron_can":CRAFT.iron_can.name,"precision_can":CRAFT.precision_can.name,"copper_rod":CRAFT.copper_rod.name,"iron_rod":CRAFT.iron_rod.name,"precision_rod":CRAFT.precision_rod.name,"copper_seed_pouch":CRAFT.copper_seed_pouch.name,"iron_seed_pouch":CRAFT.iron_seed_pouch.name,"precision_seed_pouch":CRAFT.precision_seed_pouch.name,"copper_sickle":CRAFT.copper_sickle.name,"iron_sickle":CRAFT.iron_sickle.name,"precision_sickle":CRAFT.precision_sickle.name,XIAOLI_SHOP.SCALE_ITEM:XIAOLI_SHOP.SCALE_NAME,REGIONS.Bamboo.ITEM:"竹材",INDUSTRY.TEA_SET:CRAFT[INDUSTRY.TEA_SET].name,INDUSTRY.TABLE_VASE:CRAFT[INDUSTRY.TABLE_VASE].name,"table_vase_bluebell":"桌邊花瓶・鈴蘭藍花","table_vase_orange":"桌邊花瓶・蜜橙花","shell_bottle_scallop":CRAFT.shell_bottle_scallop.name,"shell_bottle_conch":CRAFT.shell_bottle_conch.name,"shell_bottle_tide":CRAFT.shell_bottle_tide.name,"duck_egg":"鴨蛋", "quality_duck_egg":"優良鴨蛋",Squirrel.ACORN:"橡果", Squirrel.KIT:"橡果掛飾","quality_egg":"優良雞蛋","quality_milk":"優良鮮奶","quality_wool":"優良羊毛","quality_radish":"優良奶白蘿蔔", "quality_lettuce":"優良圓葉萵苣", "quality_wheat":"優良星點小麥", "quality_carrot":"優良糖心胡蘿蔔", "quality_potato":"優良小馬鈴薯", "quality_tomato":"優良太陽番茄", "quality_pumpkin":"優良琥珀南瓜", "quality_cauliflower":"優良雲朵花椰菜", "quality_sweet_corn":"優良甜玉米", "quality_strawberry":"優良蜜香草莓", "quality_cucumber":"優良波點黃瓜", "quality_cabbage":"優良雪白高麗菜", "quality_sugar_beet":"優良霜糖甜菜", "quality_star_mushroom":"優良星夜菇", "quality_sweet_potato":"優良栗香地瓜", "quality_eggplant":"優良紫絨茄子", "quality_rice":"優良月牙稻米", "quality_watermelon":"優良小圓西瓜", "quality_ginger":"優良暖泉薑", "quality_cotton":"優良棉球花", "quality_mist_tea":"優良霧竹茶", "quality_bluebell":"優良鈴蘭藍花", "quality_orange_blossom":"優良蜜橙花", "quality_chime_herb":"優良風鈴香草", WANGAN_COAST.SHELL_ITEM:"潮紋貝殼","ginger_tea":"暖薑茶","forest_mushroom_soup":"森林菇湯","rainbow_skewer":"彩虹蔬菜串","animal_collector_kit":"動物自動收集器組件","field_sprinkler_kit":"小型灑水器組件","medium_sprinkler_kit":"中型灑水器組件","large_sprinkler_kit":"大型灑水器組件","orange_dye":"橙色染料","fired_brick":"紅磚",TERRACOTTA_ROOF.TILE:TERRACOTTA_ROOF.TILE_NAME,"woodwork_parts":"木工零件","iron_ore":"鐵礦","iron_ingot":"鐵錠","copper_ingot":"銅錠","hardwood":"硬木","keepsake_lingpopo_memorial_kit":"鈴婆婆的風鈴節紀念鐘","keepsake_xinghe_sign_kit":"星禾的共同花園牌","keepsake_achao_oar_kit":"阿潮的紀念木槳","seafood_rice":"海鮮燉飯","keepsake_aru_bird_kit":"阿榆手刻小木鳥","egg_basket":"收集籃","flower_pot":"陶花盆","rope":"繩索","strawberry_toast":"草莓吐司","seaweed":"海苔","star_rice_ball":"星點飯糰","tea_pudding":"茶香布丁","corn_chowder":"玉米濃湯","supply_box_kit":"便攜補給箱","moon_squid":"月光小魷","gold_shrimp":"金邊蝦","sardine":"藍背沙丁","flounder":"奶油比目魚","crystal_sand":"晶砂","ochre_earth":"赭土","vein_quartz":"脈石英","warm_stone":"暖岩片","glass":"溫室玻璃","tea_leaf":"新鮮茶葉","clay":"陶土","tea_jar":"陶罐","tea_returned_jar":"回收陶罐","tea_worn_jar":"磨損陶罐","tea_spent_jar":"待修陶罐","tea_light":"淺焙茶","tea_deep":"深焙茶","mine_drill_kit":"礦脈採掘機","waterworks_kit":"水力加工台","gold_ore":"含金礦料","gold_sample":"金工收藏樣本","wood":"木材", "stone":"石材", "fiber":"纖維", "radish":"蘿蔔", "lettuce":"萵苣", "wheat":"小麥", "radish_seed":"蘿蔔種子", "lettuce_seed":"萵苣種子", "wheat_seed":"小麥種子", "carp":"圓肚鯽魚", "minnow":"銀線溪魚", "redfish":"紅尾小鯉", "loach":"斑點泥鰍", "egg":"雞蛋", "feed":"飼料", "soup":"蘿蔔湯", "bread":"麵包", "sapling":"小樹苗","carrot":"胡蘿蔔","potato":"馬鈴薯","tomato":"番茄","carrot_seed":"胡蘿蔔種子","potato_seed":"馬鈴薯種子","tomato_seed":"番茄種子","salad":"菜園沙拉","baked_potato":"烤馬鈴薯","grilled_fish":"香煎鯽魚","carrot_soup":"胡蘿蔔濃湯","reinforced_pick":"強化石鎬","copper_ore":"銅礦","copper_joint":"銅接頭","sprinkler_kit":"小型灑水器","plank":"木板","resin":"樹脂","charcoal":"木炭","pipe_kit":"銅水管","tank_kit":"儲水桶","pump_kit":"河水泵","sawmill_kit":"鋸木台","kiln_kit":"炭窯","forester_kit":"林務工作站","conveyor_kit":"輸送帶","tiller":"手推耕田機","seeder":"手推播種機","harvester":"手推收割機","pumpkin":"南瓜","pumpkin_seed":"南瓜種子","flour":"麵粉","pumpkin_pie":"南瓜派","mill_kit":"麵粉磨坊","bluebell":"鈴蘭藍花","orange_blossom":"蜜橙花","chime_herb":"風鈴香草","bluebell_seed":"鈴蘭藍花種子","orange_blossom_seed":"蜜橙花種子","chime_herb_seed":"風鈴香草種子","blue_dye":"藍色染料","sugar":"糖","garden_cookie":"花園餅乾","sea_salt":"海鹽","salt_wheel_kit":"鹽田水車組","salt_rake_kit":"收鹽台組","salt_grilled_fish":"香煎溪魚","cauliflower":"花椰菜","cauliflower_seed":"花椰菜種子","sweet_corn":"甜玉米","sweet_corn_seed":"甜玉米種子","star_spot":"星斑魚","bamboo_ayu":"竹影香魚","glass_shrimp":"玻璃小蝦","snow_trout":"雪點鱒魚","strawberry":"草莓","strawberry_seed":"草莓種子","cucumber":"黃瓜","cucumber_seed":"黃瓜種子","strawberry_jam":"草莓果醬","cucumber_salad":"涼拌黃瓜","cabbage":"高麗菜","cabbage_seed":"高麗菜種子","sugar_beet":"甜菜","sugar_beet_seed":"甜菜種子","star_mushroom":"星夜菇","star_mushroom_seed":"星夜菇菌種","trout_hotpot":"雪點鱒魚火鍋","sweet_potato":"地瓜","sweet_potato_seed":"地瓜種子","eggplant":"茄子","eggplant_seed":"茄子種子","rice":"稻米","rice_seed":"稻種","roasted_sweet_potato":"烤地瓜","eggplant_rice":"茄子燴飯","watermelon":"西瓜","watermelon_seed":"西瓜種子","ginger":"暖泉薑","ginger_seed":"薑種","cotton":"棉球花","cotton_seed":"棉球花種子","mist_tea":"霧竹茶","mist_tea_seed":"霧竹茶種","mist_tea_brew":"霧竹茶飲","watermelon_platter":"夏日西瓜盤","milk":"鮮奶","wool":"羊毛","cotton_cloth":"布料","wool_cloth":"羊毛布","veg_basket_rack_kit":"菜籃小架","relay_crate_stack_kit":"接力菜箱堆","carp_banner_kit":"鯽魚布旗","float_garland_kit":"浮球串飾","lantern_post_kit":"紙燈籠柱","flower_arch_kit":"花草拱架","trio_keepsake_kit":"三活動紀念牌","water_share_plaque_kit":"分水木牌","diversion_gate_kit":"分流閘","water_tower_kit":"水塔","mine_lantern_kit":"礦燈","huazhai_keepsake_lantern":"花宅小燈",HUAZHAI.PLUM_LANTERN:HUAZHAI.PLUM_LANTERN_NAME,HUAZHAI.WAVE_LANTERN:HUAZHAI.WAVE_LANTERN_NAME,MOON_SUPPER.KEEPSAKE:MOON_SUPPER.KEEPSAKE_NAME,WINTER_SOLSTICE.KEEPSAKE:WINTER_SOLSTICE.KEEPSAKE_NAME,SALT_MIRROR.KEEPSAKE:SALT_MIRROR.KEEPSAKE_NAME,MINE_LANTERN.KEEPSAKE:MINE_LANTERN.KEEPSAKE_NAME,TEA_EXHIBIT.KEEPSAKE:TEA_EXHIBIT.KEEPSAKE_NAME,FLOWER_PARADE.KEEPSAKE:FLOWER_PARADE.KEEPSAKE_NAME,JIBEI_WEIR.KEEPSAKE:JIBEI_WEIR.KEEPSAKE_NAME,DONGSHI_OYSTER.KEEPSAKE:DONGSHI_OYSTER.KEEPSAKE_NAME,BEIMEN_TASTING_VENUE.TASTING_PACK:BEIMEN_TASTING_VENUE.TASTING_PACK_NAME,"dragon_boat_model":"端午木船模型","festival_rice_dumpling":"河岸竹葉粽","river_sachet":"花繡香包","river_woven_sachet":"金綠編織香包","paper_tea_lamp":"紙罩茶燈","tea_ware_kit":"茶陶組","salt_basket_kit":"鹽籃","keepsake_aru_kit":"有點歪的第一塊板","keepsake_milu_kit":"試吃會的空碗","keepsake_bobo_kit":"排成小島的石頭","keepsake_chacha_kit":"換下來的舊竹片","keepsake_achao_kit":"鬆開的舊繩結","keepsake_mianmian_kit":"縫線有點歪的玩具","keepsake_xinghe_kit":"留了一格空白的花圃圖紙","keepsake_lingpopo_kit":"留著你的顏色的鈴","keepsake_xiaoli_kit":"招牌的試寫木片","keepsake_luoluo_kit":"寫給以後的信封","keepsake_diandian_kit":"畫著放鬆的手的速寫","keepsake_nuannuan_kit":"亮起來的門牌","keepsake_nuannuan_room_kit":"暖暖的房間名牌","keepsake_bobo_cart_kit":"祖父的礦車","market_bouquet":"風鈴花束","market_flower_box":"渡口木花箱","market_woven_mat":"海風編織墊"}
 ## T071 紀念票兌換品（*_kit，= SOUVENIR.items()）刻意不在 CROPS／FISH／OTHER_SALES：
 ## 不能出貨、不能在攤位出售或上市集；trade_items() 也排除，不能和其他玩家交易。
 var state: Dictionary
@@ -596,6 +753,12 @@ var active_tokens:Dictionary={}
 ## T066 N01-3 transient co-sitting beside 阿榆 (see aru_bench_rest.gd). Instance-only: never in state/save.
 var aru_bench:Dictionary={}
 var _region := REGIONS.HOME
+## 鹿港午時立蛋進行中的回合（執行期專用：不存檔、不進任何快照）。lukang_ms_override>=0 時測試可注入主機單調毫秒。
+var lukang_attempts:Dictionary={}
+## 風停後的修繕小日：搬運中的繩具 {actor:{rope,year}}（執行期專用，不存檔、不進任何快照 token）。
+var wangan_repair_carry:Dictionary={}
+var lukang_ms_override:int=-1
+var _lukang_tries:Dictionary={}   ## 每人每年回合序號（執行期專用，不存檔）
 ## T034 undo clocks. Empty Callables use Time; tests may inject replacements.
 ## undo_clock_utc() -> float epoch seconds; undo_clock_ticks() -> int msec.
 var undo_clock_utc: Callable
@@ -748,7 +911,7 @@ func protected(p: Vector2i) -> bool:
 			if state[layer].has(tile):return false
 		return true
 	if WANGAN_COAST.FERRY_ACCESS.has_point(p):return true
-	if p in [Vector2i(38,29),Vector2i(44,31),Vector2i(54,25)]:return true
+	if p in [Vector2i(38,29),Vector2i(44,31),Vector2i(54,25),PORT_ERRAND.BOARD]:return true
 	if p in MARKET.CANDIDATES and p==MARKET.active_cell(state):return true # T071 市集攤位（解鎖後保留）
 	if HARVEST.reserved(state,p):return true # T071 豐收接力場地（解鎖後空著的格子保留）
 	if FISH_MEET.reserved(state,p):return true # T071 河岸釣魚會告示牌（解鎖後空著時保留）
@@ -760,6 +923,9 @@ func protected(p: Vector2i) -> bool:
 	return (p.x >= 38 and p.x <= 44 and p.y >= 28 and p.y <= 31) or (p.x >= 54 and p.x <= 57) or (p.x==39 and p.y in [32,33]) or p==Vector2i(45,34)
 
 func blocked(p: Vector2i) -> bool:
+	if _region==CHISHANG.REGION:return REGIONS.chishang_blocked(p,_region)
+	if _region==SANYI.REGION:return REGIONS.sanyi_blocked(p,_region)
+	if _region==FUCHENG.REGION:return REGIONS.fucheng_blocked(p,_region)
 	if _region==REGIONS.Bamboo.REGION and p in REGIONS.Bamboo.CLUMPS:return true
 	if _region==WARM_SPRINGS.REGION and (WARM_SPRINGS.BATH_FOOTPRINT.has_point(p) or WARM_SPRINGS.INN_FOOTPRINT.has_point(p)):return true
 	if _region==WARM_SPRINGS.REGION and WARM_SPRINGS.room_blocked(p):return true
@@ -770,6 +936,7 @@ func blocked(p: Vector2i) -> bool:
 	if _region in TRANSIT.LOCAL and (not is_land(p) or TRANSIT.blocked(p,_region)):return true
 	if _region == FLOWER_NURSERY.REGION and (not is_land(p) or FLOWER_NURSERY.blocked(p)):return true
 	if _region == SALT_PAN.REGION and (not is_land(p) or SALT_PAN.blocked(p)):return true
+	if _region==DONGGANG_SHIPWRIGHT.REGION and not DONGGANG_SHIPWRIGHT.in_bounds(p):return true
 	if water(p): return true
 	if _region in MINES.IDS and p in MINES.NODES:return true
 	# 石殼蟹: only the little side cart is solid (same cell for everyone). The crab's own cell
@@ -779,6 +946,17 @@ func blocked(p: Vector2i) -> bool:
 	if _region==MEADOW.REGION and p in MEADOW.FOOTPRINT and state.get("picnic",false) and MEADOW.site_clear(state):return true
 	if _region == REGIONS.JINGUASHI and (p in JINGUASHI.NODES or JINGUASHI.ENTRANCE_FOOTPRINT.has_point(p)):return true
 	if _region == REGIONS.JINGUASHI and p == bobo_sites().table:return true
+	if _region==JIBEI_SHORE.REGION:return JIBEI_SHORE.blocked(p)
+	if _region==DADAOCHENG_STREET.REGION:return DADAOCHENG_STREET.blocked(p)
+	if _region==DONGSHI_HARBOR.REGION:return DONGSHI_HARBOR.blocked(p)
+	if _region==XINSHE_MARKET.REGION:return XINSHE_MARKET.blocked(p)
+	if _region==PINGXI_STREET.REGION:return PINGXI_STREET.blocked(p)
+	if _region==NANLIAO_HARBOR.REGION:return NANLIAO_HARBOR.blocked(p)
+	if _region==MEINONG_FARM.REGION:return MEINONG_FARM.blocked(p)
+	if _region==MADOU.REGION:return MADOU.blocked(p)
+	if _region==QIGU.REGION:return QIGU.blocked(p)
+	if _region==XINGANG.REGION:return XINGANG.blocked(p)
+	if _region==PINGLIN.REGION:return PINGLIN.blocked(p)
 	if _region == REGIONS.HOME:
 		if MILL_RESTORATION.SITE.has_point(p) and p!=MILL_RESTORATION.DOOR and MILL_RESTORATION.site_clear(state):return true
 		if WANGAN_COAST.star_shore(p) and not state.get("wangan_star_walk",false):return true
@@ -802,11 +980,12 @@ func blocked(p: Vector2i) -> bool:
 
 func add_player(token: String, name: String, landing:=SPAWN) -> void:
 	active_tokens[token]=true
+	var display_name := AVATAR.clean_name(name)
 	var new_player:bool=not state.players.has(token)
 	if new_player:
-		state.players[token] = {"name":name.left(12), "region":REGIONS.HOME, "travel_epoch":0, "travel_book":TRANSIT.fresh(), "mine_energy":100, "x":landing.x, "y":landing.y, "coins":120, "inventory":{"wood":12,"stone":4,"fiber":10,"radish_seed":5,"lettuce_seed":3,"wheat_seed":3,"sapling":2}, "receipts":{}, "harvests":0, "builds":0}
+		state.players[token] = {"name":display_name, "region":REGIONS.HOME, "travel_epoch":0, "travel_book":TRANSIT.fresh(), "mine_energy":100, "x":landing.x, "y":landing.y, "coins":120, "inventory":{"wood":12,"stone":4,"fiber":10,"radish_seed":5,"lettuce_seed":3,"wheat_seed":3,"sapling":2}, "receipts":{}, "harvests":0, "builds":0}
 		if landing==WANGAN_COAST.FERRY_LANDING:state.players[token][CHAPTER_ONE.PERSONAL_START]=true
-	else: state.players[token].name = name.left(12)
+	else: state.players[token].name = display_name
 	Village.ensure_player(state.players[token])
 	Collections.ensure_player(state.players[token])
 	if not state.players[token].has("crafted_reinforced_pick"):state.players[token].crafted_reinforced_pick=false
@@ -892,8 +1071,14 @@ func crop_summaries(tokens:Array) -> Dictionary:
 	var summaries:={}
 	for token:String in tokens:summaries[token]={"ready":0,"growing":0,"dry":0}
 	for region:String in REGIONS.ALL:
-		var layers:Dictionary=_layers_of(region)
-		for plot:Dictionary in layers.get("crops",{}).values():
+		# Same lookup as _layers_of(region).crops without building all tile layers.
+		var source:Variant=state
+		if region!=_region:
+			var regions:Variant=state.get("regions",{})
+			source=regions.get(_region if region==REGIONS.HOME else region,{}) if regions is Dictionary else {}
+		var crop_layer:Variant=source.get("crops",{}) if source is Dictionary else {}
+		if not crop_layer is Dictionary or crop_layer.is_empty():continue
+		for plot:Dictionary in crop_layer.values():
 			var summary:Variant=summaries.get(plot.get("owner"))
 			if summary==null:continue
 			var kind:=str(plot.get("kind",""))
@@ -930,6 +1115,7 @@ func stove_dish_locked(person:Dictionary,stove_kind:String,dish:String) -> bool:
 	var event_done: bool = gate.kind=="event" and RESIDENT_GOALS.done(person,str(gate.resident)).has(int(gate.stage))
 	if gate.kind=="market":event_done=SUMMER_MARKET.recipe_known(person)
 	if gate.kind=="forest":event_done=FOREST_MUSHROOM.done(person)
+	if gate.kind in ["xinshe","meinong"]:event_done=has_recipe(person,dish)
 	return KITCHEN_STOVE.locked(stove_kind,dish,festival_prep_unlocked(),event_done)
 
 ## Same rule for the viewer's own snapshot (display only). `resident_goals` is the own-only summary Session
@@ -948,6 +1134,10 @@ static func stove_dish_locked_in(snapshot:Dictionary,stove_kind:String,dish:Stri
 	elif gate.kind=="forest":
 		var own: Variant=snapshot.get("own_forest_mushroom")
 		event_done=own is Dictionary and own.get("done") is bool and own.done
+	elif gate.kind=="xinshe":
+		event_done=snapshot.get("own_xinshe_recipe",false)==true
+	elif gate.kind=="meinong":
+		event_done=snapshot.get("own_meinong_recipe",false)==true
 	return KITCHEN_STOVE.locked(stove_kind,dish,festival_prep_unlocked_in(snapshot),event_done)
 
 static func forest_mushroom_tree(snapshot: Dictionary, at: Vector2) -> Vector2i:
@@ -977,6 +1167,28 @@ func island_news_project_mask() -> int:
 		| (int(TEA_REVISIT.house_open(state))<<3)
 	return island_project_mask() | (local<<ISLAND_NOTES.PROJECTS.size())
 
+## Chapter 21 public road project: derived from current ground, never saved. {"ready":false} until unlocked.
+func road_project_view() -> Dictionary:
+	var saved_region:=_region
+	switch_region(REGIONS.HOME)
+	var result:=ROAD_PROJECT.view(self)
+	switch_region(saved_region)
+	return result
+
+func shop_street_view() -> Dictionary:
+	var saved_region:=_region
+	switch_region(REGIONS.HOME)
+	var result:=SHOP_STREET.view(self)
+	switch_region(saved_region)
+	return result
+
+func year_greenhouse_view() -> Dictionary:
+	var saved_region:=_region
+	switch_region(REGIONS.HOME)
+	var result:=YEAR_GREENHOUSE.view(self)
+	switch_region(saved_region)
+	return result
+
 func festival_story_view() -> Dictionary:
 	var table:=COMMUNITY.table_cell(state)
 	var lights:=0
@@ -992,9 +1204,11 @@ func festival_story_view() -> Dictionary:
 
 const GATHER_DROP_DELAY := 0.60
 const GATHER_RESERVATION_SECONDS := 30.0
-const GATHER_PICKUP_RADIUS := 1.05
+const GATHER_PICKUP_RADIUS := 2.0
 # Filled by the current step; Session consumes these only after it commits.
 var gather_pickup_events: Array[Dictionary] = []
+# Live authenticated visit mode. Shares neither persistence nor character ownership with the roster.
+var visiting_characters:Dictionary={}
 const GATHER_ASSIST_WINDOW:=15.0
 const GATHER_ASSIST_REACH:=3.2
 # Swing history is live session state. Earned participation and XP are saved.
@@ -1078,8 +1292,51 @@ func _region_snapshot_source(region:String,omit_private_history:bool,recipient:S
 	result.erase("construction")
 	# T015 server-only transaction journal; players read it via ledger_view only.
 	result.erase(TRANSACTION_LEDGER.STATE_KEY)
+	result.erase(TEA_FREIGHT_ROUTE.KEY)
+	result.erase(JOINT_EXHIBIT.KEY)
 	result.erase(AUTUMN_FEAST.KEY)
 	result.erase(WARM_LANTERN_NIGHT.KEY)
+	result.erase(HUAZHAI_SHADES.KEY)
+	result.erase(HUAZHAI.KEY) # 成員／領獎者是 token，只經 own_huazhai_festival 給本人摘要
+	result.erase(DRAGON_BOAT.KEY) # 船員／資格／領取者是 token，只經 own_dragon_boat_festival 給本人摘要
+	result.erase(MOON_SUPPER.KEY)
+	result.erase(WANGAN_CHIME_FAIR.KEY)
+	result.erase(WANGAN_LATE_STALLS.KEY)
+	result.erase(CHISHANG_FEAST.KEY)
+	result.erase(SANYI_DAY.KEY) # 窗牌以 token 為鍵，只經 own_sanyi_wood_grain_day 給本人（含匿名展示架）
+	result.erase(FUCHENG_QIXI.KEY) # 卡片／紀念以 token 為鍵，只經 own_fucheng_qixi_day / own_fucheng_qixi_journal 給本人
+	result.erase(WANGAN_DRIFT_POST.KEY)
+	result.erase(WANGAN_REPAIR_DAY.KEY) # 手帳以 token 為鍵，只經 own_wangan_repair_day 給本人
+	result.erase(WANGAN_HARVEST_SHOW.KEY)
+	result.erase(WANGAN_LIGHTHOUSE.KEY)
+	result.erase(WANGAN_STAR_NIGHT.KEY)
+	result.erase(LANYANG_CANAL_DAY.KEY)
+	result.erase(QIGU_BIRD_DAY.KEY)
+	result.erase(XINGANG_TILE_DAY.KEY)
+	result.erase(PINGLIN_WINTER_TEA.KEY)
+	result.erase(DADAOCHENG_NEW_YEAR.KEY)
+	result.erase(WINTER_SOLSTICE.KEY)
+	result.erase(SALT_MIRROR.KEY)
+	result.erase(BEIMEN_TASTING.KEY)
+	result.erase(XINSHE_FAIR.KEY)
+	result.erase("nanliao_kite_flight")
+	result.erase(MEINONG_DAY.KEY)
+	result.erase(XINPU_DAY.KEY)
+	result.erase(YUANLI_DAY.KEY)
+	result.erase(HAIKOU_WIND.KEY)
+	result.erase(MAGONG_FIREWORKS.KEY)
+	result.erase(LUKANG_EGG_DAY.KEY)
+	result.erase(DONGGANG_SHIPWRIGHT.KEY)
+	result.erase(MADOU_SUPPLY.KEY)
+	result.erase(MINE_LANTERN.KEY)
+	result.erase(TEA_EXHIBIT.KEY)
+	result.erase(FLOWER_PARADE.KEY)
+	result.erase(JIBEI_WEIR.KEY)
+	result.erase(DONGSHI_OYSTER.KEY) # 貢獻／領取者是 token，只經 VIEW_KEY 給本人摘要
+	result.erase(MOON_SUPPER_GUESTS.KEY)
+	if region==REGIONS.HOME and state.get("picnic",false):
+		var supper_guests:=MOON_SUPPER_GUESTS.roster(state.get(MOON_SUPPER.KEY,{}),float(state.get("time",0.0)))
+		if not supper_guests.is_empty():result[MOON_SUPPER_GUESTS.KEY]=supper_guests
 	result.erase(LANTERN_STROLL.KEY)
 	result.erase(BEACH_TREASURE.KEY)
 	result.erase(COOKING_RELAY.KEY)
@@ -1295,15 +1552,21 @@ func rest_until_dawn(token:String) -> Dictionary:
 	switch_region(REGIONS.HOME)
 	var before:=state.duplicate(true)
 	var before_undo:=_undo_ticks_at.duplicate(true)
+	_freight_rest_journal={"rows":[],"discarded":0}
 	var dawn:=floorf(float(state.time)/WEATHER.DAY_SECONDS)*WEATHER.DAY_SECONDS+REST_DAWN
 	# Resume the same world systems across the skipped interval without writing
 	# intermediate states. The final save commits the morning and its outputs together.
 	while float(state.time)<dawn:
 		var interval:=minf(REST_STEP,dawn-float(state.time))
 		if not step(interval,true,false):
+			_freight_rest_journal=null
 			_step_rollback(before,before_undo,step_error)
 			return fail("這一晚無法結算，時間與進度已保留。")
+	var freight_rest:Dictionary=_freight_rest_journal
+	_freight_rest_journal=null
 	state.committed+=1
+	TRANSACTION_LEDGER.append_freight(state,freight_rest.rows,int(freight_rest.discarded))
+	TRANSACTION_LEDGER.append_settlements(state,TRANSACTION_LEDGER.market_settlement_entries(before.players,state.players),float(state.time))
 	if not save():
 		_step_rollback(before,before_undo,STEP_FAIL_SAVE)
 		return fail("無法保存清晨進度，時間與進度已保留。")
@@ -1366,16 +1629,28 @@ func step(dt: float, active: bool, persist:bool=true) -> bool:
 			sailor.erase(RESIDENT_GOALS.VOYAGE_CAPTAIN)
 			sailor[RESIDENT_GOALS.VOYAGE_DONE]=true
 			changed=true
-	var freight_changed := MINE_FREIGHT.step(state)
-	var auto_changed:=MINE_AUTO_FREIGHT.step(state)
+	var freight_events: Array = []
+	var freight_changed := MINE_FREIGHT.step(state, freight_events)
+	var auto_changed:=MINE_AUTO_FREIGHT.step(state, freight_events)
 	var tea_changed:=TEA_CERAMICS.step(state)
 	var market_changed:=MARKET.step(state)
+	var market_journal:Array=TRANSACTION_LEDGER.market_settlement_entries(before.players,state.players) if persist and market_changed else []
 	if market_changed:
 		for obj:Dictionary in state.objects.values():
 			if obj.get("type")==INDUSTRY.COAST_CART and obj.has("market_cart_open") and not MARKET.record(state.players.get(obj.owner,{})).pending:
 				obj.erase("market_cart_open")
 	if HARVEST.step(state,active_tokens):market_changed=true # T071 豐收接力：離線放下、時間到結算
 	if FISH_MEET.step(state,active_tokens):market_changed=true # T071 河岸釣魚會：離線退出、時間到結算
+	if int(start)!=int(now) and HAIKOU_WIND.is_festival(HAIKOU_WIND.calendar(start).phase) and not HAIKOU_WIND.is_festival(HAIKOU_WIND.calendar(now).phase):
+		for person:Dictionary in state.players.values():
+			if _haikou_seat(person):
+				person.erase(RESIDENT_GOALS.MASTER_BENCH_SEAT)
+				changed=true
+	if int(start)!=int(now) and NANLIAO_TIDE.calendar(start).phase=="open" and NANLIAO_TIDE.calendar(now).phase!="open":
+		for person:Dictionary in state.players.values():
+			if _nanliao_watch_seat(person):
+				person.erase(RESIDENT_GOALS.MASTER_BENCH_SEAT)
+				changed=true
 	if SHOWCASE.step(state,active_tokens):market_changed=true # T071 家園布置題：離線退出、時間到結算、冷卻後清空展示
 	if BEACH_TREASURE.step(state):market_changed=true
 	if COOKING_RELAY.step(state):market_changed=true
@@ -1402,6 +1677,8 @@ func step(dt: float, active: bool, persist:bool=true) -> bool:
 		_step_rollback(before,undo_ticks_before,STEP_FAIL_SALT)
 		return false
 	var salt_changed:bool=salt_step.get("changed",false)==true
+	var freight_journal: Array = TRANSACTION_LEDGER.freight_entries(freight_events) if not freight_events.is_empty() and (persist or _freight_rest_journal is Dictionary) else []
+	if not persist and _freight_rest_journal is Dictionary and not freight_journal.is_empty():TRANSACTION_LEDGER.accumulate_freight(_freight_rest_journal, freight_journal)
 	_undo_mark_freight_uses(_undo_used,before)
 	# T034: every tick transition is observed, even when nothing else is saved;
 	# invalidation/expiry is persisted in the same save (or rolled back with it).
@@ -1409,6 +1686,8 @@ func step(dt: float, active: bool, persist:bool=true) -> bool:
 	_undo_used = {}
 	if persist and (changed or freight_changed or auto_changed or tea_changed or salt_changed or undo_changed or livestock_changed or market_changed or chicken_changed):
 		state.committed += 1
+		TRANSACTION_LEDGER.append_freight(state,freight_journal)
+		TRANSACTION_LEDGER.append_settlements(state,market_journal,float(state.time))
 		if not save():
 			_step_rollback(before,undo_ticks_before,STEP_FAIL_SAVE)
 			return false
@@ -1422,6 +1701,7 @@ func step(dt: float, active: bool, persist:bool=true) -> bool:
 		var run:=SHY_SPORES.step(_shy_spores[token],Vector2(person.x,person.y),float(state.time))
 		if run.is_empty():_shy_spores.erase(token)
 		else:_shy_spores[token]=run
+	_step_porter_rocks()
 	for token:String in _guardian_trials.keys():
 		if not active_tokens.has(token) or player_region(token)!=GUARDIAN.REGION:
 			_guardian_trials.erase(token)
@@ -1591,19 +1871,21 @@ func _collect_gather_drops(now:float) -> bool:
 	var drops:Dictionary=all_drops.get(_region,{})
 	if drops.is_empty():return false
 	var changed:=false
+	var reach:=ceili(GATHER_PICKUP_RADIUS)
+	var radius_squared:=GATHER_PICKUP_RADIUS*GATHER_PICKUP_RADIUS
 	for token:String in regional_tokens():
 		var person:Dictionary=state.players[token]
-		if person.has(RESIDENT_GOALS.VOYAGE_START):continue
+		if visiting_characters.has(token) or person.has(RESIDENT_GOALS.VOYAGE_START):continue
 		var position:=Vector2(person.x,person.y)
 		var nearest:=Vector2i(position.floor())
 		var inventory:Dictionary=person.inventory
-		for y in range(nearest.y-1,nearest.y+2):
-			for x in range(nearest.x-1,nearest.x+2):
+		for y in range(nearest.y-reach,nearest.y+reach+1):
+			for x in range(nearest.x-reach,nearest.x+reach+1):
 				var tile:=Vector2i(x,y)
 				var tile_key:=key(tile)
 				var bundle:Dictionary=drops.get(tile_key,{})
 				if bundle.is_empty() or now<float(bundle.ready_at):continue
-				if position.distance_squared_to(Vector2(tile)+Vector2(0.5,0.5))>GATHER_PICKUP_RADIUS*GATHER_PICKUP_RADIUS:continue
+				if position.distance_squared_to(Vector2(tile)+Vector2(0.5,0.5))>radius_squared:continue
 				var collected:Dictionary={}
 				var reserved_for:=_gather_reservation_owner(bundle,now)
 				var reserved:Dictionary=bundle.get("reserved",{})
@@ -1685,7 +1967,7 @@ static func farming_level(person:Dictionary) -> int:
 static func milu_recipe_cell(snapshot:Dictionary,site:String) -> Vector2i:
 	match site:
 		"board":return Vector2i(40,29)
-		"shop":return Village.resident_cell(snapshot,"xiaoli")
+		"shop":return Village.NPCS.xiaoli.cell
 		"table":
 			if snapshot.get("picnic",false):return COMMUNITY.table_cell(snapshot)
 	return COMMUNITY.NO_CELL
@@ -2124,6 +2406,9 @@ func _queue_new_id(queue: Dictionary) -> String:
 
 ## Replaces the live inventory contents in place so other references stay valid.
 static func has_recipe(person:Dictionary,id:String) -> bool:
+	if id==MEINONG_DISH:return person.get(MEINONG_RECIPE_FLAG,false)==true
+	if id==XINSHE_MUSHROOM_WORKSHOP.DISH:
+		return XINSHE_MUSHROOM_WORKSHOP.learned(person.get(XINSHE_MUSHROOM_WORKSHOP.KEY,{}))
 	return RECIPES.has(id) and (id!=RESIDENT_GOALS.SEAFOOD_RICE or RESIDENT_GOALS.done(person,"achao").has(3))
 
 static func _cooking_commit_inventory(inv: Dictionary, items: Dictionary) -> void:
@@ -2145,10 +2430,11 @@ func _cooking_action(token: String, stove: Dictionary, action: String, extra: St
 	if action in ["cook","queue_cook"]:
 		# Station table: the C12 stove cooks the canonical D01-D16 numbers, the early stove the old ones.
 		var table:Dictionary=stove_recipes(str(stove.get("type","")))
-		if not table.has(extra) or not has_recipe(player,extra):return fail("還沒有這份食譜")
+		if not table.has(extra):return fail("還沒有這份食譜")
 		# D16 / D11 / D15: the C12 stove cooks 糰糰火鍋 after the festival preparation, 茶香布丁 / 花園餅乾 after the
 		# player's own 熟悉 event (new jobs only; queued ones are untouched). D13 stays in has_recipe above.
 		if stove_dish_locked(player,str(stove.get("type","")),extra):return fail(str(KITCHEN_STOVE.gate(str(stove.get("type","")),extra).message))
+		if not has_recipe(player,extra):return fail("還沒有這份食譜")
 		var base:Dictionary
 		if stove.has("cooking"):
 			if not stove.cooking is Dictionary:return fail(COOKING_MSG_CORRUPT)
@@ -2687,6 +2973,8 @@ func _master_bench_sit(token:String,player:Dictionary,tile:Vector2i) -> Dictiona
 		if kind in goals.INDEPENDENT_TWO_SEATS and player[goals.MASTER_BENCH_SEAT].cell!=key(anchor):return fail("請先從原本的座位起身。")
 		player.erase(goals.MASTER_BENCH_SEAT)
 		return ok("你從%s上起身。"%title)
+	if not can_enter_room_floor(token,Vector2(tile)+Vector2(0.5,0.5)):
+		return fail("這個房間還沒有向你開放。")
 	if public_bench:
 		for side in goals.ARU_PARK_SEAT_X.size():
 			var feet:=Vector2(anchor)+Vector2(goals.ARU_PARK_SEAT_X[side],1.45)
@@ -3028,6 +3316,1467 @@ func visit_restriction_problem(token:String,area:Dictionary) -> String:
 			return "渡口的步道需保持開放。"
 	return ""
 
+## 第 19 章元宵・花宅燈路的世界整合（規則在 HUAZHAI，純函式）。家園＋渡口野餐後才開放；
+## join/finale 在公告板 BOARD，light 在 STATION_CELLS[stop]，人都要在 REACH 內。
+## 規則在紀錄的深拷貝上執行；只有全部檢查（含背包上限）通過才寫回 state[KEY] 並發紀念品，
+## 失敗時 state 與背包完全不變。舊屆紀錄原樣保留到新一屆有人加入時才由規則重置（claimed 跨屆保留）。
+func _huazhai_fit_shade(person:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=REGIONS.HOME:return fail("請回望安花宅巷弄裝燈罩。")
+	var raw:Variant=state.get(HUAZHAI_SHADES.KEY,{})
+	var position:=Vector2(float(person.x),float(person.y))
+	var result:=HUAZHAI_SHADES.apply(raw,state,at,position,extra)
+	if not result.get("ok",false):return fail(str(result.message))
+	state[HUAZHAI_SHADES.KEY]=result.record
+	return ok(str(result.message))
+
+func huazhai_fit_stops()->Array[int]:
+	var context:=_layers_of(REGIONS.HOME)
+	context.time=state.time
+	context.picnic=state.get("picnic",false)
+	var available:Array[int]=[]
+	for stop:int in HUAZHAI.STATION_CELLS:
+		if HUAZHAI_SHADES.can_fit(context,stop):available.append(stop)
+	return available
+
+func _huazhai_festival(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if state.get("picnic",false)!=true:return fail("完成渡口野餐後，花宅燈路才會開放。")
+	if _region!=REGIONS.HOME:return fail("花宅燈路在家園，請回到家園再參加。")
+	if extra.begins_with("buy:"):return _huazhai_buy(token,player,inv,at,extra.trim_prefix("buy:"))
+	var kind:=extra
+	var stop:=-1
+	var answer:=-1
+	if extra.begins_with("light:"):
+		var parts:=extra.split(":")
+		if parts.size()!=3 or parts[1] not in ["1","2","3"] or parts[2] not in ["1","2","3"]:return fail("請重新打開花宅燈路。")
+		kind="light"
+		stop=int(parts[1])
+		answer=int(parts[2])
+	elif extra not in ["join","finale"]:
+		return fail("請重新打開花宅燈路。")
+	var target:Vector2i=HUAZHAI.STATION_CELLS[stop] if kind=="light" else HUAZHAI.BOARD
+	if at!=target:
+		return fail("請走到第 %d 盞燈（%s）旁點燈。"%[stop,str(HUAZHAI.STOPS[stop].title)] if kind=="light" else "請走到家園的公告板前參加花宅燈路。")
+	var px:=float(player.get("x",0.0))
+	var py:=float(player.get("y",0.0))
+	if not is_finite(px) or not is_finite(py) or Vector2(px,py).distance_to(Vector2(target)+Vector2(0.5,0.5))>HUAZHAI.REACH:return fail("再靠近一點。")
+	var raw:Variant=state.get(HUAZHAI.KEY,HUAZHAI.fresh())
+	if not raw is Dictionary:return fail("燈路紀錄有誤，請稍後再試。")
+	var record:Dictionary=(raw as Dictionary).duplicate(true)
+	var result:Dictionary=HUAZHAI.apply(record,token,kind,float(state.get("time",0.0)),stop,answer)
+	if result.get("ok")!=true:return fail(str(result.get("message","花宅燈路暫時無法操作。")))
+	var rewarded:bool=result.get("reward")==true
+	if rewarded and not ITEM_CATALOG.can_hold(HUAZHAI.KEEPSAKE,int(inv.get(HUAZHAI.KEEPSAKE,0))+1):
+		return fail("背包放不下%s，整理背包後再回公告板參加終曲。"%HUAZHAI.KEEPSAKE_NAME)
+	state[HUAZHAI.KEY]=record
+	if rewarded:
+		give(inv,HUAZHAI.KEEPSAKE,1)
+		return ok(str(result.message)+"收下一盞「%s」，可以擺在家園。"%HUAZHAI.KEEPSAKE_NAME)
+	return ok(str(result.message))
+
+## 第 19 章宜蘭端午・划槳聽鼓的世界整合（規則在 DRAGON_BOAT，純函式）。渡口野餐後、人在宜蘭（蘭陽）
+## 且站在河岸公告牌 DOCK 的 REACH 內才能操作；extra 為「動作」或「動作:參數」（join:paddle、stroke:left）。
+## 規則在紀錄的深拷貝上執行；只有全部檢查（含背包上限）通過才寫回 state[KEY] 並發紀念品，失敗時全不變。
+func _dragon_bank_buy(player:Dictionary,bag:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=DRAGON_BOAT.REGION:return fail("端午攤位在宜蘭河岸。")
+	var parts:=extra.split(":")
+	if parts.size()!=2 or parts[0].is_empty() or parts[1].is_empty():
+		return fail("請從河岸攤位選擇商品。")
+	var item:=parts[1]
+	var position:=Vector2(float(player.x),float(player.y))
+	var result:=DRAGON_BANK.purchase(state,parts[0],item,at,position,int(player.coins),
+		int(bag.get(item,0)),ITEM_CATALOG.stack_limit(item))
+	if not result.get("ok",false):return fail(str(result.message))
+	player.coins=int(player.coins)-int(result.cost)
+	give(bag,item,1)
+	return ok("買到%s，付了 %d 鈴幣。"%[NAMES[item],result.cost])
+
+func _dragon_boat_festival(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if state.get("picnic",false)!=true:return fail("完成渡口野餐後，宜蘭端午划龍舟才會開放。")
+	if _region!=DRAGON_BOAT.REGION:return fail("端午划龍舟在宜蘭水道，請先到蘭陽再參加。")
+	var parts:=extra.split(":")
+	if extra.is_empty() or parts.size()>2 or (parts.size()==2 and parts[1].is_empty()):return fail("請重新打開端午划龍舟。")
+	var kind:=parts[0]
+	var arg:=parts[1] if parts.size()==2 else ""
+	if kind not in DRAGON_BOAT.ACTIONS:return fail("請重新打開端午划龍舟。")
+	if at!=DRAGON_BOAT.DOCK:return fail("請走到宜蘭河岸的端午公告牌前。")
+	var px:=float(player.get("x",0.0))
+	var py:=float(player.get("y",0.0))
+	if not is_finite(px) or not is_finite(py) or Vector2(px,py).distance_to(Vector2(DRAGON_BOAT.DOCK)+Vector2(0.5,0.5))>DRAGON_BOAT.REACH:return fail("再靠近河岸公告牌一點。")
+	var raw:Variant=state.get(DRAGON_BOAT.KEY,DRAGON_BOAT.fresh())
+	if not raw is Dictionary:return fail("端午紀錄有誤，請稍後再試。")
+	var record:Dictionary=(raw as Dictionary).duplicate(true)
+	var result:Dictionary=DRAGON_BOAT.apply(record,token,kind,float(state.get("time",0.0)),arg)
+	if result.get("ok")!=true:return fail(str(result.get("message","端午划龍舟暫時無法操作。")))
+	var rewarded:bool=result.get("reward")==true
+	if rewarded and not ITEM_CATALOG.can_hold(DRAGON_BOAT.KEEPSAKE,int(inv.get(DRAGON_BOAT.KEEPSAKE,0))+1):
+		return fail("背包放不下%s，整理背包後再回河岸公告牌領取。"%DRAGON_BOAT.KEEPSAKE_NAME)
+	state[DRAGON_BOAT.KEY]=record
+	if rewarded:
+		give(inv,DRAGON_BOAT.KEEPSAKE,1)
+		result.message=str(result.message)+"收下一艘「%s」，可以擺在家園。"%DRAGON_BOAT.KEEPSAKE_NAME
+	return result
+
+## 宜蘭快照用的本人端午 view：既有 view() 再加 race.start（浮點，時序視覺用），
+## 只在比賽 active 或該場已開（尚未結算）時才放；raw 紀錄與任何 token 都不出伺服器。
+func dragon_bank_sites()->Dictionary:
+	var venue:=_layers_of(DRAGON_BOAT.REGION)
+	venue.time=state.time
+	venue.picnic=state.get("picnic",false)
+	venue.gather_drops=state.get("gather_drops",{})
+	return DRAGON_BANK.sites(venue)
+
+func dragon_boat_view(token:String)->Dictionary:
+	var raw:Variant=state.get(DRAGON_BOAT.KEY,DRAGON_BOAT.fresh())
+	var record:Dictionary=raw if raw is Dictionary else {"invalid":true}
+	var out:=DRAGON_BOAT.view(record,token,float(state.get("time",0.0)))
+	if out.get("valid")==true and not record.is_empty() and not (record.get("race",{}) as Dictionary).is_empty():
+		out.race.start=float(record.race.start)
+	return out
+
+func _moon_supper(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if not state.get("picnic",false):return fail("完成渡口野餐後，就能到望安渡口赴中秋月宴。")
+	if _region!=REGIONS.HOME:return fail("柚香月宴在望安渡口的共餐桌。")
+	var parts:=extra.split(":")
+	if parts.size()>2 or (parts.size()==2 and parts[1].is_empty()) or parts[0] not in MOON_SUPPER.ACTIONS and parts[0]!="orchard":
+		return fail("請重新打開柚香月宴。")
+	var now:=float(state.get("time",0.0))
+	var phase:String=MOON_SUPPER.calendar(now).phase
+	var table:=COMMUNITY.table_cell(state)
+	if table==COMMUNITY.NO_CELL:return fail("共餐桌還沒準備好。")
+	var target:=table
+	var orchard:bool=parts[0]=="orchard"
+	if orchard:
+		if parts.size()!=1 or phase not in ["open","replay"]:
+			return fail("請在月宴開場或補辦時來領麻豆文旦。")
+		if phase=="open" and MOON_SUPPER_VENUE.site_open(state,"stall"):
+			target=MOON_SUPPER_VENUE.SITES.stall
+		if not MADOU_SUPPLY.view(state.get(MADOU_SUPPLY.KEY,{}),now).arrived:
+			return fail("麻豆合作柚箱還在路上，可以先挑攤上的文旦。")
+	if parts[0]=="bake" and phase=="open" and MOON_SUPPER_VENUE.site_open(state,"oven"):target=MOON_SUPPER_VENUE.SITES.oven
+	if parts[0] in ["join","pick"] and phase=="open" and at==MOON_SUPPER_VENUE.SITES.stall and MOON_SUPPER_VENUE.site_open(state,"stall"):target=at
+	if at!=target:
+		if orchard and target!=table:return fail("請到麻豆文旦攤領合作柚箱。")
+		return fail("烤月餅要到渡口烤爐旁。" if target!=table and parts[0]=="bake" else "請到渡口共餐桌旁赴宴。")
+	var position:=Vector2(float(player.x),float(player.y))
+	if not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>AUTUMN_FEAST.REACH:
+		return fail("再靠近一點。")
+	var raw:Variant=state.get(MOON_SUPPER.KEY,MOON_SUPPER.fresh())
+	if not raw is Dictionary:return fail("柚香月宴紀錄有誤。")
+	var record:Dictionary=raw.duplicate(true)
+	var result:Dictionary
+	if orchard:
+		var visit:=MOON_SUPPER.view(record,token,now)
+		if visit.get("viewing",false):return fail("先看完月升，再來擺果盤吧。")
+		if not visit.get("joined",false):
+			var join:=MOON_SUPPER.apply(record,token,"join",now)
+			if not join.ok:return join
+		result=MOON_SUPPER.apply(record,token,"pick",now,MOON_SUPPER.CORRECT_PICK)
+		if result.ok:result.message="用柚園合作挑選的文旦。帶去長桌放上果盤吧。"
+	else:
+		result=MOON_SUPPER.apply(record,token,parts[0],now,parts[1] if parts.size()==2 else "")
+	if not result.get("ok",false):return fail(str(result.get("message","目前無法操作柚香月宴。")))
+	if result.get("reward",false):
+		if not ITEM_CATALOG.can_hold(MOON_SUPPER.KEEPSAKE,int(inv.get(MOON_SUPPER.KEEPSAKE,0))+1):
+			return fail("背包放不下文旦果盤，整理後可再來領取。")
+		give(inv,MOON_SUPPER.KEEPSAKE,1)
+	state[MOON_SUPPER.KEY]=record
+	return result
+
+func moon_supper_view(token:String)->Dictionary:
+	var record:Variant=state.get(MOON_SUPPER.KEY,MOON_SUPPER.fresh())
+	return MOON_SUPPER.view(record if record is Dictionary else {"invalid":true},token,float(state.get("time",0.0)))
+
+func _dadaocheng_new_year(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	var event=DADAOCHENG_NEW_YEAR
+	if not state.get("picnic",false) or _region!=DADAOCHENG_STREET.REGION:
+		return fail("請先完成野餐，再從瑞芳來大稻埕。")
+	var verb:=extra.get_slice(":",0)
+	var arg:=extra.substr(verb.length()+1) if extra.contains(":") else ""
+	var station:String={"select":"board","stock":"stock","donate":"stock","pack":"pack","deliver":"deliver","claim":"deliver"}.get(verb,"")
+	if station.is_empty() or at!=event.SITE_CELLS[station]:
+		return fail("請到年貨夜市對應的攤位。")
+	var position:=Vector2(float(player.x),float(player.y))
+	if not position.is_finite() or position.distance_to(Vector2(at)+Vector2(0.5,0.5))>DADAOCHENG_STREET.REACH:
+		return fail("再靠近攤位一點。")
+	var raw:Variant=state.get(event.KEY,event.fresh())
+	if not raw is Dictionary:return fail("年貨夜市紀錄有誤。")
+	var record:Dictionary=raw.duplicate(true)
+	var result:Dictionary=event.apply(record,token,verb,float(state.time),arg)
+	if not result.get("ok",false):return result
+	var material:=str(result.get("consume",""))
+	if not material.is_empty():
+		if int(inv.get(material,0))<1:return fail("背包裡沒有這份年貨。也可以用攤位備品。")
+		inv[material]=int(inv[material])-1
+	if result.get("reward",false):
+		if not ITEM_CATALOG.can_hold(NEW_YEAR_SEED,int(inv.get(NEW_YEAR_SEED,0))+NEW_YEAR_SEED_COUNT):
+			return fail("背包裡的草莓種子已滿。整理後可以回來領。")
+		give(inv,NEW_YEAR_SEED,NEW_YEAR_SEED_COUNT)
+	state[event.KEY]=record
+	return result
+
+func dadaocheng_new_year_view(token:String)->Dictionary:
+	var event=DADAOCHENG_NEW_YEAR
+	var raw:Variant=state.get(event.KEY,event.fresh())
+	return event.view(raw if raw is Dictionary else {"invalid":true},token,float(state.time))
+
+func dadaocheng_new_year_greetings(token:String)->Dictionary:
+	var now:=float(state.time)
+	var day:=int(WEATHER.day_index(now))
+	if day%(WEATHER.DAYS_PER_SEASON*WEATHER.SEASONS.size())>2:return {}
+	var record:Variant=state.get(DADAOCHENG_NEW_YEAR.KEY)
+	if not record is Dictionary:return {}
+	var lines:Dictionary={}
+	for resident:String in DADAOCHENG_NEW_YEAR.THANKS:
+		var line:=DADAOCHENG_NEW_YEAR.greeting(record,token,now,resident)
+		if not line.is_empty():lines[resident]=line
+	return lines
+
+static func dadaocheng_new_year_live(snapshot:Dictionary)->bool:
+	return snapshot.get("picnic",false) and str(DADAOCHENG_NEW_YEAR.calendar(float(snapshot.get("time",0.0))).phase) in ["open","replay"]
+
+static func dadaocheng_points(snapshot:Dictionary,position:Vector2)->Dictionary:
+	var points:=DADAOCHENG_STREET.points(position)
+	var live:=dadaocheng_new_year_live(snapshot)
+	var can_claim:bool=snapshot.get(DADAOCHENG_NEW_YEAR.VIEW_KEY,{}).get("can_claim",false)
+	if not live and not can_claim:return points
+	if live:points.erase(DADAOCHENG_STREET.POINT_PREFIX+"goods")
+	points.erase(DADAOCHENG_STREET.POINT_PREFIX+"cloth")
+	for station:String in DADAOCHENG_NEW_YEAR.SITE_CELLS:
+		if not live and station!="deliver":continue
+		var center:=Vector2(DADAOCHENG_NEW_YEAR.SITE_CELLS[station])+Vector2(0.5,0.5)
+		if position.distance_squared_to(center)<=DADAOCHENG_STREET.REACH*DADAOCHENG_STREET.REACH:
+			points[DADAOCHENG_NEW_YEAR.KEY+":"+station]=center
+	return points
+
+func wangan_late_stall_sites()->Dictionary:
+	if _region!=REGIONS.HOME:return {}
+	var sites:=WANGAN_LATE_STALLS.sites(state,blocked)
+	if state.get("picnic",false) and WANGAN_LATE_STALLS.calendar(float(state.time)).phase=="open" and not sites.has("repair"):
+		sites["repair"]=HUAZHAI.BOARD
+	return sites
+
+static func wangan_late_stall_points(snapshot:Dictionary)->Dictionary:
+	var points:={}
+	for station: String in snapshot.get(WANGAN_LATE_STALLS_SITES,{}):
+		var cell:Vector2i=snapshot[WANGAN_LATE_STALLS_SITES][station]
+		if station=="repair" and cell==HUAZHAI.BOARD:continue
+		points[WANGAN_LATE_STALLS_PREFIX+station]=Vector2(cell)+Vector2(0.5,0.5)
+	return points
+
+func _wangan_late_stalls(token:String,player:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=REGIONS.HOME or not state.get("picnic",false):return fail("完成渡口野餐後，可到望安晚班小攤。")
+	var repair:Vector2i=wangan_late_stall_sites().get("repair",Vector2i(-1,-1))
+	if repair.x<0:return fail("修物攤在冬 9、10 日 16:30 至 21:00 開張。")
+	var position:=Vector2(float(player.x),float(player.y))
+	if at!=repair or not position.is_finite() or position.distance_squared_to(Vector2(repair)+Vector2(0.5,0.5))>pow(WANGAN_LATE_STALLS.REACH,2):
+		return fail("到修物攤旁再動手。")
+	var outcome:=WANGAN_LATE_STALLS.apply(state.get(WANGAN_LATE_STALLS.KEY,{}),token,float(state.time),extra)
+	if outcome.get("ok",false):state[WANGAN_LATE_STALLS.KEY]=outcome.record
+	outcome.erase("record")
+	return outcome
+
+func _chishang_feast(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=CHISHANG.REGION or not state.get("picnic",false):return fail("請到池上參加稻浪共餐。")
+	var verb:=extra.get_slice(":",0)
+	var site:String=CHISHANG_FEAST.SITES_BY_VERB.get(verb,"")
+	if site.is_empty():return fail(CHISHANG_FEAST.BAD_VERB)
+	var target:Vector2i=CHISHANG.SITES[site]
+	var position:=Vector2(float(player.x),float(player.y))
+	if at!=target or not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>CHISHANG.REACH:
+		return fail("走近%s再操作。"%CHISHANG.SITE_LABELS[site])
+	var arg:=extra.substr(verb.length()+1) if extra.contains(":") else ""
+	var outcome:=CHISHANG_FEAST.apply(state.get(CHISHANG_FEAST.KEY,CHISHANG_FEAST.fresh()),token,float(state.time),verb,arg)
+	if not outcome.ok:return fail(outcome.message)
+	var ingredient:String=outcome.consume
+	if not ingredient.is_empty() and int(inv.get(ingredient,0))<1:return fail("背包沒有%s。現場也有免費白飯。"%NAMES[ingredient])
+	var reward:Dictionary=outcome.give
+	if not reward.is_empty():
+		if not ITEM_CATALOG.can_hold(reward.item,int(inv.get(reward.item,0))+int(reward.count)):
+			return fail("背包放不下池上稻米籃，整理後可回長桌領取。")
+		give(inv,reward.item,reward.count)
+		var collected:Dictionary=player.get("collection_acquired",{})
+		collected[reward.item]=true
+		player.collection_acquired=collected
+	if not ingredient.is_empty():inv[ingredient]=int(inv[ingredient])-1
+	state[CHISHANG_FEAST.KEY]=outcome.record
+	return ok(outcome.message)
+
+## 三義木紋工坊日：extra = "carve:<刀路>" / "stamp:<free|wood|plank>" / "hang"。
+## 先檢查所有條件（區域、開放、精確格子、距離、材料、背包）再一次寫入；被拒絕時 record 與背包都不變。
+func _sanyi_day(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=SANYI.REGION or not state.get("picnic",false) or not TRANSIT.tea_unlocked(state):
+		return fail("先從南寮搭山線公車到三義木雕街。")
+	var verb:=extra.get_slice(":",0)
+	var site:String=SANYI_DAY_SITES.get(verb,"")
+	if site.is_empty():return fail(SANYI_DAY.BAD_VERB)
+	var target:Vector2i=SANYI.SITES[site]
+	var position:=Vector2(float(player.x),float(player.y))
+	if at!=target or not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>SANYI.REACH:
+		return fail("走近%s再操作。"%SANYI.SITE_LABELS[site])
+	var arg:=extra.substr(verb.length()+1) if extra.contains(":") else ""
+	if verb=="hang" and extra!="hang":return fail(SANYI_DAY.BAD_ARG)
+	var outcome:=SANYI_DAY.apply(state.get(SANYI_DAY.KEY,SANYI_DAY.fresh()),token,float(state.time),verb,arg)
+	if not outcome.ok:return fail(str(outcome.message))
+	var material:String=str(outcome.consume)
+	if not material.is_empty() and int(inv.get(material,0))<1:
+		return fail("背包沒有%s。也可以選免費原木色。"%NAMES.get(material,material))
+	var reward:Dictionary=outcome.give
+	if not reward.is_empty():
+		if not ITEM_CATALOG.can_hold(str(reward.item),int(inv.get(reward.item,0))+int(reward.count)):
+			return fail("背包放不下%s，整理背包後再回展示架掛牌。"%SANYI_DAY.REWARD_NAME)
+	# 以下只做寫入：所有拒絕條件都已在上方檢查完。
+	if not material.is_empty():inv[material]=int(inv[material])-1
+	if not reward.is_empty():
+		give(inv,str(reward.item),int(reward.count))
+		var collected:Dictionary=player.get("collection_acquired",{})
+		collected[reward.item]=true
+		player.collection_acquired=collected
+	state[SANYI_DAY.KEY]=outcome.record
+	return ok(str(outcome.message))
+
+## 府城七夕祝福小街：extra = "paper:<COLORS 之一>" / "tea" / "watch"。全部免費（consume 永遠為空）。
+## 本人須完成野餐且持有自己的鹽田來信（SALT_PAN.route_open，逐人判斷），人在五條港小街，
+## 點的是 FUCHENG.SITES 上該動作的實際地標格，且在 FUCHENG.REACH 內。
+## 先檢查所有條件（含背包放得下首次紀念）再一次寫入；被拒絕時 record、背包與收藏都不變。
+func _fucheng_qixi(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=FUCHENG.REGION or not state.get("picnic",false) or not SALT_PAN.route_open(state,token):
+		return fail("先帶著鹽田來信，從麻豆搭府城公車到五條港小街。")
+	var verb:=extra.get_slice(":",0)
+	var site:String=FUCHENG_QIXI.SITES_BY_VERB.get(verb,"")
+	if site.is_empty() or not FUCHENG.SITES.has(site):return fail(FUCHENG_QIXI.BAD_VERB)
+	var target:Vector2i=FUCHENG.SITES[site]
+	var position:=Vector2(float(player.x),float(player.y))
+	if at!=target or not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>FUCHENG.REACH:
+		return fail("走近%s再操作。"%FUCHENG.SITE_LABELS[site])
+	var arg:=extra.substr(verb.length()+1) if extra.contains(":") else ""
+	# tea / watch 不帶選項：連空的 ":" 也拒絕，避免兩種寫法對應同一動作。
+	if verb!="paper" and extra!=verb:return fail(FUCHENG_QIXI.BAD_ARG)
+	var outcome:=FUCHENG_QIXI.apply(state.get(FUCHENG_QIXI.KEY,FUCHENG_QIXI.fresh()),token,float(state.time),verb,arg)
+	if not outcome.ok:return fail(str(outcome.message))
+	var reward:Dictionary=outcome.give
+	if not reward.is_empty():
+		if not ITEM_CATALOG.can_hold(str(reward.item),int(inv.get(reward.item,0))+int(reward.count)):
+			return fail("背包放不下%s，整理背包後再回來選紙或茶。"%FUCHENG_QIXI.REWARD_NAME)
+	# 以下只做寫入：所有拒絕條件都已在上方檢查完。
+	if not reward.is_empty():
+		give(inv,str(reward.item),int(reward.count))
+		var collected:Dictionary=player.get("collection_acquired",{})
+		collected[reward.item]=true
+		player.collection_acquired=collected
+	state[FUCHENG_QIXI.KEY]=outcome.record
+	return ok(str(outcome.message))
+
+func _wangan_chime_fair(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if not state.get("picnic",false):return fail("完成渡口野餐後，就能參加風鈴交換日。")
+	if _region!=REGIONS.HOME or at!=WANGAN_CHIME_CELL:return fail("請到望安棧橋旁的風鈴交換桌。")
+	var position:=Vector2(float(player.x),float(player.y))
+	if not position.is_finite() or position.distance_to(Vector2(at)+Vector2(0.5,0.5))>WANGAN_CHIME_REACH:
+		return fail("再靠近交換桌一點。")
+	var verb:=extra.get_slice(":",0)
+	var arg:=extra.substr(verb.length()+1) if extra.contains(":") else ""
+	var raw:Variant=state.get(WANGAN_CHIME_FAIR.KEY,WANGAN_CHIME_FAIR.fresh())
+	if not raw is Dictionary:return fail("風鈴交換紀錄有誤。")
+	var record:Dictionary=raw.duplicate(true)
+	var result:=WANGAN_CHIME_FAIR.apply(record,token,verb,float(state.time),arg)
+	if not result.get("ok",false):return result
+	var material:=str(result.get("consume",""))
+	if not material.is_empty():
+		if int(inv.get(material,0))<1:return fail("材料不足，也可以選攤位提供的吊片。")
+		inv[material]=int(inv[material])-1
+	state[WANGAN_CHIME_FAIR.KEY]=record
+	return result
+
+func wangan_chime_fair_view(token:String)->Dictionary:
+	var now:=float(state.get("time",0.0))
+	var raw:Variant=state.get(WANGAN_CHIME_FAIR.KEY,WANGAN_CHIME_FAIR.fresh())
+	return WANGAN_CHIME_FAIR.view(raw if raw is Dictionary else {"invalid":true},token,now)
+
+func _wangan_drift_post(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String) -> Dictionary:
+	if _region!=WANGAN_DRIFT_POST.REGION or not state.get("picnic",false):return fail("完成渡口野餐後，可到望安郵局寄信。")
+	var verb:=extra.get_slice(":",0)
+	if verb not in ["send","claim"]:return fail("請在郵局選擇寄信或收信。")
+	var desk:=WANGAN_DRIFT_VENUE.cell_for(state)
+	var mailbox:Dictionary=state.objects.get(key(at),{})
+	var own_mailbox:bool=verb=="claim" and mailbox.get("type")==RESIDENT_GOALS.MAILBOX_KIND and mailbox.get("owner")==token
+	var position:=Vector2(float(player.x),float(player.y))
+	if (at!=desk and not own_mailbox) or not WANGAN_DRIFT_VENUE.near(position,at):return fail("請走近郵局或自己的信箱。")
+	var arg:=extra.substr(verb.length()+1) if extra.contains(":") else ""
+	if verb=="send":
+		var parts:=arg.split(":")
+		if parts.size()!=3:return fail("請重新選擇問候、印章和收信人。")
+		var recipient:String=parts[2]
+		if recipient!="resident":
+			var other:Dictionary=state.players.get(recipient,{})
+			if recipient==token or other.is_empty() or not active_tokens.has(recipient) or player_region(recipient)!=REGIONS.HOME or not WANGAN_DRIFT_VENUE.near(Vector2(float(other.x),float(other.y)),desk):
+				return fail("收信人已離開郵局，請選另一位島友或居民。")
+	var raw:Variant=state.get(WANGAN_DRIFT_POST.KEY,{})
+	var outcome:=WANGAN_DRIFT_POST.apply(raw,token,verb,float(state.time),arg)
+	if not outcome.ok:return fail(str(outcome.message))
+	if outcome.get("reward","")==WANGAN_DRIFT_POST.REWARD:
+		var item:String=WANGAN_DRIFT_POST.REWARD
+		if not ITEM_CATALOG.can_hold(item,int(inv.get(item,0))+1):return fail("背包放不下港口郵票，整理後可再來領。")
+		give(inv,item,1)
+		var acquired:Dictionary=player.get("collection_acquired",{})
+		acquired[item]=true
+		player.collection_acquired=acquired
+	state[WANGAN_DRIFT_POST.KEY]=outcome.state
+	return ok(str(outcome.message))
+
+static func wangan_chime_fair_site(snapshot:Dictionary)->bool:
+	if not snapshot.get("picnic",false):return false
+	return str(WANGAN_CHIME_FAIR.calendar(float(snapshot.get("time",0.0))).phase) in ["open","replay"]
+
+func _wangan_lighthouse(token: String, player: Dictionary, at: Vector2i, extra: String) -> Dictionary:
+	if _region != REGIONS.HOME or not state.get("picnic", false):
+		return fail("完成渡口野餐後，請到望安南岸守夜。")
+	var parts := extra.split(":", true, 1)
+	var verb := parts[0]
+	var arg := parts[1] if parts.size() == 2 else ""
+	var site := "dock"
+	if verb == "inspect":
+		if arg not in ["0", "1", "2"]:return fail("請選擇現場的燈。")
+		site = "lamp" + arg
+	elif verb not in ["launch", "remember"] or parts.size() != 1:
+		return fail("請從守夜集合處操作。")
+	var target := WANGAN_LIGHTHOUSE_VENUE.cell_for(state, site)
+	var position := Vector2(float(player.x), float(player.y))
+	if target == WANGAN_LIGHTHOUSE_VENUE.NONE or at != target or not position.is_finite() or position.distance_to(Vector2(target) + Vector2(0.5, 0.5)) > WANGAN_LIGHTHOUSE_VENUE.REACH:
+		return fail("請走到%s旁再操作。" % WANGAN_LIGHTHOUSE_VENUE.TITLES[site])
+	var record: Variant = state.get(WANGAN_LIGHTHOUSE.KEY, {})
+	if not record is Dictionary:return fail("守夜紀錄有誤。")
+	var outcome := WANGAN_LIGHTHOUSE.apply(record, token, verb, arg, float(state.time))
+	if not outcome.get("ok", false):return fail(str(outcome.message))
+	state[WANGAN_LIGHTHOUSE.KEY] = outcome.state
+	return ok(str(outcome.message))
+
+func _lanyang_canal_day(token: String, player: Dictionary, inv: Dictionary, at: Vector2i, extra: String) -> Dictionary:
+	if _region != REGIONS.LANYANG or not LANYANG_CANAL_DAY_VENUE.unlocked(state):
+		return fail("先完成水圳回憶，和星禾在橋邊立起紀念牌。")
+	if extra not in ["claim","gate:0","gate:1","gate:2"]:
+		return fail("請到春圳的水閘旁操作。")
+	var site := "board" if extra == "claim" else "gate" + extra.right(1)
+	var target := LANYANG_CANAL_DAY_VENUE.cell_for(state,site)
+	var position := Vector2(float(player.x),float(player.y))
+	if at != target or not position.is_finite() or position.distance_to(Vector2(target) + Vector2(0.5,0.5)) > LANYANG_CANAL_DAY_VENUE.REACH:
+		return fail("請走到「%s」旁操作。" % LANYANG_CANAL_DAY_VENUE.TITLES[site])
+	var outcome := LANYANG_CANAL_DAY.apply(state.get(LANYANG_CANAL_DAY.KEY,{}),token,extra,state.time)
+	if not outcome.get("ok",false):
+		return fail(str(outcome.message))
+	state[LANYANG_CANAL_DAY.KEY] = outcome.state
+	if not (outcome.reward as Dictionary).is_empty():
+		var reward: String = LANYANG_CANAL_DAY.REWARD
+		inv[reward] = int(inv.get(reward,0)) + 1
+	return ok(str(outcome.message))
+
+func _pinglin_winter_tea(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String) -> Dictionary:
+	if _region!=PINGLIN.REGION or not TRANSIT.tea_unlocked(state):
+		return fail("先從貓空轉搭山城公車到坪林茶街。")
+	var now:=float(state.time)
+	var site:Vector2i=PINGLIN.SITES.share if extra=="claim" and PINGLIN_WINTER_TEA.calendar(now).phase!="replay" else PINGLIN.SITES.brew
+	var position:=Vector2(float(player.x),float(player.y))
+	if site!=at or not position.is_finite() or position.distance_to(Vector2(site)+Vector2(0.5,0.5))>PINGLIN.REACH:
+		return fail("請靠近泡茶桌或晚間茶席操作。")
+	var record:Dictionary=state.get(PINGLIN_WINTER_TEA.KEY,{})
+	var outcome:=PINGLIN_WINTER_TEA.apply(record,token,extra,now)
+	if not outcome.get("ok",false):return fail(str(outcome.message))
+	if outcome.get("consume","")==PINGLIN_WINTER_TEA.CONSUME_ITEM:
+		var leaf:String=PINGLIN_WINTER_TEA.CONSUME_ITEM
+		if int(inv.get(leaf,0))<=0:leaf="quality_mist_tea"
+		if int(inv.get(leaf,0))<=0:return fail("背包裡沒有霧竹茶，仍可用桌上的茶葉試泡。")
+		give(inv,leaf,-1)
+	if outcome.get("reward",false):
+		var reward:String=PINGLIN_WINTER_TEA.REWARD
+		if int(inv.get(reward,0))>=1000000000:return fail("背包裡的茶席桌墊已達上限。")
+		give(inv,reward,1)
+		var acquired:Dictionary=player.get("collection_acquired",{})
+		acquired[reward]=true
+		player.collection_acquired=acquired
+	state[PINGLIN_WINTER_TEA.KEY]=outcome.state
+	return ok(str(outcome.message))
+
+func _xingang_tile_day(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String) -> Dictionary:
+	if _region!=XINGANG.REGION or not state.get("picnic",false) or not SALT_PAN.route_open(state,token):
+		return fail("先從東石漁港搭平原公車到新港陶坊。")
+	var now:=float(state.time)
+	var site:Vector2i=XINGANG.SITES.kiln if extra=="claim" and XINGANG_TILE_DAY.calendar(now).phase!="replay" else XINGANG.SITES.bench
+	var position:=Vector2(float(player.x),float(player.y))
+	if site!=at or not position.is_finite() or position.distance_to(Vector2(site)+Vector2(0.5,0.5))>XINGANG.REACH:
+		return fail("請走到拼陶桌或開窯處操作。")
+	var record:Dictionary=state.get(XINGANG_TILE_DAY.KEY,{})
+	var outcome:=XINGANG_TILE_DAY.apply(record,token,extra,now)
+	if not outcome.get("ok",false):return fail(str(outcome.message))
+	if outcome.get("reward",false):
+		var reward:String=XINGANG_TILE_DAY.REWARD
+		if int(inv.get(reward,0))>=1000000000:return fail("背包裡的彩陶牌已達上限。")
+		var design:Array=XINGANG_TILE_DAY.view(record,token,now).get("own_tile",[])
+		if design.size()!=2:return fail("找不到今天做好的彩陶。")
+		player[XINGANG_PLAQUE.FIELD]="%d%d"%[int(design[0]),int(design[1])]
+		give(inv,reward,1)
+		var acquired:Dictionary=player.get("collection_acquired",{})
+		acquired[reward]=true
+		player.collection_acquired=acquired
+	state[XINGANG_TILE_DAY.KEY]=outcome.state
+	return ok(str(outcome.message))
+
+func _qigu_bird_day(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String) -> Dictionary:
+	if _region!=QIGU.REGION or not state.get("picnic",false) or not SALT_PAN.route_open(state,token):
+		return fail("請從北門鹽田搭沿海公車到七股。")
+	var site:Variant=QIGU.SITES.find_key(at)
+	var position:=Vector2(float(player.x),float(player.y))
+	if site==null or not position.is_finite() or position.distance_to(Vector2(at)+Vector2(0.5,0.5))>QIGU.REACH:
+		return fail("再靠近賞鳥臺或解說亭一點。")
+	var now:=float(state.time)
+	var rain:bool=WEATHER.at(now,QIGU.REGION).raining
+	var record:Dictionary=state.get(QIGU_BIRD_DAY.KEY,{})
+	var current:=QIGU_BIRD_DAY.view(record,token,now,rain)
+	if extra=="claim":
+		if site not in ["board","shelter"]:return fail("請到解說牌或觀察棚領紀念。")
+	else:
+		var parts:=extra.split(":")
+		if parts.size()!=3 or parts[0]!="observe" or parts[1] not in ["0","1","2"]:
+			return fail("請從觀察圖選一項觀察結果。")
+		var expected:String="shelter" if current.get("mode","")=="indoor" else "scope"+parts[1]
+		if site!=expected:return fail("請到「%s」旁操作。"%QIGU.LABELS[expected])
+	var outcome:=QIGU_BIRD_DAY.apply(record,token,extra,now,rain)
+	if not outcome.get("ok",false):return fail(str(outcome.message))
+	if outcome.get("reward",false):
+		var reward:String=QIGU_BIRD_DAY.REWARD
+		if int(inv.get(reward,0))>=1000000000:return fail("背包裡的候鳥木牌已達上限。")
+		give(inv,reward,1)
+		var acquired:Dictionary=player.get("collection_acquired",{})
+		acquired[reward]=true
+		player.collection_acquired=acquired
+	state[QIGU_BIRD_DAY.KEY]=outcome.state
+	return ok(str(outcome.message))
+
+func _wangan_star_night(token: String, player: Dictionary, inv: Dictionary, at: Vector2i, extra: String) -> Dictionary:
+	if _region != REGIONS.HOME or not state.get("picnic", false):
+		return fail("完成渡口野餐後，可以到望安南岸觀星。")
+	var target := WANGAN_STAR_NIGHT_VENUE.cell_for(state)
+	var position := Vector2(float(player.x), float(player.y))
+	if target == WANGAN_STAR_NIGHT_VENUE.NONE or at != target or not position.is_finite() or position.distance_to(Vector2(target) + Vector2(0.5, 0.5)) > WANGAN_STAR_NIGHT_VENUE.REACH:
+		return fail("走到南岸觀星站旁再操作。")
+	var record: Variant = state.get(WANGAN_STAR_NIGHT.KEY, {})
+	if not record is Dictionary:
+		return fail("星圖紀錄有誤。")
+	var outcome := WANGAN_STAR_NIGHT.apply(record, token, extra, state.time, WANGAN_STAR_NIGHT_VENUE.raining(state))
+	if not outcome.get("ok", false):
+		return fail(str(outcome.message))
+	state[WANGAN_STAR_NIGHT.KEY] = outcome.state
+	if outcome.get("reward", false):
+		var reward: String = WANGAN_STAR_NIGHT.REWARD
+		inv[reward] = int(inv.get(reward, 0)) + 1
+	return ok(str(outcome.message))
+
+func _wangan_harvest_show(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if not state.get("picnic",false):return fail("完成渡口野餐後，就能參加望安秋收展。")
+	if _region!=REGIONS.HOME or at!=harvest_show_cell(state):return fail("請到渡口的秋收展桌。")
+	var position:=Vector2(float(player.x),float(player.y))
+	if not position.is_finite() or position.distance_to(Vector2(at)+Vector2(0.5,0.5))>WANGAN_HARVEST_REACH:
+		return fail("再靠近展示台一點。")
+	var verb:=extra.get_slice(":",0)
+	var arg:=extra.substr(verb.length()+1) if extra.contains(":") else ""
+	var raw:Variant=state.get(WANGAN_HARVEST_SHOW.KEY,WANGAN_HARVEST_SHOW.fresh())
+	if not raw is Dictionary:return fail("秋收展紀錄有誤。")
+	var record:Dictionary=raw.duplicate(true)
+	var result:=WANGAN_HARVEST_SHOW.apply(record,token,verb,float(state.time),arg)
+	if not result.get("ok",false):return result
+	var display_items:Array=result.get("items",[])
+	if not display_items.is_empty():
+		for item_v:Variant in display_items:
+			if int(inv.get(str(item_v),0))<1:return fail("背包裡沒有「%s」可以展示。"%NAMES.get(str(item_v),str(item_v)))
+	state[WANGAN_HARVEST_SHOW.KEY]=record
+	result.message="展品已登記，手帳新增一張秋收小卡。"
+	return result
+
+func _wangan_seed_fair(player:Dictionary,bag:Dictionary,at:Vector2i,extra:String) -> Dictionary:
+	var fair:=WANGAN_SEED_FAIR
+	if _region!=REGIONS.HOME or not state.get("picnic",false):return fail("先完成望安渡口野餐，再到換苗棚。")
+	var day:=fair.calendar(float(state.time))
+	if day.phase!="open":return fail("雨後換苗市在春 11 日 09:00–18:00 開放。")
+	var parts:=extra.split(":")
+	var verb:=str(parts[0])
+	if (verb=="take" and parts.size()!=1) or (verb=="trade" and parts.size()!=2) or (verb=="return" and parts.size()!=3) or verb not in ["take","trade","return"]:
+		return fail("請選擇交換作物或送還苗牌。")
+	var role:=str(parts[1]) if verb=="return" else "desk"
+	var locations:=fair.sites(state)
+	if not locations.has(role) or at!=locations[role] or Vector2(player.x,player.y).distance_to(Vector2(at)+Vector2(0.5,0.5))>fair.REACH:
+		return fail("請走到對應的換苗桌旁。")
+	var record:=fair.today_record(player,day.year).duplicate()
+	var offer:=fair.program(day.year)
+	var message:=""
+	match verb:
+		"take":
+			if record.taken:return fail("小栗已經把苗牌交給你了。")
+			record.taken=true
+			message="拿到三張苗牌。看看牌面圖案，把牌送回對應的桌子。"
+		"trade":
+			var crop:=str(parts[1])
+			if record.exchanged:return fail("今年的換苗種子已經領過了。")
+			if crop not in fair.held_crops(player,day.year):return fail("請帶一份當屆接受、你也曾經親手收成過的作物。")
+			var seed:String=offer.seed
+			if not ITEM_CATALOG.can_hold(seed,int(bag.get(seed,0))+fair.SEED_COUNT):return fail("背包的種子已達上限。")
+			bag[crop]=int(bag[crop])-1
+			give(bag,seed,fair.SEED_COUNT)
+			record.exchanged=true
+			message="把%s留在交換籃，換到%s ×%d。"%[NAMES[crop],NAMES[seed],fair.SEED_COUNT]
+		"return":
+			var bit:=fair.bit(role)
+			if bit==0 or not record.taken:return fail("先到棚下找小栗拿苗牌。")
+			if (int(record.returned)&bit)!=0:return fail("這張苗牌已經送回去了。")
+			if parts[2]!=role:return fail("這張苗牌是別桌的，看看桌上那盆苗的形狀。")
+			record.returned=int(record.returned)|bit
+			message="把%s掛回去了。"%fair.SIGNS[role].title
+			if record.returned==fair.ALL:
+				var gift:String=offer.helper_seed
+				if not ITEM_CATALOG.can_hold(gift,int(bag.get(gift,0))+fair.SEED_COUNT):return fail("背包放不下答謝的種子。")
+				give(bag,gift,fair.SEED_COUNT)
+				message+="三張都回去了！居民送你%s ×%d。"%[NAMES[gift],fair.SEED_COUNT]
+	player[fair.KEY]=record
+	return ok(message)
+
+func wangan_harvest_show_view(token:String)->Dictionary:
+	var now:=float(state.get("time",0.0))
+	var raw:Variant=state.get(WANGAN_HARVEST_SHOW.KEY,WANGAN_HARVEST_SHOW.fresh())
+	return WANGAN_HARVEST_SHOW.view(raw if raw is Dictionary else {},token,now)
+
+func wangan_harvest_show_exhibit()->Dictionary:
+	var now:=float(state.get("time",0.0))
+	var raw:Variant=state.get(WANGAN_HARVEST_SHOW.KEY,WANGAN_HARVEST_SHOW.fresh())
+	return WANGAN_HARVEST_SHOW.exhibit(raw if raw is Dictionary else {},now,state.players)
+
+func wangan_harvest_host()->Dictionary:
+	if _region!=REGIONS.HOME:return {}
+	if not state.get("picnic",false) or not WANGAN_HARVEST_SHOW.ceremony_open(float(state.time)):return {}
+	var tables:Dictionary={}
+	for row:Dictionary in wangan_harvest_resident_exhibits():
+		if row.has("x"):tables[Vector2i(int(row.x),int(row.y))]=true
+		if row.has("guest"):tables[Vector2i(floori(row.guest.x),floori(row.guest.y))]=true
+	var standable:=func(at:Vector2i)->bool:return not tables.has(at) and _harvest_host_can_stand(at)
+	var host:=WANGAN_HARVEST_HOST.pose(state,standable,_harvest_host_can_cross)
+	if host.is_empty():return {}
+	var position:Vector2=host.position
+	var facing:Vector2i=host.facing
+	return {"x":position.x,"y":position.y,"face_left":facing.x<0,"walking":host.walking,"stage":host.stage}
+
+func _harvest_host_can_stand(at:Vector2i)->bool:
+	var cell_key:=key(at)
+	if state.crops.has(cell_key) or state.roofs.has(cell_key) or state.ground.get(cell_key,{}).get("owner_visit",false):return false
+	return can_stand(WANGAN_HARVEST_HOST.center(at))
+
+func _harvest_host_can_cross(from:Vector2i,to:Vector2i)->bool:
+	return not EDGE_FOOT_SWEEP.blocks_axis(WANGAN_HARVEST_HOST.center(from),WANGAN_HARVEST_HOST.center(to),state.edges,SIZE,INDUSTRY.FOOT_BOX)
+
+static func wangan_harvest_host_position(snapshot:Dictionary)->Vector2:
+	var row:Dictionary=snapshot.get(WANGAN_HARVEST_HOST_POINT,{})
+	return Vector2(float(row.get("x",INF)),float(row.get("y",INF)))
+
+func wangan_harvest_resident_exhibits()->Array[Dictionary]:
+	if _region!=REGIONS.HOME:return []
+	var booths:=WANGAN_HARVEST_RESIDENTS.rows(state)
+	for index in mini(booths.size(),WANGAN_HARVEST_RESIDENT_SITES.size()):
+		for site:Vector2i in WANGAN_HARVEST_RESIDENT_SITES[index]:
+			var site_key:=key(site)
+			if state.objects.has(site_key) or state.ground.has(site_key) or state.forest.has(site_key) or not _harvest_host_can_stand(site):continue
+			booths[index].x=site.x
+			booths[index].y=site.y
+			break
+	var blocked_sites:Dictionary={}
+	for row:Dictionary in booths:
+		if row.has("x"):blocked_sites[Vector2i(int(row.x),int(row.y))]=true
+	var standable:=func(at:Vector2i)->bool:return not blocked_sites.has(at) and _harvest_host_can_stand(at)
+	var minute:=fposmod(float(state.time),1440.0)
+	for index in booths.size():
+		var row:Dictionary=booths[index]
+		if not row.has("guest_id") or not row.has("x"):continue
+		var site:=Vector2i(int(row.x),int(row.y))
+		var pose:=WANGAN_HARVEST_HOST.arrival(site,minute-510.0-float(index)*15.0,standable,_harvest_host_can_cross)
+		if pose.is_empty():continue
+		var feet:Vector2=pose.position
+		var facing:Vector2i=pose.facing
+		row.guest={"x":feet.x,"y":feet.y,"walking":pose.walking,"face_left":facing.x<0}
+		if not pose.walking:blocked_sites[Vector2i(feet.floor())]=true
+	return booths
+
+static func wangan_harvest_resident_points(snapshot:Dictionary)->Dictionary:
+	var points:Dictionary={}
+	for row:Dictionary in snapshot.get(WANGAN_HARVEST_RESIDENTS_KEY,[]):
+		if row.has("x"):points[row.id]=Vector2(float(row.x)+0.5,float(row.y)+0.5)
+		if row.has("guest"):points["harvest_guest:"+str(row.id).get_slice(":",1)]=Vector2(float(row.guest.x),float(row.guest.y))
+	return points
+
+static func wangan_harvest_show_site(snapshot:Dictionary)->bool:
+	if not snapshot.get("picnic",false):return false
+	return str(WANGAN_HARVEST_SHOW.calendar(float(snapshot.get("time",0.0))).phase) in ["open","replay"]
+
+static func harvest_show_cell(snapshot:Dictionary)->Vector2i:
+	return WANGAN_HARVEST_SHOW.venue_cell(snapshot)
+
+func _winter_solstice(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if not state.get("picnic",false):return fail("完成渡口野餐後，就能到共餐桌過冬至。")
+	if _region!=REGIONS.HOME:return fail("紅白圓仔日在望安渡口。")
+	var table:=COMMUNITY.table_cell(state)
+	var parts:=extra.split(":")
+	if parts.size()>2 or (parts.size()==2 and parts[1].is_empty()) or parts[0] not in WINTER_SOLSTICE.ACTIONS:
+		return fail("請重新打開紅白圓仔日。")
+	var now:=float(state.get("time",0.0))
+	var arg:=parts[1] if parts.size()==2 else ""
+	var delivering:=parts[0]=="deliver"
+	if parts[0]=="gift" and WINTER_SOLSTICE.calendar(now).phase=="open":
+		return fail("先到長桌端一碗，再親手交給居民。")
+	if table==COMMUNITY.NO_CELL:return fail("共餐桌還沒準備好。")
+	var target:=table
+	if delivering:
+		if not WINTER_SOLSTICE.RESIDENTS.has(arg):return fail("請選一位要送湯圓的居民。")
+		target=Village.resident_cell(state,arg)
+	if at!=target:return fail("請把湯圓送到居民身邊。" if delivering else "請到渡口共餐桌旁搓圓仔。")
+	var position:=Vector2(float(player.x),float(player.y))
+	var reach:=SOLSTICE_DELIVERY_REACH if delivering else AUTUMN_FEAST.REACH
+	if not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>reach:
+		return fail("再靠近居民一點。" if delivering else "再靠近共餐桌一點。")
+	var raw:Variant=state.get(WINTER_SOLSTICE.KEY,WINTER_SOLSTICE.fresh())
+	if not raw is Dictionary:return fail("紅白圓仔日的紀錄有誤。")
+	var record:Dictionary=raw.duplicate(true)
+	var result:=WINTER_SOLSTICE.apply(record,token,parts[0],now,arg)
+	if not result.get("ok",false):return fail(str(result.get("message","目前無法操作紅白圓仔日。")))
+	if result.get("reward",false):
+		if not ITEM_CATALOG.can_hold(WINTER_SOLSTICE.KEEPSAKE,int(inv.get(WINTER_SOLSTICE.KEEPSAKE,0))+1):
+			return fail("背包放不下花紋湯碗，整理後可再來領取。")
+		give(inv,WINTER_SOLSTICE.KEEPSAKE,1)
+	state[WINTER_SOLSTICE.KEY]=record
+	if delivering:result["delivered"]=arg
+	return result
+
+func _jibei_weir(token:String, person:Dictionary, bag:Dictionary, at:Vector2i, extra:String) -> Dictionary:
+	if _region!=JIBEI_VENUE.REGION:return fail("退潮巡滬日在吉貝。")
+	if not TRANSIT.boat_open(state):return fail("渡口碼頭完成第二階修復後可前往吉貝。")
+	var parts:=extra.split(":",true,1)
+	var kind:=parts[0]
+	var arg:=parts[1] if parts.size()==2 else ""
+	var condition:=JIBEI_VENUE.condition(float(state.time))
+	var model:bool=condition.model
+	var station:=JIBEI_VENUE.action_station(kind,arg,model)
+	if station.is_empty() or (parts.size()!=1 and arg.is_empty()):
+		return fail("請選一個有效的巡滬操作。")
+	var target:Vector2i=JIBEI_VENUE.CELLS[station]
+	var position:=Vector2(float(person.x),float(person.y))
+	if at!=target or not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>JIBEI_VENUE.REACH:
+		return fail("目前潮高或有雨，請回岸邊模型。" if model and kind=="inspect" else "請走近%s。"%JIBEI_VENUE.TITLES[station])
+	var raw:Variant=state.get(JIBEI_WEIR.KEY,JIBEI_WEIR.fresh())
+	if not raw is Dictionary:return fail("吉貝巡滬紀錄有誤。")
+	var record:Dictionary=raw.duplicate(true)
+	var result:=JIBEI_WEIR.apply(record,token,kind,model,arg)
+	if not result.get("ok",false):return result
+	if result.get("reward",false):
+		if not ITEM_CATALOG.can_hold(JIBEI_WEIR.KEEPSAKE,int(bag.get(JIBEI_WEIR.KEEPSAKE,0))+1):
+			return fail("背包放不下小石滬景盤，整理後可以再來領。")
+		give(bag,JIBEI_WEIR.KEEPSAKE,1)
+	state[JIBEI_WEIR.KEY]=record
+	return result
+
+func jibei_weir_view(token:String)->Dictionary:
+	var raw:Variant=state.get(JIBEI_WEIR.KEY,JIBEI_WEIR.fresh())
+	var condition:=JIBEI_VENUE.condition(float(state.time))
+	var result:=JIBEI_WEIR.view(raw if raw is Dictionary else {"invalid":true},token,condition.model)
+	result.merge(condition,true)
+	result["available"]=TRANSIT.boat_open(state)
+	return result
+
+func _dongshi_oyster(token:String, person:Dictionary, bag:Dictionary, at:Vector2i, extra:String) -> Dictionary:
+	var event=DONGSHI_OYSTER
+	if _region!=DONGSHI_HARBOR.REGION:return fail("蚵殼串日在東石漁港。")
+	if not SALT_PAN.route_open(state,token):return fail("先收到北門鹽田的來信，才能參加蚵殼串日。")
+	var parts:=extra.split(":",true,1)
+	var verb:=parts[0]
+	var arg:=parts[1] if parts.size()==2 else ""
+	if verb not in event.VERBS or (parts.size()==2 and arg.is_empty()):return fail("請重新操作蚵殼串。")
+	var station:="shed" if verb in event.SHED_VERBS else "boat"
+	var target:Vector2i=event.SITE_CELLS[station]
+	if at!=target:return fail("請到%s。"%("工作棚" if station=="shed" else "觀景船"))
+	var position:=Vector2(float(person.x),float(person.y))
+	if not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>event.REACH:
+		return fail("再靠近%s一點。"%("工作棚" if station=="shed" else "觀景船"))
+	var raw:Variant=state.get(event.KEY,event.fresh())
+	if not raw is Dictionary:return fail("蚵殼串日的紀錄有誤。")
+	var record:Dictionary=raw.duplicate(true)
+	var now:=float(state.get("time",0.0))
+	var result:Dictionary=event.apply(record,token,verb,now,arg,WEATHER.at(now,DONGSHI_HARBOR.REGION).raining)
+	if not result.get("ok",false):return result
+	if result.get("reward",false):
+		if not ITEM_CATALOG.can_hold(event.KEEPSAKE,int(bag.get(event.KEEPSAKE,0))+1):
+			return fail("背包放不下東石蚵殼吊飾，整理後可以再來領。")
+		give(bag,event.KEEPSAKE,1)
+	state[event.KEY]=record
+	return result
+
+## 本人用的蚵殼串摘要（只在東石送出）；沒有北門來信時所有 can_* 都是 false。
+func dongshi_oyster_view(token:String)->Dictionary:
+	var now:=float(state.get("time",0.0))
+	var raw:Variant=state.get(DONGSHI_OYSTER.KEY,DONGSHI_OYSTER.fresh())
+	var result:=DONGSHI_OYSTER.view(raw if raw is Dictionary else {"invalid":true},token,now,WEATHER.at(now,DONGSHI_HARBOR.REGION).raining)
+	if not SALT_PAN.route_open(state,token):
+		for key:String in ["can_prepare","can_finish","can_claim","can_watch"]:result[key]=false
+	return result
+
+func _flower_parade(token:String, person:Dictionary, bag:Dictionary, at:Vector2i, extra:String) -> Dictionary:
+	if _region!=FLOWER_PARADE_VENUE.REGION:return fail("花車散步日在田尾。")
+	if not FLOWER_PARADE_VENUE.available(state,token):return fail("先完成田尾花圃合作，和星禾回報公共花園。")
+	var parts:=extra.split(":",true,1)
+	var kind:=parts[0]
+	var arg:=parts[1] if parts.size()==2 else ""
+	var station:=FLOWER_PARADE_VENUE.station_at(at)
+	if not FLOWER_PARADE_VENUE.accepts(kind,station) or (parts.size()!=1 and arg.is_empty()):
+		return fail("請到花車散步日對應的站點。")
+	var position:=Vector2(float(person.x),float(person.y))
+	if not position.is_finite() or position.distance_to(Vector2(at)+Vector2(0.5,0.5))>FLOWER_PARADE_VENUE.REACH:
+		return fail("請走近%s。"%FLOWER_PARADE_VENUE.TITLES[station])
+	var raw:Variant=state.get(FLOWER_PARADE.KEY,FLOWER_PARADE.fresh())
+	if not raw is Dictionary:return fail("花車散步日的紀錄有誤。")
+	var record:Dictionary=raw.duplicate(true)
+	var result:=FLOWER_PARADE.apply(record,token,kind,float(state.time),arg)
+	if not result.get("ok",false):return result
+	var cost:Dictionary=result.get("consume",{})
+	for item:String in cost:
+		if int(bag.get(item,0))<int(cost[item]):return fail("背包裡需要一枝%s。"%NAMES.get(item,item))
+	var grants:Dictionary=result.get("grant",{}).duplicate()
+	if result.get("reward",false):grants[FLOWER_PARADE.KEEPSAKE]=1
+	for item:String in grants:
+		if not ITEM_CATALOG.can_hold(item,int(bag.get(item,0))+int(grants[item])):
+			return fail("背包放不下%s，整理後可以再來領。"%NAMES.get(item,item))
+	for item:String in cost:
+		bag[item]=int(bag.get(item,0))-int(cost[item])
+	for item:String in grants:
+		give(bag,item,int(grants[item]))
+	state[FLOWER_PARADE.KEY]=record
+	return result
+
+func flower_parade_view(token:String) -> Dictionary:
+	var raw:Variant=state.get(FLOWER_PARADE.KEY,FLOWER_PARADE.fresh())
+	var result:=FLOWER_PARADE.view(raw if raw is Dictionary else {"invalid":true},token,float(state.time))
+	result["available"]=FLOWER_PARADE_VENUE.available(state,token)
+	return result
+
+func _change_flower_cart(token:String,at:Vector2i,extra:String,distance:float)->Dictionary:
+	var cart:Dictionary=state.objects.get(key(at),{})
+	if not extra.is_empty() or not is_finite(distance) or distance>FLOWER_PARADE_VENUE.REACH or cart.get("type","")!=FLOWER_PARADE.KEEPSAKE:
+		return fail("請走到小花車旁換花。")
+	if cart.get("owner","")!=token:return fail("只有擺放小花車的人可以換花。")
+	var blooms:=FLOWER_PARADE_VENUE.FLOWERS
+	var current:=blooms.find(cart.get("parade_bloom",blooms[0]))
+	var flower:String=blooms[(current+1)%blooms.size()]
+	cart["parade_bloom"]=flower
+	return ok("小花車換上了%s。"%NAMES[flower])
+
+func _tea_exhibit(token:String, person:Dictionary, bag:Dictionary, at:Vector2i, extra:String) -> Dictionary:
+	if not TEA_EXHIBIT_VENUE.available(state,token):return fail("先和茶茶完成陶罐與纖維兩種包裝的比較。")
+	var parts:=extra.split(":",true,1)
+	var kind:=parts[0]
+	var arg:=parts[1] if parts.size()==2 else ""
+	var station:=TEA_EXHIBIT_VENUE.station_at(_region,at)
+	if not TEA_EXHIBIT_VENUE.accepts(kind,station) or (parts.size()!=1 and arg.is_empty()):
+		return fail("請到茶器旅行展對應的工作站。")
+	var position:=Vector2(float(person.x),float(person.y))
+	if not position.is_finite() or position.distance_to(Vector2(at)+Vector2(0.5,0.5))>TEA_EXHIBIT_VENUE.REACH:
+		return fail("請走近%s。"%TEA_EXHIBIT_VENUE.TITLES[station])
+	var raw:Variant=state.get(TEA_EXHIBIT.KEY,TEA_EXHIBIT.fresh())
+	if not raw is Dictionary:return fail("茶器旅行展的紀錄有誤。")
+	var record:Dictionary=raw.duplicate(true)
+	var result:=TEA_EXHIBIT.apply(record,token,kind,float(state.time),arg)
+	if not result.get("ok",false):return result
+	var cost:Dictionary=result.get("consume",{})
+	for item:String in cost:
+		if int(bag.get(item,0))<int(cost[item]):
+			return fail("背包裡需要一份%s。"%NAMES.get(item,item))
+	if result.get("reward",false) and not ITEM_CATALOG.can_hold(TEA_EXHIBIT.KEEPSAKE,int(bag.get(TEA_EXHIBIT.KEEPSAKE,0))+1):
+		return fail("背包放不下雙色茶杯，整理後可再來領取。")
+	for item:String in cost:
+		bag[item]=int(bag.get(item,0))-int(cost[item])
+	if result.get("reward",false):
+		give(bag,TEA_EXHIBIT.KEEPSAKE,1)
+	state[TEA_EXHIBIT.KEY]=record
+	return result
+
+func tea_exhibit_view(token:String) -> Dictionary:
+	var raw:Variant=state.get(TEA_EXHIBIT.KEY,TEA_EXHIBIT.fresh())
+	var result:=TEA_EXHIBIT.view(raw if raw is Dictionary else {"invalid":true},token,float(state.time))
+	result["available"]=TEA_EXHIBIT_VENUE.available(state,token)
+	return result
+
+func _mine_lantern(token:String, person:Dictionary, bag:Dictionary, at:Vector2i, extra:String) -> Dictionary:
+	if _region!=REGIONS.JINGUASHI:return fail("山城礦燈夜在金瓜石。")
+	if not MINE_LANTERN_VENUE.available(state,token):return fail("先幫合作礦場送完一車礦料。")
+	var parts:=extra.split(":",true,1)
+	var kind:=parts[0]
+	var arg:=parts[1] if parts.size()==2 else ""
+	var station:=MINE_LANTERN_VENUE.station(kind,arg)
+	if station.is_empty() or (parts.size()!=1 and arg.is_empty()):
+		return fail("請選擇一個有效的礦燈夜操作。")
+	var target:Vector2i=MINE_LANTERN_VENUE.CELLS[station]
+	var position:=Vector2(float(person.x),float(person.y))
+	if at!=target or not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>MINE_LANTERN_VENUE.REACH:
+		return fail("請走近%s。"%MINE_LANTERN_VENUE.TITLES[station])
+	var raw:Variant=state.get(MINE_LANTERN.KEY,MINE_LANTERN.fresh())
+	if not raw is Dictionary:return fail("礦燈夜的紀錄有誤。")
+	var record:Dictionary=raw.duplicate(true)
+	var result:=MINE_LANTERN.apply(record,token,kind,float(state.time),arg)
+	if not result.get("ok",false):return result
+	if result.get("reward",false):
+		if not ITEM_CATALOG.can_hold(MINE_LANTERN.KEEPSAKE,int(bag.get(MINE_LANTERN.KEEPSAKE,0))+1):
+			return fail("背包放不下桌上礦燈，整理後可以再來領。")
+		give(bag,MINE_LANTERN.KEEPSAKE,1)
+	state[MINE_LANTERN.KEY]=record
+	return result
+
+func mine_lantern_view(token:String) -> Dictionary:
+	var raw:Variant=state.get(MINE_LANTERN.KEY,MINE_LANTERN.fresh())
+	var result:=MINE_LANTERN.view(raw if raw is Dictionary else {"invalid":true},token,float(state.time))
+	result["available"]=MINE_LANTERN_VENUE.available(state,token)
+	return result
+
+func _madou_supply(token:String,player:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=MADOU.REGION or not SALT_PAN.route_open(state,token):
+		return fail("先從北門搭車到麻豆柚園。")
+	var split := extra.split(":",true,1)
+	var verb := split[0]
+	var arg := split[1] if split.size()==2 else ""
+	var site := ""
+	match verb:
+		"pick":
+			if arg not in ["0","1","2","3","4","5"]:return fail("請選這一排的文旦。")
+			site = ["tree_a","tree_b","tree_c"][int(arg)/2]
+		"pack":
+			site = "pack"
+		"dispatch":
+			site = "dock"
+	if site.is_empty():return fail("請選擇要做的工作。")
+	var cell:Vector2i=MADOU.SITES[site]
+	var pos:=Vector2(float(player.x),float(player.y))
+	if at!=cell or not pos.is_finite() or pos.distance_to(Vector2(cell)+Vector2(0.5,0.5))>MADOU.REACH:
+		return fail("請走到%s旁，再開始。"%MADOU.LABELS[site])
+	var result:=MADOU_SUPPLY.apply(state.get(MADOU_SUPPLY.KEY,{}),verb,arg,float(state.time))
+	if not result.ok:return fail(str(result.message))
+	state[MADOU_SUPPLY.KEY]=result.state
+	return ok(str(result.message))
+
+func _xinpu_day(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=XINPU_DAY.REGION or not TRANSIT.tea_unlocked(state):
+		return fail("先從南寮搭車到新埔曬場。")
+	var verb:=extra.get_slice(":",0)
+	var site:=XINPU_DAY.site_of(verb)
+	var target:Vector2i=XINPU_DAY.SITE_CELLS.get(site,Vector2i(-1,-1))
+	var position:=Vector2(float(player.x),float(player.y))
+	if target.x<0 or at!=target or not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>XINPU_DAY.REACH:
+		return fail("走近要操作的曬場站點。")
+	var now:=float(state.time)
+	var rainy:bool=WEATHER.at(now,XINPU_DAY.REGION).raining
+	var arg:=extra.substr(verb.length()+1) if extra.contains(":") else ""
+	if verb=="dry" and not arg.contains(":"):return fail("先選東、南或西側的曬架。")
+	var raw:Dictionary=state.get(XINPU_DAY.KEY,{})
+	var outcome:=XINPU_DAY.apply(raw,token,verb,arg,now,rainy)
+	if not outcome.ok:return fail(str(outcome.message))
+	if outcome.get("reward",false):
+		var reward:String=XINPU_DAY.REWARD
+		if int(inv.get(reward,0))>=1000000000:return fail("背包裡的新埔小柿籃已達上限。")
+		give(inv,reward,1)
+		var acquired:Dictionary=player.get("collection_acquired",{})
+		acquired[reward]=true
+		player.collection_acquired=acquired
+	state[XINPU_DAY.KEY]=outcome.state
+	return ok(str(outcome.message))
+
+func _yuanli_day(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=YUANLI_DAY.REGION or not TRANSIT.tea_unlocked(state) or not state.get("picnic",false):
+		return fail("先從南寮搭海線公車到苑裡。")
+	var verb:=extra.get_slice(":",0)
+	var site:=YUANLI_DAY.site_of(verb)
+	var target:Vector2i=YUANLI_DAY.SITE_CELLS.get(site,Vector2i(-1,-1))
+	var position:=Vector2(float(player.x),float(player.y))
+	if target.x<0 or at!=target or not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>YUANLI_DAY.REACH:
+		return fail("走近要操作的編席站點。")
+	var now:=float(state.time)
+	var arg:=extra.substr(verb.length()+1) if extra.contains(":") else ""
+	var raw:Dictionary=state.get(YUANLI_DAY.KEY,{})
+	var outcome:=YUANLI_DAY.apply(raw,token,verb,arg,now)
+	if not outcome.ok:return fail(str(outcome.message))
+	if outcome.get("reward",false):
+		var reward:String=YUANLI_DAY.REWARD
+		if not ITEM_CATALOG.can_hold(reward,int(inv.get(reward,0))+1):return fail("背包放不下苑裡藺草杯墊，整理背包後再回掛席架領卡。")
+		give(inv,reward,1)
+		var acquired:Dictionary=player.get("collection_acquired",{})
+		acquired[reward]=true
+		player.collection_acquired=acquired
+	state[YUANLI_DAY.KEY]=outcome.state
+	return ok(str(outcome.message))
+
+func _magong_fireworks(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=MAGONG_FIREWORKS.REGION or not state.get("picnic",false):
+		return fail("先從望安渡口搭交通船到馬公港邊。")
+	if extra.begins_with(MAGONG_FIREWORKS.BUY_PREFIX):return _magong_stall_buy(player,inv,at,extra)
+	var parts:=extra.split(":",true,2)
+	var verb:=parts[0]
+	var position:=Vector2(float(player.x),float(player.y))
+	if not MAGONG_FIREWORKS.VERBS.has(verb) or parts.size()<2:return fail("請重新選擇要做的事。")
+	var arg:=parts[1]
+	if verb=="light":
+		var target:Vector2i=MAGONG_FIREWORKS.SITE_CELLS.get(arg,Vector2i(-1,-1))
+		if not MAGONG_FIREWORKS.SITES.has(arg) or parts.size()<3:return fail("請重新選擇要做的事。")
+		if at!=target or not MAGONG_FIREWORKS.in_reach(position,target,MAGONG_FIREWORKS.REACH):return fail("走近燈架或岸邊觀景處。")
+		arg=arg+":"+parts[2]
+	else:
+		var spot:Vector2i=MAGONG_FIREWORKS.WATCH_SPOTS.get(arg,Vector2i(-1,-1))
+		if not MAGONG_FIREWORKS.WATCH_SPOTS.has(arg) or at!=spot or not MAGONG_FIREWORKS.in_reach(position,spot,MAGONG_FIREWORKS.WATCH_REACH):return fail("走近燈架或岸邊觀景處。")
+	var now:=float(state.time)
+	var raw:Dictionary=state.get(MAGONG_FIREWORKS.KEY,{})
+	var outcome:=MAGONG_FIREWORKS.apply(raw,token,verb,arg,now)
+	var result:=ok(str(outcome.message)) if outcome.ok else fail(str(outcome.message))
+	result["event"]=str(outcome.get("event",""))
+	if not outcome.ok:return result
+	if outcome.get("reward",false):
+		var reward:String=MAGONG_FIREWORKS.REWARD
+		if not ITEM_CATALOG.can_hold(reward,int(inv.get(reward,0))+1):
+			var denied:=fail("背包放不下港灣小燈，整理背包後再回岸邊。")
+			denied["event"]="hint"
+			return denied
+		give(inv,reward,1)
+		var acquired:Dictionary=player.get("collection_acquired",{})
+		acquired[reward]=true
+		player.collection_acquired=acquired
+	state[MAGONG_FIREWORKS.KEY]=outcome.state
+	return result
+
+## 馬公黃昏小攤購買（extra "buy:<id>"）。全部檢查通過才同時扣鈴幣、發一件；失敗什麼都不變，不碰花火紀錄。
+func _magong_stall_buy(player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	var id:String=MAGONG_FIREWORKS.buy_id(extra)
+	var denied:Dictionary
+	if id.is_empty():
+		denied=fail(MAGONG_FIREWORKS.STALL_UNKNOWN)
+		denied["event"]=""
+		return denied
+	var cell:Vector2i=MAGONG_FIREWORKS.stall_cell(id)
+	var px:=float(player.get("x",0.0))
+	var py:=float(player.get("y",0.0))
+	if at!=cell or not is_finite(px) or not is_finite(py) or Vector2(px,py).distance_to(Vector2(cell)+Vector2(0.5,0.5))>MAGONG_FIREWORKS.STALL_REACH:
+		denied=fail(MAGONG_FIREWORKS.STALL_FAR)
+		denied["event"]="hint"
+		return denied
+	if not MAGONG_FIREWORKS.stalls_open(float(state.get("time",0.0))):
+		denied=fail(MAGONG_FIREWORKS.STALL_CLOSED)
+		denied["event"]="hint"
+		return denied
+	var offer:Dictionary=MAGONG_FIREWORKS.stall_offer(id,1)
+	var item:String=str(offer["item"])
+	var price:int=int(offer["price"])
+	var coins:Variant=player.get("coins",0)
+	if not (coins is int or coins is float) or int(coins)<price:
+		denied=fail("鈴幣不夠，這件要 %d 鈴幣。"%price)
+		denied["event"]="hint"
+		return denied
+	if not ITEM_CATALOG.can_hold(item,int(inv.get(item,0))+1):
+		denied=fail("背包放不下%s了。"%str(NAMES.get(item,item)))
+		denied["event"]="hint"
+		return denied
+	player.coins=int(coins)-price
+	give(inv,item,1)
+	var done:=ok("向%s買下「%s」，付了 %d 鈴幣。"%[str(offer["vendor"]),str(NAMES.get(item,item)),price])
+	done["event"]="buy"
+	return done
+
+static func _haikou_seat(player:Dictionary) -> bool:
+	return player.get("region")==HAIKOU_WIND.REGION and HAIKOU_WIND.is_seat(str(player.get(RESIDENT_GOALS.MASTER_BENCH_SEAT,{}).get("cell","")))
+
+func _haikou_wind(token:String,player:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=HAIKOU_WIND.REGION or not state.get("picnic",false) or not SALT_PAN.route_open(state,token):
+		return fail("先從東港搭海線公車到車城海口。")
+	var now:=float(state.time)
+	var position:=Vector2(float(player.x),float(player.y))
+	if extra=="stand":
+		if not _haikou_seat(player) or player[RESIDENT_GOALS.MASTER_BENCH_SEAT].cell!=key(at):return fail("你目前沒有坐在海堤觀景座。")
+		player.erase(RESIDENT_GOALS.MASTER_BENCH_SEAT)
+		return ok("你從海堤觀景座起身了。")
+	if extra=="sit":
+		if not HAIKOU_WIND.seat_open(now):return fail("海堤觀景座在冬 2 日 09:00–21:00、冬 3 日 09:00–17:00 開放。")
+		if not HAIKOU_WIND.is_seat(key(at)) or not position.is_finite() or position.distance_to(Vector2(at)+Vector2(0.5,0.5))>HAIKOU_WIND.REACH:
+			return fail("請走到海堤旁的觀景座。")
+		return _claim_seat(token,player,{"cell":key(at),"side":0},"在海堤坐坐，聽風聲裡的風鈴。移動或再按互動鍵可起身。")
+	var parts:=extra.split(":",true,2)
+	var verb:=parts[0]
+	if not HAIKOU_WIND.VERBS.has(verb) or parts.size()<2 or not HAIKOU_WIND.SITES.has(parts[1]):return fail("請重新選擇要做的事。")
+	var site:=parts[1]
+	var arg:=parts[2] if parts.size()>2 else ""
+	var target:Vector2i=HAIKOU_WIND.SITE_CELLS[site]
+	if at!=target or not HAIKOU_WIND.in_reach(position,site):return fail("走近要操作的風旗站。")
+	var raw:Dictionary=state.get(HAIKOU_WIND.KEY,{})
+	var outcome:=HAIKOU_WIND.apply(raw,token,verb,site,arg,now)
+	var result:=ok(str(outcome.message)) if outcome.ok else fail(str(outcome.message))
+	result["event"]=str(outcome.get("event",""))
+	result["completed"]=bool(outcome.get("completed",false))
+	if not outcome.ok:return result
+	if HAIKOU_WIND.is_festival(HAIKOU_WIND.calendar(now).phase):state[HAIKOU_WIND.KEY]=outcome.state
+	return result
+
+func _donggang_shipwright(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=DONGGANG_SHIPWRIGHT.REGION or not state.get("picnic",false) or not SALT_PAN.route_open(state,token):
+		return fail("先從美濃搭平原接駁到東港工坊。")
+	var verb:=extra.get_slice(":",0)
+	var site:=DONGGANG_SHIPWRIGHT.site_for(verb)
+	var target:Vector2i=DONGGANG_SHIPWRIGHT.SITE_CELLS.get(site,Vector2i(-1,-1))
+	var position:=Vector2(float(player.x),float(player.y))
+	if target.x<0 or at!=target or not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>DONGGANG_SHIPWRIGHT.REACH:
+		return fail("走近工坊裡對應的桌台再操作。")
+	var arg:=extra.substr(verb.length()+1) if extra.contains(":") else ""
+	var raw:Variant=state.get(DONGGANG_SHIPWRIGHT.KEY,{})
+	var outcome:=DONGGANG_SHIPWRIGHT.apply(raw,token,verb,arg,float(state.time))
+	if not outcome.ok:return fail(str(outcome.message))
+	if outcome.get("reward",false):
+		var item:String=DONGGANG_SHIPWRIGHT.REWARD
+		if not ITEM_CATALOG.can_hold(item,int(inv.get(item,0))+1):return fail("背包放不下東港木造小船。")
+		give(inv,item,1)
+		var acquired:Dictionary=player.get("collection_acquired",{})
+		acquired[item]=true
+		player.collection_acquired=acquired
+	state[DONGGANG_SHIPWRIGHT.KEY]=outcome.state
+	return ok(str(outcome.message))
+
+func _meinong_day(token:String,player:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=MEINONG_FARM.REGION or not SALT_PAN.route_open(state,token):
+		return fail("先到美濃農庄參加冬田白玉日。")
+	var parts := extra.split(":",true,1)
+	var verb := parts[0]
+	var arg := parts[1] if parts.size()==2 else ""
+	var site := ""
+	match verb:
+		"pull":
+			if arg not in ["0","1","2","3","4","5"]:return fail("請選要拔的蘿蔔。")
+			site = "patch_a" if int(arg)<3 else "patch_b"
+		"sort","sort_shared":
+			site = "sort"
+		"deliver":
+			if arg not in ["soup","dry"]:return fail("請選擇湯灶或曬棚。")
+			site = arg
+		"taste":
+			site = "soup"
+		"claim":
+			site = "dry" if at==MEINONG_FARM.SITES.dry else "soup"
+	if site.is_empty():return fail("請先選要做的工作。")
+	var target:Vector2i = MEINONG_FARM.SITES[site]
+	var pos := Vector2(float(player.x),float(player.y))
+	if target!=at or not pos.is_finite() or pos.distance_to(Vector2(target)+Vector2(0.5,0.5))>MEINONG_FARM.REACH:
+		return fail("走到%s旁，再動手吧。"%MEINONG_FARM.LABELS[site])
+	if verb=="taste":
+		var meal := MEINONG_DAY.view(state.get(MEINONG_DAY.KEY,{}),token,float(state.time))
+		if not arg.is_empty() or not meal.meal:return fail("湯還沒上桌，稍後再來。")
+		if int(player.get("meinong_meal_year",-1))==int(meal.year):return fail("你已經喝過今年的白玉蘿蔔湯了。")
+		player.meinong_meal_year=int(meal.year)
+		var restored:=MEAL_BUFF.restore(player,20)
+		return ok("和大家喝了一碗白玉蘿蔔湯。探索體力恢復 %d。"%restored)
+	var result := MEINONG_DAY.apply(state.get(MEINONG_DAY.KEY,{}),token,verb,arg,float(state.time))
+	if not result.ok:return fail(str(result.message))
+	state[MEINONG_DAY.KEY]=result.state
+	if verb=="claim" and not has_recipe(player,MEINONG_DISH):
+		player[MEINONG_RECIPE_FLAG]=true
+		return ok("學會了美濃蘿蔔乾。回家可用小石灶，以蘿蔔和海鹽製作。")
+	return ok(str(result.message))
+
+static func nanliao_kite_weather(now: float) -> String:
+	return "rain" if WEATHER.rains(WEATHER.day_index(now),NANLIAO_HARBOR.REGION) else "fine"
+
+static func nanliao_flight(raw: Dictionary, now: float) -> Dictionary:
+	var start := float(raw.get("start",-INF))
+	if not is_finite(start) or now < start or now >= start + 5.0:return {}
+	return raw.duplicate()
+
+static func nanliao_relay(now: float) -> float:
+	var elapsed := fposmod(now,WEATHER.DAY_SECONDS)-NANLIAO_KITE.SHOW_MINUTE
+	if NANLIAO_KITE.calendar(now).phase!="open" or nanliao_kite_weather(now)=="rain" or elapsed<0.0 or elapsed>=12.0:return -1.0
+	return elapsed
+
+func _nanliao_kite(player: Dictionary, bag: Dictionary, at: Vector2i, extra: String) -> Dictionary:
+	if _region!=NANLIAO_HARBOR.REGION or not TRANSIT.tea_unlocked(state):
+		return fail("先搭車去南寮漁港，再找風箏攤。")
+	var args := extra.split(":",true,1)
+	var verb := args[0]
+	if verb not in ["choose","launch","indoor"] or (args.size()==2) != (verb=="choose"):
+		return fail("請選圖樣、到草地放線，或在室內彩繪。")
+	var site: Vector2i = NANLIAO_HARBOR.SITES.field if verb=="launch" else NANLIAO_HARBOR.SITES.craft
+	var pos := Vector2(float(player.x),float(player.y))
+	if at!=site or not pos.is_finite() or pos.distance_squared_to(Vector2(site)+Vector2(0.5,0.5))>NANLIAO_HARBOR.REACH*NANLIAO_HARBOR.REACH:
+		return fail("請走到風箏攤或草地旁再操作。")
+	var raw: Variant = player.get(NANLIAO_KITE.KEY,{})
+	if not raw is Dictionary:return fail("風箏日的紀錄無法讀取。")
+	var now := float(state.time)
+	var result := NANLIAO_KITE.apply(raw,verb,args[1] if args.size()==2 else "",now,nanliao_kite_weather(now))
+	if not result.ok:return fail(str(result.message))
+	var reward: bool = verb!="choose" and raw.get("history",[]).is_empty()
+	var charm := NANLIAO_KITE_ART.CHARM
+	if reward and not ITEM_CATALOG.can_hold(charm,int(bag.get(charm,0))+1):
+		return fail("背包放不下風箏掛飾，先留一點空間。")
+	if verb=="launch":
+		if not nanliao_flight(state.get("nanliao_kite_flight",{}),now).is_empty():
+			return fail("前一位的風箏還在飛，等一下再放線。")
+		state.nanliao_kite_flight={"start":now,"pattern":str(result.state.pattern)}
+	player[NANLIAO_KITE.KEY]=result.state
+	if reward:
+		give(bag,charm,1)
+		return ok(str(result.message)+"第一次參加，帶一份%s回家吧。"%NANLIAO_KITE_ART.CHARM_NAME)
+	return ok(str(result.message))
+
+static func _nanliao_watch_seat(player:Dictionary) -> bool:
+	return player.get("region")==NANLIAO_TIDE.REGION and NANLIAO_TIDE.WATCH_SEATS.has(player.get(RESIDENT_GOALS.MASTER_BENCH_SEAT,{}).get("cell",""))
+
+func _nanliao_tide_fair(token:String,player:Dictionary,bag:Dictionary,at:Vector2i,extra:String) -> Dictionary:
+	var fair:=NANLIAO_TIDE
+	if _region!=fair.REGION or not TRANSIT.tea_unlocked(state) or not state.get("picnic",false):
+		return fail("搭車到南寮漁港，再找暮潮釣會的借竿桌。")
+	var now:=float(state.time)
+	var annual:=fair.calendar(now)
+	if extra=="stand":
+		if not _nanliao_watch_seat(player) or player[RESIDENT_GOALS.MASTER_BENCH_SEAT].cell!=key(at):return fail("你目前沒有坐在觀燈席。")
+		player.erase(RESIDENT_GOALS.MASTER_BENCH_SEAT)
+		return ok("你從觀燈席起身了。")
+	if extra=="sit":
+		if annual.phase!="open":return fail("觀燈席在秋 1 日 09:00–21:00 開放。")
+		if not fair.WATCH_SEATS.has(key(at)) or Vector2(player.x,player.y).distance_to(Vector2(at)+Vector2(0.5,0.5))>NANLIAO_HARBOR.REACH:
+			return fail("請走到棧橋旁的觀燈席。")
+		return _claim_seat(token,player,{"cell":key(at),"side":0},"在海邊坐坐。18:30 魚燈依序點亮，移動或再按互動鍵可起身。")
+	if at!=fair.BOARD or Vector2(player.x,player.y).distance_to(Vector2(fair.BOARD)+Vector2(0.5,0.5))>NANLIAO_HARBOR.REACH:
+		return fail("請到港邊借竿桌旁操作。")
+	var record:Dictionary=player.get(fair.KEY,{"joined_year":annual.year,"claimed":false,"prints":[]})
+	if extra=="join":
+		if annual.phase!="open":return fail("秋 1 日 09:00 起可借竿。")
+		if player.has(fair.KEY) and fair.enrolled(record,annual.year):return fail("今年的釣竿已借好了。")
+		if player.has("fishing"):return fail("收回手上的釣線，再借節慶釣竿。")
+		record.joined_year=annual.year
+		player[fair.KEY]=record
+		return ok("借到暮潮釣竿。"+fair.RETURN_LATER)
+	if extra!="claim":return fail("請先借竿，或來領魚燈。")
+	if record.prints.is_empty():return fail("先釣到一尾當年的目標魚，留下魚拓。")
+	if record.claimed:return fail("魚燈已經領過了。")
+	var reward:String=fair.REWARD
+	if not ITEM_CATALOG.can_hold(reward,int(bag.get(reward,0))+1):return fail("背包放不下魚燈。")
+	record.claimed=true
+	give(bag,reward,1)
+	var acquired:Dictionary=player.get("collection_acquired",{})
+	acquired[reward]=true
+	player.collection_acquired=acquired
+	return ok("阿潮把魚燈交給你，可以帶回家擺放。")
+
+func _pingxi_wish(player: Dictionary, bag: Dictionary, at: Vector2i, extra: String) -> Dictionary:
+	if _region != PINGXI_STREET.REGION or not state.get("picnic", false):
+		return fail("先搭支線到十分，才能參加寄願夜。")
+	var input := extra.split(":", true, 1)
+	var verb := input[0]
+	if verb not in ["paint","release"] or (verb=="paint" and input.size()!=2) or (verb=="release" and input.size()!=1):
+		return fail("請選紙燈圖樣，或到廣場放燈。")
+	var site: Vector2i = PINGXI_STREET.SITES.paper if verb == "paint" else PINGXI_STREET.SITES.square
+	var position := Vector2(float(player.x), float(player.y))
+	if at != site or not position.is_finite() or position.distance_squared_to(Vector2(site) + Vector2(0.5, 0.5)) > PINGXI_STREET.REACH * PINGXI_STREET.REACH:
+		return fail("請走到紙燈舖或放燈廣場旁。")
+	var raw: Variant = player.get(PINGXI_WISH.KEY, {})
+	if not raw is Dictionary:return fail("寄願夜的紀錄無法讀取。")
+	var result := PINGXI_WISH.apply(raw, verb, input[1] if input.size()==2 else "", float(state.time))
+	if not result.ok:return fail(str(result.message))
+	if result.reward:
+		var lamp := PINGXI_WISH.LAMP
+		if not ITEM_CATALOG.can_hold(lamp, int(bag.get(lamp, 0))+1):
+			return fail("背包放不下十分紙燈，留一格空間再來放燈。")
+		give(bag,lamp,1)
+	player[PINGXI_WISH.KEY] = result.state
+	return ok(str(result.message))
+
+func xinshe_workshop_unlocked(token: String) -> bool:
+	var record: Dictionary = state.get(XINSHE_FAIR.KEY, {}).get(token, {})
+	return not record.get("history", []).is_empty()
+
+static func xinshe_workshop_points(snapshot: Dictionary) -> Dictionary:
+	if snapshot.get("region_id") != XINSHE_MARKET.REGION or not snapshot.get(XINSHE_MUSHROOM_WORKSHOP.VIEW_KEY, {}).get("accepted", false):
+		return {}
+	return {"xinshe_workshop:bed": XINSHE_MUSHROOM_WORKSHOP.SITES.bed, "xinshe_workshop:rack": XINSHE_MUSHROOM_WORKSHOP.SITES.rack}
+
+func _xinshe_workshop(token: String, player: Dictionary, bag: Dictionary, at: Vector2i, verb: String) -> Dictionary:
+	var workshop := XINSHE_MUSHROOM_WORKSHOP
+	if _region != XINSHE_MARKET.REGION or not FLOWER_NURSERY.route_open(state, token):
+		return fail("先搭車到新社，才能找菇農。")
+	if not workshop.VERB_SITE.has(verb):
+		return fail("請從香菇工坊選擇操作。")
+	var target: Vector2i = workshop.SITES[workshop.VERB_SITE[verb]]
+	var position := Vector2(float(player.x), float(player.y))
+	if at != target or not position.is_finite() or position.distance_to(Vector2(target) + Vector2(0.5, 0.5)) > XINSHE_FAIR_VENUE.REACH:
+		return fail("請走到對應的香菇工坊站點旁。")
+	var raw: Variant = player.get(workshop.KEY, {})
+	if not raw is Dictionary:
+		return fail("香菇工坊紀錄無法讀取。")
+	var result := workshop.apply(raw, xinshe_workshop_unlocked(token), bag, verb, float(state.time))
+	if not result.ok:
+		return fail(str(result.message))
+	for item: String in result.delta:
+		give(bag, item, int(result.delta[item]))
+	player[workshop.KEY] = result.state
+	return ok(str(result.message))
+
+func _xinshe_fair(token: String, player: Dictionary, at: Vector2i, extra: String) -> Dictionary:
+	if _region != XINSHE_MARKET.REGION or not FLOWER_NURSERY.route_open(state, token):
+		return fail("請先搭車到新社山城。")
+	var args := extra.split(":", true, 1)
+	var verb := args[0]
+	var arg := args[1] if args.size() == 2 else ""
+	var site := arg.get_slice(":", 0) if verb == "pick" else "basket"
+	if (verb == "pick" and site not in ["mushrooms", "fruit", "flowers"]) or (verb != "pick" and (verb != "submit" or not arg.is_empty())):
+		return fail("請到風土籃的攤位選樣或到展桌交籃。")
+	var target := XINSHE_FAIR_VENUE.cell_for(site)
+	var position := Vector2(float(player.x), float(player.y))
+	if target != at or not position.is_finite() or position.distance_to(Vector2(target) + Vector2(0.5, 0.5)) > XINSHE_FAIR_VENUE.REACH:
+		return fail("請走到對應的攤位或展桌旁。")
+	var records: Variant = state.get(XINSHE_FAIR.KEY, {})
+	if not records is Dictionary:
+		return fail("風土籃的紀錄無法讀取。")
+	var raw: Variant = records.get(token, {})
+	if not raw is Dictionary:
+		return fail("風土籃的紀錄無法讀取。")
+	var result := XINSHE_FAIR.apply(raw, token, verb, arg, float(state.get("time", 0.0)))
+	if not result.ok:
+		return fail(str(result.message))
+	records[token] = result.state
+	state[XINSHE_FAIR.KEY] = records
+	return ok(str(result.message))
+
+func _beimen_tasting(token: String, player: Dictionary, bag: Dictionary, at: Vector2i, extra: String) -> Dictionary:
+	if _region != SALT_PAN.REGION or not SALT_PAN.route_open(state, token):
+		return fail("先收到鹽田來信，再到北門參加交換桌。")
+	var args := extra.split(":", false, 1)
+	if args.is_empty() or args[0] not in ["choose", "shape", "wrap", "exchange"]:
+		return fail("請從試吃桌選一份點心。")
+	var now := float(state.get("time", 0.0))
+	var site := "exchange" if args[0] == "exchange" else "craft"
+	var sites := BEIMEN_TASTING_VENUE.sites(now)
+	if not sites.has(site):
+		return fail("鹹甜交換桌現在沒有開放。")
+	var target: Vector2i = sites[site]
+	var position := Vector2(float(player.x), float(player.y))
+	if target != at or not position.is_finite() or position.distance_to(Vector2(target) + Vector2(0.5, 0.5)) > BEIMEN_TASTING_VENUE.REACH:
+		return fail("請走到%s旁再操作。" % BEIMEN_TASTING_VENUE.LABELS[site])
+	var raw: Variant = state.get(BEIMEN_TASTING.KEY, {})
+	if not raw is Dictionary:
+		return fail("交換桌的紀錄無法讀取。")
+	var arg := args[1] if args.size() == 2 else ""
+	var result := BEIMEN_TASTING.apply(raw, token, args[0], now, arg, int(bag.get("sea_salt", 0)))
+	if not result.ok:
+		return fail(str(result.message))
+	var pack := BEIMEN_TASTING_VENUE.TASTING_PACK
+	if result.get("reward", false) and not ITEM_CATALOG.can_hold(pack, int(bag.get(pack, 0)) + 1):
+		return fail("背包放不下北門試吃包。整理後可以再交換。")
+	var salt := int(result.get("use_salt", 0))
+	if salt > 0:
+		give(bag, "sea_salt", -salt)
+	if result.get("reward", false):
+		give(bag, pack, 1)
+	state[BEIMEN_TASTING.KEY] = result.state
+	return ok(str(result.message))
+
+func beimen_tasting_view(token: String) -> Dictionary:
+	var raw: Variant = state.get(BEIMEN_TASTING.KEY, {})
+	var now := float(state.get("time", 0.0))
+	var bag: Dictionary = state.get("players", {}).get(token, {}).get("inventory", {})
+	var result := BEIMEN_TASTING.view(raw if raw is Dictionary else {}, token, now, int(bag.get("sea_salt", 0)))
+	result.available = SALT_PAN.route_open(state, token)
+	result.can_perform = result.available and result.phase == "open" and fposmod(now, WEATHER.DAY_SECONDS) >= BEIMEN_TASTING_VENUE.SHOW_MINUTE
+	return result
+
+func _salt_mirror(token:String, player:Dictionary, inv:Dictionary, at:Vector2i, extra:String) -> Dictionary:
+	if _region != SALT_PAN.REGION:
+		return fail("鹽田鏡夜在北門。")
+	if not SALT_MIRROR_VENUE.enough_experience(state,token):
+		return fail("先跟阿曬學著親手收一次鹽。")
+	var parts := extra.split(":", true, 1)
+	var kind := parts[0]
+	var arg := parts[1] if parts.size()==2 else ""
+	if kind not in SALT_MIRROR.ACTIONS or (kind!="adjust" and parts.size()!=1):
+		return fail("請重新打開鹽田鏡夜。")
+	var now := float(state.time)
+	var model := SALT_PAN.raining(now)
+	var target := SALT_MIRROR_VENUE.SHED
+	if kind=="adjust":
+		var pool_id := arg.get_slice(":",0)
+		if pool_id not in ["0","1","2"] or arg.get_slice_count(":")!=2 or arg.get_slice(":",1) not in ["up","down"]:
+			return fail("請選一座鏡池和調水方向。")
+		if not model:
+			target=SALT_MIRROR_VENUE.POOLS[int(pool_id)]
+	var position := Vector2(float(player.x),float(player.y))
+	if at!=target or not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>SALT_MIRROR_VENUE.REACH:
+		return fail("再靠近阿曬一點。" if target==SALT_MIRROR_VENUE.SHED else "請走到對應的鏡池水閘。")
+	var raw:Variant = state.get(SALT_MIRROR.KEY,SALT_MIRROR.fresh())
+	if not raw is Dictionary:
+		return fail("鹽田鏡夜的紀錄有誤。")
+	var record:Dictionary = raw.duplicate(true)
+	var result := SALT_MIRROR.apply(record,token,kind,now,model,arg)
+	if not result.get("ok",false):
+		return result
+	if result.get("reward",false):
+		if not ITEM_CATALOG.can_hold(SALT_MIRROR.KEEPSAKE,int(inv.get(SALT_MIRROR.KEEPSAKE,0))+1):
+			return fail("背包放不下鏡面鹽盤，整理後可再來領。")
+		give(inv,SALT_MIRROR.KEEPSAKE,1)
+	state[SALT_MIRROR.KEY]=record
+	return result
+
+func salt_mirror_view(token:String) -> Dictionary:
+	var raw:Variant = state.get(SALT_MIRROR.KEY,SALT_MIRROR.fresh())
+	var now := float(state.time)
+	var result := SALT_MIRROR.view(raw if raw is Dictionary else {"invalid":true},token,now,SALT_PAN.raining(now))
+	result["available"]=SALT_MIRROR_VENUE.enough_experience(state,token)
+	return result
+
+func winter_solstice_view(token:String)->Dictionary:
+	var record:Variant=state.get(WINTER_SOLSTICE.KEY,WINTER_SOLSTICE.fresh())
+	return WINTER_SOLSTICE.view(record if record is Dictionary else {"invalid":true},token,float(state.get("time",0.0)))
+
+static func winter_delivery_recipient(snapshot:Dictionary)->String:
+	var recipient:=str(snapshot.get(WINTER_SOLSTICE.VIEW_KEY,{}).get("carrying",""))
+	return recipient if WINTER_SOLSTICE.RESIDENTS.has(recipient) else ""
+
+static func winter_delivery_focus(snapshot:Dictionary,position:Vector2,current:String)->String:
+	var resident:=winter_delivery_recipient(snapshot)
+	if resident.is_empty() or current=="community":return current
+	var target:=Vector2(Village.resident_cell(snapshot,resident))+Vector2(0.5,0.5)
+	if position.distance_to(target)>1.25:return current
+	return "shop" if resident=="xiaoli" else resident
+
+func winter_solstice_carriers()->Dictionary:
+	var calendar:=WINTER_SOLSTICE.calendar(float(state.get("time",0.0)))
+	if calendar.phase!="open":return {}
+	var record:Dictionary=state.get(WINTER_SOLSTICE.KEY,{})
+	if int(record.get("year",0))!=int(calendar.year):return {}
+	return record.get("batch",{}).get("carriers",{})
+
+func return_winter_solstice_bowl(token:String)->void:
+	if not winter_solstice_carriers().has(token):return
+	WINTER_SOLSTICE.apply(state[WINTER_SOLSTICE.KEY],token,"put_back",float(state.time))
+
+## 這位玩家此刻看到的花宅會場（與音樂、會場美術同一條規則 HUAZHAI.venue_phase）。
+## 只組 venue_phase 需要的最小欄位；本人 view 由伺服器端的紀錄算出。
+func huazhai_venue_phase(token:String)->String:
+	var raw:Variant=state.get(HUAZHAI.KEY,HUAZHAI.fresh())
+	var record:Dictionary=raw if raw is Dictionary and HUAZHAI.valid(raw) else {}
+	var now:=float(state.get("time",0.0))
+	return HUAZHAI.venue_phase({"region_id":str(_region),"picnic":state.get("picnic",false)==true,"time":now,HUAZHAI.VIEW_KEY:HUAZHAI.view(record,token,now)})
+
+## 手作燈攤購買（extra "buy:<id>"）。全部檢查通過才同時扣鈴幣、發一件；失敗時什麼都不變。
+## 同一個請求 ID 重送由 act() 的收據擋下，不會重複扣款；換新請求 ID 可以再買。
+func _huazhai_buy(token:String,player:Dictionary,inv:Dictionary,at:Vector2i,item:String)->Dictionary:
+	if not HUAZHAI.ALL_STALL_OFFERS.has(item):return fail("手作燈攤沒有賣這樣東西。")
+	var offers:Dictionary=HUAZHAI.stall_offers(float(state.get("time",0.0)))
+	if not offers.has(item):return fail("手作燈攤這一季沒有賣這樣東西。")
+	if at!=HUAZHAI.STALL_CELL:return fail("請走到手作燈攤前再買。")
+	var px:=float(player.get("x",0.0))
+	var py:=float(player.get("y",0.0))
+	if not is_finite(px) or not is_finite(py) or Vector2(px,py).distance_to(Vector2(HUAZHAI.STALL_CELL)+Vector2(0.5,0.5))>HUAZHAI.REACH:return fail("再靠近燈攤一點。")
+	if huazhai_venue_phase(token)!="open":return fail("手作燈攤只在元宵正場，或你加入、還沒收尾的補辦燈路時營業。")
+	var price:=int(offers[item])
+	var coins:Variant=player.get("coins",0)
+	if not (coins is int or coins is float) or int(coins)<price:return fail("鈴幣不夠，這件要 %d 鈴幣。"%price)
+	if not ITEM_CATALOG.can_hold(item,int(inv.get(item,0))+1):return fail("背包放不下%s了。"%str(NAMES.get(item,item)))
+	player.coins=int(coins)-price
+	give(inv,item,1)
+	return ok("買下一個「%s」，付了 %d 鈴幣。"%[str(NAMES.get(item,item)),price])
+
 func _water_chime_ring(token:String,tile:Vector2i,extra:String)->Dictionary:
 	var person:Dictionary=state.players[token]
 	var region:=player_region(token)
@@ -3304,6 +5053,142 @@ func porter_watcher(team:Array,actor:String,index:int)->String:
 		if Vector2(person.x,person.y).distance_to(marker)<=PORTER.WATCH_RADIUS:return member
 	return ""
 
+## 鹿港午時立蛋：主機單調毫秒（測試可用 lukang_ms_override 注入）。
+func lukang_now_ms()->int:
+	return lukang_ms_override if lukang_ms_override>=0 else Time.get_ticks_msec()
+
+## 離開鹿港或離線時丟棄本人進行中的回合（不碰手帳）。
+func lukang_forget(token:String)->void:
+	lukang_attempts.erase(token)
+
+func lukang_view(token:String)->Dictionary:
+	var ms:=lukang_now_ms()
+	lukang_attempts=LUKANG_EGG_DAY.expire(lukang_attempts,ms)
+	return LUKANG_EGG_DAY.view(state.get(LUKANG_EGG_DAY.KEY,{}),lukang_attempts,token,float(state.time),ms)
+
+func lukang_public()->Dictionary:
+	lukang_attempts=LUKANG_EGG_DAY.expire(lukang_attempts,lukang_now_ms())
+	return LUKANG_EGG_DAY.public_view(state.get(LUKANG_EGG_DAY.KEY,{}),lukang_attempts,float(state.time))
+
+func _lukang_egg_day(token:String,player:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=LUKANG_EGG_DAY.REGION:
+		return fail("先從田尾花圃搭花鄉接駁到鹿港老街。")
+	var parts:=extra.split(":",true,1)
+	var verb:=parts[0]
+	var arg:String=parts[1] if parts.size()>1 else ""
+	if not LUKANG_EGG_DAY.VERBS.has(verb):return fail("請重新選擇要做的事。")
+	var position:=Vector2(float(player.x),float(player.y))
+	var ms:=lukang_now_ms()
+	lukang_attempts=LUKANG_EGG_DAY.expire(lukang_attempts,ms)
+	var site:=""
+	if verb=="start":
+		site=arg.split(":")[0]
+		if not LUKANG_EGG_DAY.TABLES.has(site):return fail("請重新選擇要做的事。")
+	elif verb=="nudge" or verb=="settle":
+		if lukang_attempts.has(token):
+			site=String(lukang_attempts[token]["table"])
+			if verb=="settle" and arg!="" and arg!="settle" and arg!=site:return fail("走近立蛋桌或試飲攤。")
+	elif verb=="taste":
+		site="taste"
+		arg="taste"
+	if site!="":
+		var target:Vector2i=LUKANG_EGG_DAY.SITE_CELLS.get(site,Vector2i(-1,-1))
+		if at!=target or not LUKANG_EGG_DAY.in_reach(position,target,LUKANG_EGG_DAY.REACH):return fail("走近立蛋桌或試飲攤。")
+	var raw:Dictionary=state.get(LUKANG_EGG_DAY.KEY,{})
+	var live:=lukang_attempts.duplicate()
+	live[LUKANG_EGG_DAY.TRIES_KEY]=_lukang_tries
+	var outcome:=LUKANG_EGG_DAY.apply(raw,live,token,verb,arg,float(state.time),ms)
+	lukang_attempts=(outcome.attempts as Dictionary).duplicate()
+	_lukang_tries=lukang_attempts.get(LUKANG_EGG_DAY.TRIES_KEY,{})
+	lukang_attempts.erase(LUKANG_EGG_DAY.TRIES_KEY)
+	var result:=ok(str(outcome.message)) if outcome.ok else fail(str(outcome.message))
+	result["event"]=str(outcome.get("event",""))
+	result["stamp"]=bool(outcome.get("stamp",false))
+	if not outcome.ok:return result
+	if outcome.state!=raw:state[LUKANG_EGG_DAY.KEY]=outcome.state
+	return result
+
+## 風停後的修繕小日：離開望安或離線時，搬著的繩具回到地面格。
+func wangan_repair_forget(token:String)->void:
+	wangan_repair_carry=WANGAN_REPAIR_DAY.release(wangan_repair_carry,token)
+
+func wangan_repair_sites()->Dictionary:
+	var guard:=Callable(self,"blocked") if _region==REGIONS.HOME else Callable()
+	return WANGAN_REPAIR_DAY.sites(state,guard)
+
+func wangan_repair_view(token:String)->Dictionary:
+	var now:=float(state.get("time",0.0))
+	wangan_repair_carry=WANGAN_REPAIR_DAY.expire(wangan_repair_carry,now)
+	return WANGAN_REPAIR_DAY.view(state.get(WANGAN_REPAIR_DAY.KEY,{}),wangan_repair_carry,token,now)
+
+func wangan_repair_public()->Dictionary:
+	var now:=float(state.get("time",0.0))
+	wangan_repair_carry=WANGAN_REPAIR_DAY.expire(wangan_repair_carry,now)
+	return WANGAN_REPAIR_DAY.public_view(state.get(WANGAN_REPAIR_DAY.KEY,{}),wangan_repair_carry,now,wangan_repair_sites())
+
+## 目前搬著繩具的人 [{actor,rope}]（呼叫端只能轉成公開 id，不可外送 token）。
+func wangan_repair_carriers()->Array:
+	var now:=float(state.get("time",0.0))
+	wangan_repair_carry=WANGAN_REPAIR_DAY.expire(wangan_repair_carry,now)
+	var rows:Array=[]
+	for actor:String in wangan_repair_carry.keys():
+		rows.append({"actor":actor,"rope":int(wangan_repair_carry[actor].rope)})
+	return rows
+
+func _wangan_repair_day(token:String,player:Dictionary,at:Vector2i,extra:String)->Dictionary:
+	if _region!=WANGAN_REPAIR_DAY.REGION or not state.get("picnic",false):return fail(WANGAN_REPAIR_DAY.TEXT.no_picnic)
+	var parts:=extra.split(":",true,1)
+	var verb:=parts[0]
+	var arg:String=parts[1] if parts.size()>1 else ""
+	if not WANGAN_REPAIR_DAY.VERBS.has(verb):return fail(WANGAN_REPAIR_DAY.BAD_REQUEST)
+	if verb!="rope_take" and arg!="":return fail(WANGAN_REPAIR_DAY.BAD_REQUEST)
+	var now:=float(state.get("time",0.0))
+	wangan_repair_carry=WANGAN_REPAIR_DAY.expire(wangan_repair_carry,now)
+	var site:=""
+	match verb:
+		"sign":site="sign"
+		"vane":site="vane"
+		"rope_take":
+			if arg not in ["0","1","2"]:return fail(WANGAN_REPAIR_DAY.BAD_REQUEST)
+			site="rope"+arg
+		"rope_set","snack","watch":site="shed"
+	if site!="":
+		var target:Vector2i=wangan_repair_sites()[site]
+		var position:=Vector2(float(player.x),float(player.y))
+		if at!=target or not position.is_finite() or position.distance_to(Vector2(target)+Vector2(0.5,0.5))>WANGAN_REPAIR_DAY.REACH:
+			return fail(WANGAN_REPAIR_DAY.TEXT.far)
+	var raw:Variant=state.get(WANGAN_REPAIR_DAY.KEY,{})
+	var outcome:=WANGAN_REPAIR_DAY.apply(raw,wangan_repair_carry,token,verb,arg,now)
+	wangan_repair_carry=(outcome.carry as Dictionary).duplicate(true)
+	var result:=ok(str(outcome.message)) if outcome.ok else fail(str(outcome.message))
+	result["event"]=str(outcome.get("event",""))
+	if not outcome.ok:return result
+	if outcome.state!=raw:state[WANGAN_REPAIR_DAY.KEY]=outcome.state
+	return result
+
+func porter_forget(token:String) -> void:
+	_porter_rocks.erase(token)
+
+func porter_rock_view(token:String) -> Dictionary:
+	if state.get("world_mode")!="adventure" or not active_tokens.has(token) or player_region(token)!=PORTER.REGION:return {}
+	return (_porter_rocks.get(token,{}) as Dictionary).duplicate()
+
+func _step_porter_rocks() -> void:
+	if _porter_rocks.is_empty():return
+	var team:=porter_team()
+	for token:String in _porter_rocks.keys():
+		var rock:=porter_rock_view(token)
+		if rock.is_empty():
+			porter_forget(token)
+			continue
+		var person:Dictionary=state.players[token]
+		var stage:=int(person.get(PORTER.FIELD,PORTER.Stage.WAITING))
+		var index:=PORTER.watch_index(stage)
+		var guarded:=index>=0 and team.size()>=2 and not porter_watcher(team,token,index).is_empty()
+		var next:=PORTER.update_rock(rock,stage,Vector2(person.x,person.y),float(state.time),guarded)
+		if next.is_empty():porter_forget(token)
+		else:_porter_rocks[token]=next
+
 func _porter_action(token:String,action:String,tile:Vector2i,extra:String)->Dictionary:
 	if not extra.is_empty():return fail("無效的搬運操作。")
 	if not porter_site_open():return fail("到第六層礦道才能遇見搬運鼠。")
@@ -3320,12 +5205,24 @@ func _porter_action(token:String,action:String,tile:Vector2i,extra:String)->Dict
 	if index>=0 and team.size()>=2:
 		member=porter_watcher(team,token,index)
 		if member.is_empty():return fail("請另一位島民站在「%s」的標記上。"%PORTER.WATCH_LABELS[index])
+	elif index>=0 and state.get("world_mode")=="adventure":
+		var position:=Vector2(person.x,person.y)
+		var now:=float(state.time)
+		var rock:=PORTER.update_rock(_porter_rocks.get(token,{}),stage,position,now,false)
+		if rock.is_empty():
+			_porter_rocks[token]=PORTER.start_rock(stage,position,now)
+			return {"ok":true,"message":"落石快下來了！離開地上的圓圈，等落石通過再繼續。","porter_rock_warning":true}
+		if rock.phase==PORTER.RockPhase.WARNING:return fail("先離開圓圈，等落石通過。")
+		if rock.phase==PORTER.RockPhase.RETREAT:
+			return fail("落石擋住路了。回到%s，和搬運鼠重走這一段。"%("出發處" if index==0 else "轉角"))
+	porter_forget(token)
 	person[PORTER.FIELD]=result.stage
 	if int(result.reward)>0:give(inventory,PORTER.REWARD_ITEM,int(result.reward))
 	if stage==PORTER.Stage.TO_CRATE and not member.is_empty():
 		var watcher:Dictionary=state.players[member]
 		if int(watcher.get(PORTER.FIELD,PORTER.Stage.WAITING))<PORTER.Stage.DELIVERED:
 			watcher[PORTER.FIELD]=PORTER.Stage.DELIVERED
+			porter_forget(member)
 		return ok("安全卸貨了！護送與守望的島民都能向搬運鼠領謝禮。")
 	return ok(result.message)
 
@@ -3430,7 +5327,8 @@ func act(token: String, request_id: String, action: String, p: Vector2i, extra: 
 	aru_bench_prune()
 	if player.receipts.has(request_id): return player.receipts[request_id]
 	if player.has(RESIDENT_GOALS.VOYAGE_START) and action!=RESIDENT_GOALS.VOYAGE_ACTION:return fail("試航中，先返回碼頭再操作。")
-	if player.has(RESIDENT_GOALS.MASTER_BENCH_SEAT) and action not in [RESIDENT_GOALS.MASTER_BENCH_SIT,RESIDENT_GOALS.INSCRIBE_ACTION,"inn_pool_sit","move_object","remove","claim_hotpot",INDUSTRY.BEACH_SIT,INDUSTRY.LOUNGER_REST,INDUSTRY.SHELL_SIT,INDUSTRY.HOLLOW_REST,INDUSTRY.MUSHROOM_SIT,INDUSTRY.MUSHROOM_SERVE,INDUSTRY.MUSHROOM_EAT,INDUSTRY.MUSHROOM_TAKE]:return fail("起身後就能繼續操作。")
+	var leaving_watch:=(action==NANLIAO_TIDE.ACTION and extra=="stand" and _nanliao_watch_seat(player)) or (action==HAIKOU_WIND.ACTION and extra=="stand" and _haikou_seat(player))
+	if player.has(RESIDENT_GOALS.MASTER_BENCH_SEAT) and not leaving_watch and action not in [RESIDENT_GOALS.MASTER_BENCH_SIT,RESIDENT_GOALS.INSCRIBE_ACTION,"inn_pool_sit","move_object","remove","claim_hotpot",INDUSTRY.BEACH_SIT,INDUSTRY.LOUNGER_REST,INDUSTRY.SHELL_SIT,INDUSTRY.HOLLOW_REST,INDUSTRY.MUSHROOM_SIT,INDUSTRY.MUSHROOM_SERVE,INDUSTRY.MUSHROOM_EAT,INDUSTRY.MUSHROOM_TAKE]:return fail("起身後就能繼續操作。")
 	var before := state.duplicate(true)
 	var region := player_region(token)
 	var bench_before:=aru_bench.duplicate(true)
@@ -3442,6 +5340,7 @@ func act(token: String, request_id: String, action: String, p: Vector2i, extra: 
 	var shy_spores_before:Dictionary=_shy_spores.get(token,{})
 	# And the 石殼蟹 adventure wait cycle.
 	var crab_watch_before:Dictionary=(_crab_watch.get(token,{}) as Dictionary).duplicate(true)
+	var porter_rocks_before:=_porter_rocks.duplicate()
 	var meadow_round_before:=_meadow_round
 	if region==PARTY_CART.REGION and action not in [PARTY_CART.ACTION,"rescue"]:
 		return fail("活動坑道只開放礦車、道岔與落石操作。")
@@ -3493,7 +5392,7 @@ func act(token: String, request_id: String, action: String, p: Vector2i, extra: 
 	switch_region(REGIONS.HOME)
 	var staged_trade: Dictionary = result.get("staged_trade", {})
 	result.erase("staged_trade")
-	if action=="survey_observe" and result.get("unchanged",false):return result
+	if action in ["survey_observe",Collections.VIEW_ACTION] and result.get("unchanged",false):return result
 	if result.ok:
 		# T034, same transaction as base action + auto roofs + receipt + save:
 		# observe older records first, then capture this construction.
@@ -3541,6 +5440,7 @@ func act(token: String, request_id: String, action: String, p: Vector2i, extra: 
 			else:_shy_spores[token]=shy_spores_before
 			if crab_watch_before.is_empty():_crab_watch.erase(token)
 			else:_crab_watch[token]=crab_watch_before
+			_porter_rocks=porter_rocks_before
 			_meadow_round=meadow_round_before
 			if not journal_entry.is_empty():_ledger_reject(action,token,request_id,SAVE_FAILED_MSG,true)
 			return {"ok":false,"message":SAVE_FAILED_MSG}
@@ -3551,6 +5451,10 @@ func act(token: String, request_id: String, action: String, p: Vector2i, extra: 
 			else:trade_offers.erase(staged_trade.id)
 		if action in ["travel","transit","mine_travel"] or player_region(token)!=region:
 			cancel_trades(token)
+			if player_region(token)!=region:
+				porter_forget(token)
+				lukang_forget(token)
+				wangan_repair_forget(token)
 	_prune_undo_ticks()
 	return result
 
@@ -3684,9 +5588,35 @@ static func trade_items() -> Dictionary:
 	items.erase(JINGUASHI_REVISIT.LANTERN_ITEM) # 第 40 章礦燈是個人紀念，不能交易
 	items.erase(TEA_REVISIT.TEAWARE_ITEM) # 第 40 章茶陶組是個人紀念，不能交易
 	items.erase(SALT_REVISIT.BASKET_ITEM) # 第 40 章鹽籃是個人紀念，不能交易
+	items.erase(HUAZHAI.KEEPSAKE) # 第 19 章花宅小燈是個人紀念，不能交易
+	items.erase(DRAGON_BOAT.KEEPSAKE) # 第 19 章端午木船模型是個人紀念，不能交易
+	items.erase(MOON_SUPPER.KEEPSAKE)
+	items.erase(WINTER_SOLSTICE.KEEPSAKE)
+	items.erase(SALT_MIRROR.KEEPSAKE)
+	items.erase(MINE_LANTERN.KEEPSAKE)
+	items.erase(TEA_EXHIBIT.KEEPSAKE)
+	items.erase(FLOWER_PARADE.KEEPSAKE)
+	items.erase(JIBEI_WEIR.KEEPSAKE)
+	items.erase(DONGSHI_OYSTER.KEEPSAKE) # 東石蚵殼吊飾是個人紀念，不能交易
+	items.erase(PINGXI_WISH.LAMP)
+	items.erase(NANLIAO_KITE_ART.CHARM)
+	items.erase(NANLIAO_TIDE.REWARD)
+	items.erase(WANGAN_STAR_NIGHT.REWARD)
+	items.erase(LANYANG_CANAL_DAY.REWARD)
+	items.erase(QIGU_BIRD_DAY.REWARD)
+	items.erase(XINGANG_TILE_DAY.REWARD)
+	items.erase(PINGLIN_WINTER_TEA.REWARD)
+	items.erase(XINPU_DAY.REWARD)
+	items.erase(YUANLI_DAY.REWARD)
+	items.erase(MAGONG_FIREWORKS.REWARD)
+	items.erase(CHISHANG_FEAST.REWARD)
+	items.erase(SANYI_DAY.REWARD)
+	items.erase(FUCHENG_QIXI.REWARD) # 府城七夕小祝福是個人紀念，不能交易
+	items.erase(DONGGANG_SHIPWRIGHT.REWARD)
 	return items
 
 func _trade_near(token: String, partner: String) -> bool:
+	if visiting_characters.has(token) or visiting_characters.has(partner):return false
 	if not state.players.has(partner) or player_region(token)!=player_region(partner):return false
 	var a: Dictionary = state.players[token]
 	var b: Dictionary = state.players[partner]
@@ -4576,6 +6506,15 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		return ok("吃了"+dish_name+"，恢復 %d 點礦場體力"%gained)
 	var k := key(p)
 	var dist := Vector2(player.x,player.y).distance_to(Vector2(p)+Vector2(0.5,0.5))
+	if action in [AVATAR.SETUP,AVATAR.WARDROBE]:
+		var look := AVATAR.decode(extra)
+		if look.is_empty():return fail("請重新選擇島民外觀。")
+		if action==AVATAR.SETUP:
+			if p!=Vector2i.ZERO or player.has(AVATAR.FIELD):return fail("這個角色已建立，請到家園衣櫃調整。")
+		elif _region!=REGIONS.HOME or not is_finite(dist) or dist>3.2 or state.objects.get(k,{}).get("type") not in RESIDENT_GOALS.WARDROBES:
+			return fail("請靠近家園的衣櫃再調整外觀。")
+		player[AVATAR.FIELD]=look
+		return ok("已保存島民外觀。")
 	if action in [MILL_RESTORATION.ACTION,MILL_RESTORATION.SERVICE]:
 		if _region!=REGIONS.HOME or dist>3.2 or (p!=MILL_RESTORATION.BOARD and (p!=MILL_RESTORATION.DOOR or not MILL_RESTORATION.site_clear(state))):
 			return fail("請到渡口舊磨坊門口，或到公告板找阿榆。")
@@ -4592,9 +6531,23 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 			return ok("打開"+lamp_name+"。")
 		lamp.lamp_off=true
 		return ok("關上"+lamp_name+"。")
+	if action==Collections.VIEW_ACTION:
+		if p!=HUAZHAI.BOARD or not Collections.gallery_item(extra,CROPS,RECIPES):
+			return fail("請先選一件公開展品。")
+		var seen: Dictionary = player.get(Collections.SEEN_FIELD,{})
+		for exhibitor: Dictionary in state.players.values():
+			if extra not in exhibitor.get("collection_display",[]):
+				continue
+			if seen.has(extra):
+				return {"ok":true,"message":"","unchanged":true}
+			seen[extra] = true
+			player[Collections.SEEN_FIELD] = seen
+			return ok("已在圖鑑記下這件展品。")
+		return fail("這件展品已經收起來了。")
 	if action in Collections.GALLERY_ACTIONS:
 		if _region!=REGIONS.HOME or p!=Vector2i(40,29) or dist>3.2:return fail("請靠近風鈴渡口的公告板管理圖鑑收藏。")
-		if not Collections.gallery_item(extra,CROPS,RECIPES):return fail("圖鑑沒有這項普通收藏。")
+		if extra.begins_with("quality_"):return fail("優良品請留在背包，捐贈只需要一件普通收藏。")
+		if not Collections.gallery_item(extra,CROPS,RECIPES):return fail("圖鑑沒有這項收藏。")
 		var donations:Dictionary=player.get("collection_donations",{})
 		var displayed:Array=player.get("collection_display",[])
 		if action=="collection_donate":
@@ -4746,7 +6699,8 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 					allowed=true
 					boat_arrival=_region==REGIONS.HOME and option.mode==OUTLYING_COMMISSIONS.BOAT_MODE
 			if not allowed:return fail("請先沿站點依序走訪，再使用轉乘捷徑。")
-		if int(player.travel_epoch) >= 1000000000 or not state.picnic or not allowed or not valid_point or dist > 3.2:
+		var return_from_chishang := action=="transit" and _region==CHISHANG.REGION and destination==TRANSIT.CHISHANG_ORIGIN
+		if int(player.travel_epoch) >= 1000000000 or (not state.picnic and not return_from_chishang) or not allowed or not valid_point or dist > 3.2:
 			return fail("請完成渡口野餐，再靠近指定出口旅行。")
 		var spawn := TRANSIT.arrival(_region,destination) if action == "transit" else REGIONS.spawn(destination)
 		switch_region(destination)
@@ -4786,6 +6740,8 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 	if action in ["station_story","station_repair"]:
 		if not STATION_LIFE.RESIDENTS.has(_region) or p!=STATION_LIFE.RESIDENTS[_region].cell or dist>3.2:return fail("請走到該站居民身旁。")
 		return STATION_LIFE.apply(state,token,action,_region,extra)
+	if action==PORT_ERRAND.ACTION:
+		return PORT_ERRAND.apply(player,p,extra,_region==REGIONS.HOME,float(state.get("time",0.0)))
 	if action==SPRING_GARDEN.ACTION:
 		return SPRING_GARDEN.apply(state,token,p,extra,_region==REGIONS.HOME)
 	if action==SEA_BREEZE_FAIR.ACTION:
@@ -4796,6 +6752,92 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		return LANTERN_STROLL.apply(state,token,p,extra,_region==REGIONS.HOME,active_tokens,_stroll_route)
 	if action==WARM_LANTERN_NIGHT.ACTION:
 		return WARM_LANTERN_NIGHT.apply(state,token,p,extra,_region==REGIONS.HOME)
+	if action==HUAZHAI_SHADES.ACTION:
+		return _huazhai_fit_shade(player,p,extra)
+	if action==HUAZHAI.ACTION:
+		return _huazhai_festival(token,player,inv,p,extra)
+	if action==DRAGON_BANK.ACTION:
+		return _dragon_bank_buy(player,inv,p,extra)
+	if action==DRAGON_BOAT.ACTION:
+		return _dragon_boat_festival(token,player,inv,p,extra)
+	if action==MOON_SUPPER.ACTION:
+		return _moon_supper(token,player,inv,p,extra)
+	if action==WANGAN_CHIME_FAIR.ACTION:
+		return _wangan_chime_fair(token,player,inv,p,extra)
+	if action==WANGAN_DRIFT_POST.ACTION:
+		return _wangan_drift_post(token,player,inv,p,extra)
+	if action==WANGAN_REPAIR_DAY.ACTION:
+		return _wangan_repair_day(token,player,p,extra)
+	if action==WANGAN_LATE_STALLS.ACTION:
+		return _wangan_late_stalls(token,player,p,extra)
+	if action==CHISHANG_FEAST.ACTION:
+		return _chishang_feast(token,player,inv,p,extra)
+	if action==SANYI_DAY.ACTION:
+		return _sanyi_day(token,player,inv,p,extra)
+	if action==FUCHENG_QIXI.ACTION:
+		return _fucheng_qixi(token,player,inv,p,extra)
+	if action==WANGAN_LIGHTHOUSE.ACTION:
+		return _wangan_lighthouse(token,player,p,extra)
+	if action==WANGAN_STAR_NIGHT.ACTION:
+		return _wangan_star_night(token,player,inv,p,extra)
+	if action==LANYANG_CANAL_DAY.ACTION:
+		return _lanyang_canal_day(token,player,inv,p,extra)
+	if action==QIGU_BIRD_DAY.ACTION:
+		return _qigu_bird_day(token,player,inv,p,extra)
+	if action==XINGANG_TILE_DAY.ACTION:
+		return _xingang_tile_day(token,player,inv,p,extra)
+	if action==PINGLIN_WINTER_TEA.ACTION:
+		return _pinglin_winter_tea(token,player,inv,p,extra)
+	if action==WANGAN_HARVEST_SHOW.ACTION:
+		return _wangan_harvest_show(token,player,inv,p,extra)
+	if action==WANGAN_SEED_FAIR.ACTION:
+		return _wangan_seed_fair(player,inv,p,extra)
+	if action==DADAOCHENG_NEW_YEAR.ACTION:
+		return _dadaocheng_new_year(token,player,inv,p,extra)
+	if action==WINTER_SOLSTICE.ACTION:
+		return _winter_solstice(token,player,inv,p,extra)
+	if action==BEIMEN_TASTING.ACTION:
+		return _beimen_tasting(token,player,inv,p,extra)
+	if action==XINSHE_FAIR.ACTION:
+		return _xinshe_fair(token,player,p,extra)
+	if action==PINGXI_WISH.ACTION:
+		return _pingxi_wish(player,inv,p,extra)
+	if action==MADOU_SUPPLY.ACTION:
+		return _madou_supply(token,player,p,extra)
+	if action==MEINONG_DAY.ACTION:
+		return _meinong_day(token,player,p,extra)
+	if action==XINPU_DAY.ACTION:
+		return _xinpu_day(token,player,inv,p,extra)
+	if action==YUANLI_DAY.ACTION:
+		return _yuanli_day(token,player,inv,p,extra)
+	if action==HAIKOU_WIND.ACTION:
+		return _haikou_wind(token,player,p,extra)
+	if action==MAGONG_FIREWORKS.ACTION:
+		return _magong_fireworks(token,player,inv,p,extra)
+	if action==LUKANG_EGG_DAY.ACTION:
+		return _lukang_egg_day(token,player,p,extra)
+	if action==DONGGANG_SHIPWRIGHT.ACTION:
+		return _donggang_shipwright(token,player,inv,p,extra)
+	if action==NANLIAO_KITE.ACTION:
+		return _nanliao_kite(player,inv,p,extra)
+	if action==NANLIAO_TIDE.ACTION:
+		return _nanliao_tide_fair(token,player,inv,p,extra)
+	if action==XINSHE_MUSHROOM_WORKSHOP.ACTION:
+		return _xinshe_workshop(token,player,inv,p,extra)
+	if action==SALT_MIRROR.ACTION:
+		return _salt_mirror(token,player,inv,p,extra)
+	if action==MINE_LANTERN.ACTION:
+		return _mine_lantern(token,player,inv,p,extra)
+	if action==TEA_EXHIBIT.ACTION:
+		return _tea_exhibit(token,player,inv,p,extra)
+	if action==FLOWER_PARADE.ACTION:
+		return _flower_parade(token,player,inv,p,extra)
+	if action==JIBEI_WEIR.ACTION:
+		return _jibei_weir(token,player,inv,p,extra)
+	if action==DONGSHI_OYSTER.ACTION:
+		return _dongshi_oyster(token,player,inv,p,extra)
+	if action==FLOWER_PARADE_VENUE.CHANGE_ACTION:
+		return _change_flower_cart(token,p,extra,dist)
 	if action==BEACH_TREASURE.ACTION:
 		return BEACH_TREASURE.apply(state,token,p,extra,_region==REGIONS.HOME)
 	if action==LOST_CHICKS.ACTION:
@@ -4883,6 +6925,8 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 	# 領茶陶組只寫本人背包與 claimed。
 	if action in TEA_REVISIT.ACTIONS:
 		return TEA_REVISIT.apply(state,token,action,p,extra,_region)
+	if action in TEA_FREIGHT_ROUTE.ACTIONS:
+		return TEA_FREIGHT_ROUTE.apply(state,token,action,p,extra,_region)
 	# 第 40 章臺南北門回訪「鹽籃批次」：共用 state.salt_revisit；入倉扣本人背包的海鹽、裝籃扣
 	# 本人背包的纖維，領鹽籃只寫本人背包與 claimed。在北門的 _salt_allowed 拒絕之前轉入。
 	if action in SALT_REVISIT.ACTIONS:
@@ -4894,6 +6938,8 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 	# 第 40 章風鈴節廣場地方記憶展：只寫本人的 player.memory_exhibit.seen（補看紀錄）。
 	if action in MEMORY_EXHIBIT.ACTIONS:
 		return MEMORY_EXHIBIT.apply(state,token,action,p,extra,_region==REGIONS.HOME)
+	if action in JOINT_EXHIBIT.ACTIONS:
+		return JOINT_EXHIBIT.apply(state,token,action,p,extra,_region)
 	if action in Rabbit.ACTIONS or action in Cat.ACTIONS or action in Dog.ACTIONS or action in Fox.ACTIONS:
 		if not extra.is_empty():return fail("請重新選擇寵物操作。")
 		if action in Fox.ACTIONS:return _fox_action(player,action,p,dist)
@@ -4994,12 +7040,15 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		if extra=="island":furniture.guest_remove=true
 		else:furniture.erase("guest_remove")
 		return ok("家具拆除權限已更新。")
-	if action in TEA_SERVICE.HOUSE_ACTIONS:return TEA_SERVICE.apply_house(state,token,action,p,extra,_region)
-	if action in TEA_REVISIT.HOUSE_ACTIONS:
-		if action==TEA_REVISIT.HOUSE_RECLAIM and _region==TEA_CERAMICS.MAOKONG and p==TEA_REVISIT.HOUSE_SITE \
+	if action in TEA_SERVICE.HOUSE_ACTIONS or action in TEA_REVISIT.HOUSE_ACTIONS:
+		# Interior and exterior share one loan and one pot; general reach was checked against the requested tile.
+		var service_cell:=TEA_REVISIT.HOUSE_SITE if TEA_HOUSE_INTERIOR.serves(player,p,action==TEA_SERVICE.HOUSE_SIP) else p
+		if action in TEA_SERVICE.HOUSE_ACTIONS:
+			return TEA_SERVICE.apply_house(state,token,action,service_cell,extra,_region)
+		if action==TEA_REVISIT.HOUSE_RECLAIM and _region==TEA_CERAMICS.MAOKONG and service_cell==TEA_REVISIT.HOUSE_SITE \
 			and TEA_SERVICE.portions(state,TEA_REVISIT.HOUSE_KEY)>0:
 			return fail("壺裡還有熱茶，留給晚點到的島民吧。")
-		return TEA_REVISIT.house_action(state,token,action,p,extra,_region)
+		return TEA_REVISIT.house_action(state,token,action,service_cell,extra,_region)
 	if action in [RESIDENT_GOALS.ARU_PARK_PLACE,RESIDENT_GOALS.ARU_PARK_PHOTO]:
 		if _region!=REGIONS.HOME or RESIDENT_BOND.stage(player,"aru")<4:
 			return fail("和阿榆成為好友後，才能布置渡口公共長椅。")
@@ -5725,10 +7774,13 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		give(inv,"copper_ore",JINGUASHI.YIELD)
 		ready[k] = float(state.time) + JINGUASHI.COOLDOWN
 		return ok("取得合作礦場銅礦料 +%d。" % JINGUASHI.YIELD)
-	if action==PUBLIC_TILLER.ACTION:
+	if action in [PUBLIC_TILLER.ACTION,PUBLIC_TILLER.FIELD_ACTION]:
 		# 只在渡口登記；資格旗標寫在本人身上，不發物品。距離已由上方的互動距離檢查把關。
 		if _region!=REGIONS.HOME:return fail(PUBLIC_TILLER.WRONG_PLACE)
-		var loan:Dictionary=PUBLIC_TILLER.borrow(state,player,_region,p)
+		if action==PUBLIC_TILLER.FIELD_ACTION and extra not in PUBLIC_TILLER.FIELD_MACHINES:
+			return fail("農機架沒有這台農機。")
+		var machine:=PUBLIC_TILLER.ITEM if action==PUBLIC_TILLER.ACTION else extra
+		var loan:Dictionary=PUBLIC_TILLER.borrow(state,player,_region,p,machine)
 		return ok(loan.message) if loan.ok else fail(loan.message)
 	if _region != REGIONS.HOME and action in ["chapter_starter","ship","buy","sell","picnic","donate","pet","feed","egg","install_egg_basket","festival_start","festival_collect","quarry","mine_copper"]:
 		return fail("請回到風鈴渡口使用這項功能。")
@@ -5765,9 +7817,11 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 			note_resident_participation(token,"shipment")
 		var result := ok("出貨完成，獲得 %d 鈴幣。" % sale.total)
 		result.total = sale.total
+		if not already_shipped and state.chapter_one.shipped and not state.board:
+			result["first_repair_unlocked"] = true
 		return result
 	if action=="harvest_area":
-		if int(inv.get("harvester",0))<1:return fail("先在工作台製作手推收割機")
+		if not PUBLIC_TILLER.can_use(player,"harvester"):return fail("先製作手推收割機，或到渡口農機架登記借用")
 		if int(inv.get("charcoal",0))<1:return fail("收割機需要木炭，作物沒有被採收")
 		if float(state.time)-float(player.get("last_harvest",{}).get("at",-10))<HARVESTER.COOLDOWN:return fail("收割機正在收起割刀，稍候再試")
 		var plan:Dictionary=HARVESTER.plan(self,token,p)
@@ -5778,7 +7832,7 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		player.last_harvest={"at":float(state.time),"x":p.x,"y":p.y,"cells":plan.cells.duplicate()}
 		return ok("收割 %d 格 · %s · 木炭 −1"%[plan.cells.size(),gathered.message])
 	if action=="seed_area":
-		if int(inv.get("seeder",0))<1:return fail("先在工作台製作手推播種機")
+		if not PUBLIC_TILLER.can_use(player,"seeder"):return fail("先製作手推播種機，或到渡口農機架登記借用")
 		if not CROPS.has(extra):return fail("請先選擇作物種子")
 		if int(inv.get(extra+"_seed",0))<1:return fail("這種種子用完了，按 C 換種子或到攤位購買")
 		if int(inv.get("charcoal",0))<1:return fail("播種機需要木炭，這次沒有消耗種子")
@@ -6242,11 +8296,13 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		if _region==REGIONS.Bamboo.REGION and not REGIONS.Bamboo.water(p):return fail("請到竹澗的岸邊拋竿")
 		if _region==REGIONS.StarGarden.REGION and not REGIONS.StarGarden.POOL.has_point(p):return fail("請到映星池岸邊拋竿")
 		if not water(p):return fail("找一段河岸，對著水面拋竿")
+		var tide_fish:=NANLIAO_TIDE.cast_target(player,float(state.time),p) if _region==NANLIAO_TIDE.REGION else ""
 		if action=="fish_start":
 			if player.has("fishing"):return fail("魚竿已經放好了，等魚咬鉤後按空白鍵")
 			if extra not in ["","standard"]:return fail("找不到這種釣法")
 			var rod:=gathering_tool_upgrade("fish",inv)
 			if _region==REGIONS.HOME and FISH_MEET.uses_event_cast_rules(state,token,p):rod=""
+			if not tide_fish.is_empty():rod=""
 			player.fishing={"x":p.x,"y":p.y,"ready":float(state.time)+FishingTracking.bite_wait(rod)}
 			if not rod.is_empty():player.fishing.rod=rod
 			if extra=="standard":
@@ -6254,7 +8310,7 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 			return ok("魚竿放好了。等提示出現，再按空白鍵收竿")
 		if not player.has("fishing"):return fail("先對水面拋竿吧")
 		if int(player.fishing.x)!=p.x or int(player.fishing.y)!=p.y:return fail("請在原本的釣點收竿")
-		if player.fishing.has("rod") and _region==REGIONS.HOME and FISH_MEET.uses_event_cast_rules(state,token,p):
+		if player.fishing.has("rod") and (not tide_fish.is_empty() or (_region==REGIONS.HOME and FISH_MEET.uses_event_cast_rules(state,token,p))):
 			# A line cast before joining still follows the same rules as everyone else's.
 			player.fishing.erase("rod")
 			player.fishing.ready=float(state.time)+FishingTracking.BITE_SECONDS
@@ -6274,6 +8330,10 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		# 不進背包、不加釣魚經驗與圖鑑（{} 表示照一般釣魚）。
 		var meet_catch:=FISH_MEET.record_catch(state,token,p,_region==REGIONS.HOME)
 		if not meet_catch.is_empty():return meet_catch
+		if not tide_fish.is_empty():
+			var score:=NANLIAO_TIDE.add_catch(player,int(NANLIAO_TIDE.calendar(float(state.time)).year))
+			player.erase("fishing")
+			return {"ok":true,"fish_meet":tide_fish,"message":"釣到%s，留下魚拓再放回海裡。今年已記下 %d 尾。"%[FISH[tide_fish].name,score]}
 		var total:=int(player.get("fish_caught",0))
 		var day:=WEATHER.day_index(float(state.time))
 		var season:=WEATHER.season_on_day(day)
@@ -6304,7 +8364,9 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		if action in ["queue_cook","cancel_queued_cook"] or stove.has("cooking") or stove.type==INDUSTRY.KITCHEN_STOVE:
 			return _cooking_action(token,stove,action,extra)
 		if action=="cook":
-			if not stove_recipes("stove").has(extra) or not has_recipe(player,extra):return fail("還沒有這份食譜")
+			if not stove_recipes("stove").has(extra):return fail("還沒有這份食譜")
+			if stove_dish_locked(player,"stove",extra):return fail(str(KITCHEN_STOVE.gate("stove",extra).message))
+			if not has_recipe(player,extra):return fail("還沒有這份食譜")
 			if stove.has("job"):return fail("石灶正在忙，先領取或取消目前料理")
 			var recipe:Dictionary=RECIPES[extra]
 			for item in recipe.ingredients:
@@ -6615,7 +8677,7 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 			if not FLOWER_NURSERY.NURSERY_BEDS.has_point(p):return fail(FLOWER_REJECT_MSG)
 			if not FLOWER_NURSERY.plot_allowed(state.crops,token):return fail("田尾育苗床每人最多 %d 格，先收成或恢復自己的空床。"%FLOWER_NURSERY.PLOT_CAP)
 		_open_farm_soil(token,[k])
-		return ok("農田準備好了，接著選種子播種")
+		return ok("農田準備好了")
 	if action=="seed":
 		if extra.begins_with("spread:"):return _hand_seed_spread(token,p,inv,extra.trim_prefix("spread:"))
 		if not CROPS.has(extra):return fail("請選擇種子")
@@ -6727,10 +8789,9 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 			if _seat_occupied(p):return fail(INDUSTRY.MUSHROOM_TABLE_BUSY)
 			if not obj.items.is_empty():return fail("先收回桌上剩下的餐點，再拆除。")
 			if obj.get(INDUSTRY.TEA_SET_FIELD,false):return fail("先取回桌上的小陶茶具，再拆除茶桌。")
-		if obj.type=="wall" and state.objects.get(key(p+Vector2i.DOWN),{}).get("type") in WALL_FIXTURES.KINDS:
-			return fail(WALL_FIXTURES.REMOVE_MESSAGE)
-		if obj.type=="window" and state.objects.get(key(p+Vector2i.DOWN),{}).get("type")==WALL_FIXTURES.BAMBOO_CURTAIN:
-			return fail(WALL_FIXTURES.CURTAIN_REMOVE_MESSAGE)
+		if obj.type in ["wall","window","door"]:
+			var stranded:=WALL_FIXTURES.tile_removal_problem(state.objects,p,str(obj.type))
+			if not stranded.is_empty():return fail(stranded)
 		if obj.has("job"):return fail("設備仍在工作，先領取或取消再拆除")
 		if obj.has("cooking") and not cooking_idle(obj):return fail(COOKING_MSG_BUSY)
 		if obj.type==INDUSTRY.AQUARIUM and not obj.items.is_empty():return fail("先把紅尾小鯉取回背包，再拆除魚缸。")
@@ -6759,6 +8820,7 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		if obj.type=="sprinkler" and (obj.get(INDUSTRY.STARTER_SPRINKLER_FIELD,false) or not obj.get("sprinkler_daily",false)):
 			recipe=KIT_SPRINKLER_COST
 		if obj.get("assembled_sprinkler",false):recipe={INDUSTRY.SPRINKLER_KITS[obj.type]:1}
+		if obj.get(HUAZHAI.STALL_FIELD,false)==true:recipe={obj.type:1} # 攤位成品燈只退回那盞燈
 		var guest_dismantle:bool=obj.owner!=token
 		if not state.players.has(obj.owner):return fail("找不到原物主的背包。")
 		var refund_inventory:Dictionary=state.players[obj.owner].inventory
@@ -6767,6 +8829,10 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 				return fail("背包中的物品已達上限")
 		for item in recipe:
 			if item!="name":give(refund_inventory,item,int(recipe[item]))
+		# The door plaque packs back into the same ceramic plaque and keeps its glaze/motif: the player's
+		# single pattern field (what the next placement copies) is set back to the hung pattern.
+		if obj.type==WALL_FIXTURES.DOOR_PLAQUE and XINGANG_PLAQUE.valid(obj.get(XINGANG_PLAQUE.FIELD)):
+			state.players[obj.owner][XINGANG_PLAQUE.FIELD]=obj[XINGANG_PLAQUE.FIELD]
 		if obj.type==INDUSTRY.CEDAR_BED and state.players[obj.owner].get(INDUSTRY.HOME_REST_FIELD)==k:
 			state.players[obj.owner].erase(INDUSTRY.HOME_REST_FIELD)
 		if obj.type in RESIDENT_GOALS.DOUBLE_BENCHES:
@@ -6919,7 +8985,12 @@ func _salt_action(token: String, action: String, p: Vector2i, extra: String) -> 
 			target.box_id=id
 	var was_repaired:bool=float(state.salt_pan.get("repaired_at",-1.0))>=0.0
 	var events_before:int=state.events.size()
+	var first_mirror_invite:=action=="salt_rake" and not SALT_MIRROR_VENUE.enough_experience(state,token)
 	var result:Dictionary=SALT_PAN.apply(state,token,action,_region,p,extra,objects,float(state.time))
+	if result.get("ok",false) and action in ["salt_intro","salt_report"] and BEIMEN_TASTING_HOST.pose(float(state.time)).get("name","")=="阿曬":
+		result.message="鹽田見習已登記。接著可到閘門查看維修材料。" if action=="salt_intro" else "海鹽委託已登記完成。手帳加入北門瓦盤鹽田的頁面。"
+	if first_mirror_invite and result.get("ok",false):
+		result.message+=" 阿曬請你回工寮，說有一場鹽田鏡夜。"
 	if result.get("ok",false)==true and action=="salt_gate_give" and not was_repaired and float(state.salt_pan.get("repaired_at",-1.0))>=0.0:
 		# Broadcast the repair exactly once (SaltPan may already have pushed it).
 		if not state.events.slice(events_before).has(SALT_PAN.GATE_EVENT):state.events.append(SALT_PAN.GATE_EVENT)
@@ -7032,6 +9103,8 @@ static func build_recipe(kind:String, inventory:Dictionary) -> Dictionary:
 	var recipe:Dictionary=BUILD[kind]
 	var kit:String=INDUSTRY.SPRINKLER_KITS.get(kind,"")
 	if not kit.is_empty() and int(inventory.get(kit,0))>0:return {"name":recipe.name,kit:1}
+	# 第 19 章手作燈攤買的成品燈（背包物品與擺設同 id）：有就先用它，不扣材料。
+	if HUAZHAI.STALL_OFFERS.has(kind) and not recipe.has(kind) and int(inventory.get(kind,0))>0:return {"name":recipe.name,kind:1}
 	if kind=="sprinkler" and int(inventory.get("sprinkler_kit",0))>0:
 		if int(inventory.get("copper_ingot",0))<int(recipe.copper_ingot) or int(inventory.get("stone",0))<int(recipe.stone):
 			return KIT_SPRINKLER_COST
@@ -7193,7 +9266,7 @@ func _build_piece(token: String, p: Vector2i, extra: String, charge: bool = true
 		for device in state.objects.values():
 			if device.type==extra and device.owner==token:owned+=1
 		if owned>=limit:return fail("已達此設備的每人放置上限")
-	if extra in ["ore_display","wall","window","door","chest","private_chest","supply_box","bench","bed",INDUSTRY.CEDAR_BED,INDUSTRY.MUSHROOM_STOOL,INDUSTRY.MUSHROOM_TABLE,INDUSTRY.BAMBOO_TEA_TABLE,INDUSTRY.TEA_DISPLAY_CABINET,INDUSTRY.TEA_SNACK_SHELF,INDUSTRY.HOLLOW_BED,INDUSTRY.ACORN_CABINET,"inn_quilt_bed","inn_stone_footbath","table",INDUSTRY.ROUNDED_TABLE,INDUSTRY.GRID_BOOKCASE,"stove","long_bench","sofa","planter","sketch_easel","guest_wardrobe","inn_lattice_wardrobe",RESIDENT_GOALS.COAST_WARDROBE,RESIDENT_GOALS.FOREST_WARDROBE,"inn_fabric_screen","wood_mailbox",INDUSTRY.MUSHROOM_POST,INDUSTRY.QUIET_BIRDHOUSE,"rope_rack",POSTCARDS.RACK,"towel_rack","inn_tea_table","inn_luggage_rack","flower_pot","greenhouse_rack","garden_basin",RESIDENT_GOALS.GARDEN_CHAIR,"crop_observation_desk",INDUSTRY.LEAF_DESK,INDUSTRY.SEED_CABINET,NURSERY_BOX.KIND,INDUSTRY.AQUARIUM,INDUSTRY.COAST_FISH_COUNTER,INDUSTRY.COAST_REGISTER,INDUSTRY.COAST_CART,INDUSTRY.SHELL_TABLE,INDUSTRY.GLASS_FLOWER_TABLE,INDUSTRY.VINE_ARCH,INDUSTRY.FOREST_ARCH,INDUSTRY.POT_RACK,"master_flower_bed","fish_display","author_sign","author_shelf","expedition_tent","sprinkler","medium_sprinkler","large_sprinkler","water_tank","water_tower","water_pump","waterworks","mine_drill","sawmill","charcoal_kiln","forester","mill","seed_maker","loom","glass_furnace","jam_pot","clay_kiln","dye_table","assembly_table","animal_collector",INDUSTRY.STONE_WORKBENCH,INDUSTRY.KITCHEN_STOVE]:
+	if extra in ["ore_display","wall","window","door","chest","private_chest","supply_box","bench","bed",INDUSTRY.CEDAR_BED,INDUSTRY.MUSHROOM_STOOL,INDUSTRY.MUSHROOM_TABLE,INDUSTRY.BAMBOO_TEA_TABLE,INDUSTRY.TEA_DISPLAY_CABINET,INDUSTRY.TEA_SNACK_SHELF,INDUSTRY.HOLLOW_BED,INDUSTRY.ACORN_CABINET,"inn_quilt_bed","inn_stone_footbath","table",INDUSTRY.ROUNDED_TABLE,INDUSTRY.GRID_BOOKCASE,"stove","long_bench","sofa","planter","sketch_easel",MARKET_MERCH.FLOWER_BOX,"guest_wardrobe","inn_lattice_wardrobe",RESIDENT_GOALS.COAST_WARDROBE,RESIDENT_GOALS.FOREST_WARDROBE,"inn_fabric_screen","wood_mailbox",INDUSTRY.MUSHROOM_POST,INDUSTRY.QUIET_BIRDHOUSE,"rope_rack",POSTCARDS.RACK,"towel_rack","inn_tea_table","inn_luggage_rack","flower_pot","greenhouse_rack","garden_basin",RESIDENT_GOALS.GARDEN_CHAIR,"crop_observation_desk",INDUSTRY.LEAF_DESK,INDUSTRY.SEED_CABINET,NURSERY_BOX.KIND,INDUSTRY.AQUARIUM,INDUSTRY.COAST_FISH_COUNTER,INDUSTRY.COAST_REGISTER,INDUSTRY.COAST_CART,INDUSTRY.SHELL_TABLE,INDUSTRY.GLASS_FLOWER_TABLE,INDUSTRY.VINE_ARCH,INDUSTRY.FOREST_ARCH,INDUSTRY.POT_RACK,"master_flower_bed","fish_display","author_sign","author_shelf","expedition_tent","sprinkler","medium_sprinkler","large_sprinkler","water_tank","water_tower","water_pump","waterworks","mine_drill","sawmill","charcoal_kiln","forester","mill","seed_maker","loom","glass_furnace","jam_pot","clay_kiln","dye_table","assembly_table","animal_collector",INDUSTRY.STONE_WORKBENCH,INDUSTRY.KITCHEN_STOVE]:
 		for active_token in regional_tokens():
 			var who:Dictionary=state.players[active_token]
 			if Vector2(who.x,who.y).distance_to(Vector2(p)+Vector2(0.5,0.5))<0.8:return fail("這裡有人，請留出空間")
@@ -7212,6 +9285,7 @@ func _build_piece(token: String, p: Vector2i, extra: String, charge: bool = true
 		obj.merge({"water":0,"enabled":false,"next_water":float(state.time),"last_water":-1.0,"sprinkler_daily":true})
 		if recipe.has("sprinkler_kit"):obj[INDUSTRY.STARTER_SPRINKLER_FIELD]=true
 	if INDUSTRY.SPRINKLER_KITS.has(extra) and recipe.has(INDUSTRY.SPRINKLER_KITS[extra]):obj.assembled_sprinkler=true
+	if HUAZHAI.STALL_OFFERS.has(extra) and recipe.has(extra) and not BUILD[extra].has(extra):obj[HUAZHAI.STALL_FIELD]=true
 	if extra==INDUSTRY.TEA_SNACK_SHELF:obj[INDUSTRY.SNACK_FIELD]=INDUSTRY.fresh_snack_tiers()
 	if extra=="jam_pot":obj.ceramic_pot=true
 	if extra=="seed_maker":obj.joinery_seed_maker=true
@@ -7232,6 +9306,8 @@ func _build_piece(token: String, p: Vector2i, extra: String, charge: bool = true
 	if extra==INDUSTRY.GATE_KIND:obj.mode="open"
 	if extra==INDUSTRY.TOWER_KIND:obj.merge({"water":0,"enabled":true})
 	if extra=="door":obj.open=false
+	if (extra==XINGANG_TILE_DAY.REWARD or extra==WALL_FIXTURES.DOOR_PLAQUE) and player.has(XINGANG_PLAQUE.FIELD):
+		obj[XINGANG_PLAQUE.FIELD]=player[XINGANG_PLAQUE.FIELD]
 	if extra in BLUEPRINT_DESIGN.ROOF_KINDS:state.roofs[k]=obj
 	elif extra in BLUEPRINT_DESIGN.GROUND_KINDS:state.ground[k]=obj
 	else:state.objects[k]=obj
@@ -8371,7 +10447,7 @@ func save() -> bool:
 	for token in saved.players:
 		var person:Dictionary=saved.players[token]
 		var bench_key:String=person.get(RESIDENT_GOALS.MASTER_BENCH_SEAT,{}).get("cell","")
-		var public_seat:bool=person.get("region",REGIONS.HOME)==REGIONS.HOME and RESIDENT_GOALS.aru_public_bench(saved.objects.get(bench_key,{}))
+		var public_seat:bool=_nanliao_watch_seat(person) or _haikou_seat(person) or (person.get("region",REGIONS.HOME)==REGIONS.HOME and RESIDENT_GOALS.aru_public_bench(saved.objects.get(bench_key,{})))
 		if not public_seat and not person.has(REGIONS.Springs.REST_SEAT_KEY) and not person.has(TEA_HOUSE_INTERIOR.SEAT_KEY) and not person.has(RESIDENT_GOALS.DIANDIAN_SEAT_KEY):continue
 		var standing:=person.duplicate()
 		if public_seat:standing.erase(RESIDENT_GOALS.MASTER_BENCH_SEAT)
@@ -8457,7 +10533,9 @@ func _load_file(path:String) -> bool:
 	if not parsed is Dictionary:return false
 	if not preload("res://scripts/save_schema.gd").validate(parsed,CROPS,BUILD,RECIPES,SIZE,TREE_TIME):return false
 	state=parsed
+	Collections.restore_festival_acquisitions(state)
 	aru_bench={}
+	_porter_rocks.clear()
 	_gather_work.clear()
 	CHICKEN_CUDDLE.clear(state.animal) # A restart returns the hen; care cooldown remains.
 	state.animal.erase(CHICKEN_FEED_FOLLOW.FIELD)

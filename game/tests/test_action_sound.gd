@@ -20,6 +20,8 @@ func run()->void:
 	var cues:=Audio.HAND_CUES.duplicate()
 	cues.append_array(Audio.PORTER_CUES)
 	cues.append(Audio.JOURNAL_PAGE)
+	cues.append(Audio.KILN_SHUTTER)
+	cues.append(Audio.XINPU_WIND)
 	for surface:String in Step.SURFACES:cues.append("step_"+surface)
 	var distinct:Dictionary={}
 	for cue:String in cues:
@@ -47,6 +49,8 @@ func run()->void:
 	expect(tracker.advance(snapshot,"own",Vector2(43.4,34.5),true).is_empty() and tracker.advance(snapshot,"own",Vector2(43.9,34.5),true)=="stone","Travel resets cadence and the paved path sounds like stone")
 	expect(Step.surface(snapshot,"home",{},Vector2(55.5,30.5))=="wood","Repaired bridge is timber")
 	expect(Step.surface(snapshot,"home",{},Vector2(47.5,56.5))=="sand","Beach uses the sand voice")
+	expect(Step.surface({},"dongshi",{},Vector2(17.5,24.5))=="wood","The Dongshi pier uses timber footsteps")
+	expect(Step.surface({},"dongshi",{},Vector2(25.5,24.5))=="sand","The Dongshi shore uses softer footsteps")
 	expect(Step.surface(snapshot,"mine_2",{},Vector2(20.5,20.5))=="stone","The mine floor uses stone")
 	expect(Step.surface(snapshot,"home",{},Vector2(42.5,48.5))=="grass","Open grassy ground uses the soft tread")
 	sound.play_cue("fish_cast")

@@ -3,6 +3,9 @@ extends "res://tests/network_egg_basket.gd"
 ## inventory are seeded; all exhibit changes go through the session.
 
 const BOARD:=Vector2i(40,29)
+const CHART := "wangan_star_chart"
+const CHART_CELL := BOARD + Vector2i(2,0)
+const SHOWN := ["radish","gold_sample",CHART]
 
 func finish(code:int) -> void:
 	for i in range(sessions.size()-1,-1,-1):
@@ -24,6 +27,7 @@ func run() -> void:
 		world.state.players[token].x=BOARD.x+0.5
 		world.state.players[token].y=BOARD.y+1.5
 	world.state.players[GROWER].inventory.merge({"radish":2,"quality_radish":1,"gold_sample":1},true)
+	world.state.objects[World.key(CHART_CELL)]={"type":CHART,"owner":GROWER,"items":{}}
 	if not check(world.save(),"Save isolated gallery fixture"):return
 	var listener:=TCPServer.new()
 	if not check(listener.listen(0,"127.0.0.1")==OK,"Allocate a loopback port"):return
@@ -44,16 +48,33 @@ func run() -> void:
 	if not check(donated,"Donate the normal crop through the client: "+str(notices[owner].back())):return
 	if not check(not await action(owner,"collection_donate",BOARD,"radish"),"A fresh request cannot charge twice for the same donation"):return
 	if not check(await action(owner,"collection_donate",BOARD,"gold_sample"),"Register a keepsake through the client"):return
+	if not check(not await action(visitor,"collection_donate",BOARD,CHART),"Viewing another player's placed souvenir does not grant registration"):return
+	if not check(await action(owner,"collection_donate",BOARD,CHART),"Register a placed festival keepsake through the client"):return
 	if not check(exhibit(visitor,id).is_empty(),"Donating alone does not show either item publicly"):return
-	for item in ["radish","gold_sample"]:
+	var vid:=visitor.own_id
+	if not check(not await action(visitor,"collection_view",BOARD,CHART),"Cannot inspect a registered piece before it is public"):return
+	if not check(visitor.snapshot.players[vid].get("collection_seen",{}).is_empty(),"A rejected view records nothing"):return
+	for item in SHOWN:
 		if not check(await action(owner,"collection_display",BOARD,item),"Publish "+item):return
-	if not check(await wait_for(func():return exhibit(visitor,id)==["radish","gold_sample"]),"A visitor sees both displayed pieces"):return
-	if not check(not visitor.snapshot.players[id].has("collection_donations") and not visitor.snapshot.players[id].has("inventory"),
+	if not check(await wait_for(func():return exhibit(visitor,id)==SHOWN),"The visitor sees the published pieces"):return
+	if not check(await action(visitor,"collection_view",BOARD,CHART),"Inspect the public keepsake: "+str(notices[visitor].back())):return
+	if not check(await wait_for(func():return visitor.snapshot.players[vid].get("collection_seen",{}).get(CHART,false)==true),"The visitor's own snapshot records the seen piece"):return
+	if not check(not owner.snapshot.players[vid].has("collection_seen"),"Other players' snapshots hide private seen records"):return
+	if not check(not await action(visitor,"collection_donate",BOARD,CHART),"Viewing never grants donation"):return
+	var seen_count:int=visitor.snapshot.players[vid].collection_seen.size()
+	await action(visitor,"collection_view",BOARD,CHART)
+	if not check(visitor.snapshot.players[vid].collection_seen.size()==seen_count and visitor.snapshot.players[vid].collection_seen.get(CHART,false)==true,"Repeated viewing is idempotent"):return
+	if not check(await action(owner,"collection_unshow",BOARD,CHART),"Owner withdraws the keepsake"):return
+	if not check(await wait_for(func():return not exhibit(visitor,id).has(CHART)) and visitor.snapshot.players[vid].collection_seen.get(CHART,false)==true,"Seen record survives withdrawal"):return
+	if not check(not await action(visitor,"collection_view",BOARD,CHART),"A withdrawn piece cannot be inspected"):return
+	if not check(await action(owner,"collection_display",BOARD,CHART),"Owner republishes the keepsake"):return
+	if not check(await wait_for(func():return exhibit(visitor,id)==SHOWN),"A visitor sees all displayed pieces"):return
+	if not check(not visitor.snapshot.players[id].has("collection_donations") and not visitor.snapshot.players[id].has("inventory") and not visitor.snapshot.players[id].has("collection_acquired"),
 		"The display does not reveal private donations or inventory"):return
-	if not check(not await action(visitor,"collection_unshow",BOARD,"radish") and exhibit(visitor,id)==["radish","gold_sample"],
+	if not check(not await action(visitor,"collection_unshow",BOARD,CHART) and exhibit(visitor,id)==SHOWN,
 		"The visitor cannot remove the owner's exhibit"):return
 	owner.shutdown()
-	if not check(await wait_for(func():return not visitor.snapshot.get("players",{}).has(id) and exhibit(visitor,id)==["radish","gold_sample"]),
+	if not check(await wait_for(func():return not visitor.snapshot.get("players",{}).has(id) and exhibit(visitor,id)==SHOWN),
 		"The exhibit stays visible after its owner disconnects"):return
 	visitor.shutdown()
 	host.shutdown()
@@ -62,6 +83,10 @@ func run() -> void:
 	var saved:Dictionary=reopened.state.players[GROWER]
 	if not check(int(saved.inventory.radish)==1 and int(saved.inventory.quality_radish)==1 and int(saved.inventory.gold_sample)==1,
 		"One ordinary crop is charged and the other grades and keepsake survive"):return
-	if not check(saved.collection_display==["radish","gold_sample"] and saved.collection_donations.size()==2,
+	if not check(saved.collection_display==SHOWN and saved.collection_donations.size()==SHOWN.size(),
 		"The public and private collection records are durable"):return
+	if not check(reopened.state.players[FRIEND].get("collection_seen",{}).get(CHART,false)==true and int(reopened.state.players[FRIEND].inventory.get(CHART,0))==0,
+		"Seen record persists across reload without granting the item"):return
+	if not check(reopened.state.objects[World.key(CHART_CELL)].type==CHART and saved.inventory.get(CHART,0)==0,
+		"The publicly displayed keepsake remains where its owner placed it"):return
 	finish(0)

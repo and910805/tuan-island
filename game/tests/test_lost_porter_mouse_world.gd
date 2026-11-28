@@ -66,10 +66,70 @@ func _initialize()->void:
 	expect(inventory(BETA).get(Porter.REWARD_ITEM,0)==0,"No other bag receives the gift")
 	reloaded=World.new()
 	expect(reloaded.load_world(path) and reloaded.state.players[ALPHA].get(Porter.FIELD)==Porter.Stage.REWARDED,"Claim status survives cold load")
+	check_adventure(path+".adventure")
 	for suffix:String in ["",".bak",".writer-lock"]:
 		if FileAccess.file_exists(path+suffix):DirAccess.remove_absolute(path+suffix)
 	print("LOST_PORTER_MOUSE_WORLD checks=%d failures=%d"%[checks,failures])
 	quit(1 if failures else 0)
+
+func check_adventure(path:String) -> void:
+	world=World.new()
+	world.save_path=path
+	world.add_player(ALPHA,"護送島民")
+	world.add_player(BETA,"守望島民")
+	world.state.world_mode="adventure"
+	world.state.picnic=true
+	world.state.board=true
+	world.state.mine_depths.unlocked=6
+	world.state.mine_depths.pumped=24
+	place(ALPHA,Porter.START)
+	outcome(ALPHA,"adventure-escort",Porter.Stage.WAITING,true,"The adventure escort starts normally")
+	place(ALPHA,Porter.MIDDLE)
+	var before:=inventory(ALPHA).duplicate(true)
+	world.save_path=path.path_join("invalid.json")
+	outcome(ALPHA,"unsaved-warning",Porter.Stage.TO_MIDDLE,false,"A failed save leaves the warning unarmed")
+	expect(world.porter_rock_view(ALPHA).is_empty(),"A rejected checkpoint cannot create a transient threat")
+	world.save_path=path
+	outcome(ALPHA,"first-warning",Porter.Stage.TO_MIDDLE,true,"A solo checkpoint starts the warning")
+	var rock:=world.porter_rock_view(ALPHA)
+	expect(rock.get("phase",-1)==Porter.RockPhase.WARNING and rock.get("center")==Porter.MIDDLE,"Rock targets the actual player position")
+	expect(is_equal_approx(float(rock.get("strike_at",0))-float(world.state.time),Porter.ROCK_WARNING_SECONDS),"The server grants the entire warning interval")
+	outcome(ALPHA,"first-warning",Porter.Stage.TO_MIDDLE,true,"A repeated request returns its receipt")
+	expect(world.porter_rock_view(ALPHA)==rock and world.porter_rock_view(BETA).is_empty(),"Repeat leaves the original warning and only its owner sees it")
+	outcome(ALPHA,"blocked-early",Porter.Stage.TO_MIDDLE,false,"Advancing during the warning is rejected")
+	expect(world.step(Porter.ROCK_WARNING_SECONDS+0.05,true),"The server resolves the first rock")
+	expect(world.porter_rock_view(ALPHA).get("phase",-1)==Porter.RockPhase.RETREAT,"Standing in the circle requires retreat")
+	expect(progress(ALPHA)==Porter.Stage.TO_MIDDLE and inventory(ALPHA)==before,"A failed dodge preserves inventory and confirmed progress")
+	outcome(ALPHA,"blocked-retreat",Porter.Stage.TO_MIDDLE,false,"The checkpoint stays blocked until a retreat")
+	place(ALPHA,Porter.START)
+	expect(world.step(0.05,true) and world.porter_rock_view(ALPHA).is_empty(),"Returning to the start resets that segment")
+	place(ALPHA,Porter.MIDDLE)
+	outcome(ALPHA,"retry-warning",Porter.Stage.TO_MIDDLE,true,"The segment can be attempted again")
+	for frame in 24:world.move_player(ALPHA,Vector2.UP,1.0/60.0)
+	var moved:Dictionary=world.state.players[ALPHA]
+	expect(Vector2(moved.x,moved.y).distance_to(Porter.MIDDLE)>Porter.ROCK_RADIUS,"Actual movement leaves the circle")
+	expect(world.step(Porter.ROCK_WARNING_SECONDS+0.05,true),"The server resolves the second attempt")
+	expect(world.porter_rock_view(ALPHA).get("phase",-1)==Porter.RockPhase.CLEAR,"A successful dodge clears the checkpoint")
+	place(ALPHA,Porter.MIDDLE)
+	outcome(ALPHA,"confirm-cleared",Porter.Stage.TO_MIDDLE,true,"The cleared checkpoint advances the escort")
+	expect(progress(ALPHA)==Porter.Stage.TO_CRATE and world.porter_rock_view(ALPHA).is_empty(),"The next segment starts with its own warning state")
+	place(ALPHA,Porter.DELIVERY)
+	outcome(ALPHA,"second-warning",Porter.Stage.TO_CRATE,true,"The solo delivery checkpoint has a second warning")
+	var cold:=World.new()
+	expect(cold.load_world(path) and cold.porter_rock_view(ALPHA).is_empty(),"Transient warnings are not restored from disk")
+	expect(world.load_world(path) and world.porter_rock_view(ALPHA).is_empty() and progress(ALPHA)==Porter.Stage.TO_CRATE,
+		"Reloading in the existing process also clears warnings and retains the confirmed checkpoint")
+	outcome(ALPHA,"second-warning-after-reload",Porter.Stage.TO_CRATE,true,"The second checkpoint is playable after a reload")
+	place(BETA,Porter.WATCH_POINTS[1])
+	expect(world.step(0.05,true) and world.porter_rock_view(ALPHA).get("phase",-1)==Porter.RockPhase.CLEAR,"A teammate at the guard marker prevents the rock")
+	outcome(ALPHA,"guarded-delivery",Porter.Stage.TO_CRATE,true,"The watcher enables safe delivery")
+	expect(progress(ALPHA)==Porter.Stage.DELIVERED and progress(BETA)==Porter.Stage.DELIVERED,"Escort and guard each earn their original claim")
+	outcome(ALPHA,"adventure-claim",Porter.Stage.DELIVERED,true,"Escort takes the gift")
+	outcome(BETA,"guard-claim",Porter.Stage.DELIVERED,true,"Guard takes a separate gift")
+	outcome(BETA,"guard-replay",Porter.Stage.DELIVERED,false,"Guard cannot take the gift twice")
+	expect(inventory(ALPHA).get(Porter.REWARD_ITEM)==2 and inventory(BETA).get(Porter.REWARD_ITEM)==2,"Both rewards remain two iron ore")
+	for suffix:String in ["",".bak",".writer-lock"]:
+		if FileAccess.file_exists(path+suffix):DirAccess.remove_absolute(path+suffix)
 
 func place(token:String,position:Vector2)->void:
 	var player:Dictionary=world.state.players[token]

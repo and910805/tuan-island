@@ -402,6 +402,62 @@ func batch_map(expected:Vector2i,label:String)->void:
 	app._close_modal()
 	await settle()
 
+func batch_brine_forecast()->void:
+	var salt:Dictionary=w.state.salt_pan
+	var lot:Dictionary=salt.lots[0].duplicate(true)
+	var pan:Dictionary=salt.pans[0].duplicate(true)
+	var previous_time:float=w.state.time
+	salt.lots[0].owner=id
+	salt.lots[0].wheel=true
+	# A near-finished pan on the dry evening before the rain.
+	w.state.time=rain_time-270.0
+	salt.pans[0]={"s":"brine","p":420.0,"t":w.state.time,"f":"wheel"}
+	await open_at(SR.WORKER_STAND)
+	var line:=label_text("SrBrinePlan")
+	var finish:float=World.SALT_BRINE.harvest_time(app.session.snapshot,0)
+	var minute:=posmod(ceili(finish),1440)
+	check(finish>=w.state.time and finish<rain_time-30.0 and line.contains("今天 %02d:%02d"%[minute/60,minute%60]),
+		"The batch keeps drying when the pan will crystallize before rain (%s): %s"%[tag,line])
+	await shot("forecast-finish-before-rain")
+	page_fits("forecast finish "+tag)
+	# The same side with less time and concentration should protect the brine instead.
+	w.state.time=rain_time-40.0
+	salt.pans[0]={"s":"brine","p":240.0,"t":w.state.time,"f":"wheel"}
+	await refresh()
+	check(label_text("SrBrinePlan").contains("收存西側鹽田") and UI.brine_preparation(app.session.snapshot).get("cell")==World.SALT_BRINE.TANK,
+		"The batch switches to storing brine when today's sun is insufficient (%s)"%tag)
+	await shot("forecast-store-before-rain")
+	app._close_modal()
+	await batch_map(World.SALT_BRINE.TANK,"forecast-tank-route")
+	salt.lots[0]=lot
+	salt.pans[0]=pan
+	w.state.time=previous_time
+	await refresh()
+
+func return_visit_flow()->void:
+	set_gates(true)
+	w.state.time=rain_time
+	var pan:=Salt.PUBLIC_LOT*2
+	var previous:Dictionary=w.state.salt_pan.pans[pan]
+	w.state.salt_pan.pans[pan]={"s":"salt","p":Salt.NEED,"t":rain_time,"f":"hand"}
+	await stand(Vector2(Salt.pan_rect(pan).get_center())+Vector2(0.5,0.5),SR.REGION)
+	await interact()
+	await press("SaltRake")
+	check(bag().sea_salt==Salt.YIELD and salt_record().get("first_rake_day")==int(Weather.day_index(rain_time)),"First hand harvest records the player's day (%s)"%tag)
+	await open_at(SR.WORKER_STAND,"first_rake_worker")
+	check(label_text("SrReason").contains(SR.RETURN_TOMORROW),"The same-day order gives a clear invitation (%s)"%tag)
+	check(not control("SrCards").visible and label_text("SrHoldText")=="鹽籃訂單明日開放","The same-day order hides actions until tomorrow (%s)"%tag)
+	await shot("first_rake_order")
+	page_fits("first-rake order "+tag)
+	w.state.time=dry_time
+	await refresh()
+	check(control("SrCards").visible and label_text("SrReason").contains(SR.RETURN_WELCOME),"Yesterday's hand harvest opens the order on the next day (%s)"%tag)
+	await shot("return_next_day")
+	page_fits("next-day order "+tag)
+	await press("Sr_stock")
+	check(SR.stocked_total(w.state)==1 and int(bag().sea_salt)==Salt.YIELD-SR.LOT_SALT,"Next-day visit accepts the player's first batch (%s)"%tag)
+	w.state.salt_pan.pans[pan]=previous
+
 func salt_flow()->void:
 	# Locked: entries on 阿曬's page and the bus stop, then the page.
 	await stand(SR.STOP_STAND,SR.REGION)
@@ -424,6 +480,7 @@ func salt_flow()->void:
 	app._close_modal()
 	var rec:=salt_record()
 	rec.raked=1;rec.wheel_raked=1;rec.auto_raked=1;rec.order=true;rec.complete=true  # PRESET
+	await batch_brine_forecast()
 	# Nothing stocked, at 阿曬.
 	await open_at(SR.WORKER_STAND,"worker_entry")
 	await shot("page_nothing_stocked")
@@ -636,6 +693,9 @@ func exhibit_flow()->void:
 	app._close_modal()
 
 func size_flow()->void:
+	reset()
+	await refresh()
+	await return_visit_flow()
 	reset()
 	await refresh()
 	await salt_flow()

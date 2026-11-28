@@ -16,18 +16,55 @@ import time
 import psutil
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--seconds", type=float, default=28800)
     parser.add_argument("--reconnect-every", type=float, default=600)
     parser.add_argument("--host-max-fps", type=int, default=60, help="Cap the dedicated host for a 10-second timing diagnostic after warmup")
+    parser.add_argument("--host-telemetry", action="store_true", help="Opt in: sample host-wide CPU/memory/disk in a daemon thread to host-telemetry.jsonl (diagnostic data only)")
+    parser.add_argument("--host-telemetry-top", type=int, default=0, help="With --host-telemetry, also record the top N other processes by CPU delta (pid, image name, cpu, rss only; 0-10, default 0)")
+    parser.add_argument("--host-telemetry-interval", type=float, default=1.0, help="Host sampler interval in seconds (minimum 0.5)")
+    parser.add_argument("--host-telemetry-top-every", type=int, default=1, help="Scan the process list every Nth host sample (1-60, default 1)")
+    parser.add_argument("--host-telemetry-max-mb", default=None, metavar="N|auto",
+                        help="With --host-telemetry, cap host-telemetry.jsonl at N MiB (integer 1-256) with no row-count cap; "
+                             "'auto' derives N from --seconds, interval and top (hard ceiling 256). "
+                             "Default: unchanged 8 MiB / 20000 rows. Rows beyond the cap are counted as rows_dropped.")
+    return parser
+
+
+def resolve_telemetry_cap(args):
+    """Return (max_bytes, max_lines) overrides as a dict of HostSampler kwargs; {} keeps the legacy defaults. Raises ValueError."""
+    value = getattr(args, "host_telemetry_max_mb", None)
+    if value is None:
+        return {}
+    import host_telemetry
+    if isinstance(value, str) and value.strip().lower() == "auto":
+        megabytes = host_telemetry.derive_cap_mb(args.seconds, args.host_telemetry_interval, args.host_telemetry_top)
+    else:
+        try:
+            megabytes = host_telemetry.validate_cap_mb(int(value))
+        except (TypeError, ValueError):
+            raise ValueError(f"--host-telemetry-max-mb must be 'auto' or an integer {host_telemetry.MIN_CAP_MB}-{host_telemetry.MAX_CAP_MB}") from None
+    return {"max_bytes": megabytes * 1024 * 1024, "max_lines": None}
+
+
+def main():
+    parser = build_parser()
     args = parser.parse_args()
+    if not 0 <= args.host_telemetry_top <= 10 or args.host_telemetry_interval < 0.5:
+        parser.error("host telemetry top must be 0-10 and the interval at least 0.5 seconds")
+    if not 1 <= args.host_telemetry_top_every <= 60:
+        parser.error("host telemetry top-every must be 1-60")
     if args.seconds < 120 or not 10 <= args.reconnect_every <= args.seconds - 25:
         parser.error("allow at least 120 seconds and time for a staggered reconnect")
     if args.host_max_fps < 1:
         parser.error("the host frame rate must be positive")
+    try:
+        resolve_telemetry_cap(args)
+    except ValueError as error:
+        parser.error(str(error))
 
     args.output = args.output.resolve()
     args.engine = args.engine.resolve(strict=True)
@@ -38,6 +75,7 @@ def main():
 def run(args):
     output = args.output
     armed = []
+    sampler = None
     source = Path(__file__).resolve().parents[1]
     project = output / "project"
     shutil.copytree(source, project, ignore=shutil.ignore_patterns("work", "docs", "editor", "shader_cache", "services", "deploy", "__pycache__", ".git"))
@@ -81,6 +119,16 @@ def run(args):
         (output / "start").touch()
         print(f"SOAK_STARTED server={host.pid} clients={[client.pid for client, _ in clients]} duration={args.seconds:g}", flush=True)
         telemetry = Telemetry(host, clients)
+        if getattr(args, "host_telemetry", False):
+            try:
+                import host_telemetry
+                sampler = host_telemetry.HostSampler(output, [host.pid, *(client.pid for client, _ in clients)],
+                                                     interval=args.host_telemetry_interval, top=args.host_telemetry_top,
+                                                     top_every=args.host_telemetry_top_every, **resolve_telemetry_cap(args))
+                sampler.start()
+            except Exception as sampler_error:  # diagnostics must never affect the soak
+                print(f"HOST_TELEMETRY_DISABLED {type(sampler_error).__name__}", flush=True)
+                sampler = None
         try:
             measure(output, host, clients, args.seconds, telemetry)
             for client, path in clients:
@@ -95,6 +143,9 @@ def run(args):
             time.sleep(1.5)
             report = failure_evidence(error, host, host_log, clients)
             report["telemetry_at_failure"] = at_failure
+            if sampler is not None:
+                report["host_telemetry_last_samples"] = sampler.last(30)
+                report["host_telemetry_summary"] = sampler.summary()
             report["failed_clients_at_detection"] = sorted(
                 (name for name, entry in at_failure["processes"].items() if entry["exit_code"] not in (None, 0)))
             report["failure_order"] = failure_order(report["clients"])
@@ -119,9 +170,14 @@ def run(args):
             if client["keyframes"] < client["reconnects"] + 1 or client["delta_frames"] <= client["keyframes"]:
                 raise RuntimeError("a client did not sustain delta snapshots across reconnects")
         result["measurements"] = summarize(output / "samples.csv")
+        if sampler is not None:
+            sampler.stop()
+            result["host_telemetry"] = sampler.summary()
         (output / "complete.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
         print("SOAK_COMPLETE", json.dumps(result), flush=True)
     finally:
+        if sampler is not None:
+            sampler.stop()
         # Stop only subprocess trees created for this run.
         teardown = {"started_unix": time.time(), "processes": []}
         for child, path in armed:

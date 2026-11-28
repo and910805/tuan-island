@@ -188,7 +188,7 @@ func market_day() -> void:
 	stall_refuse("market_collect",stall,"",EMPTY_TILL,"collect with an empty cashbox")
 	stall_refuse("market_open",stall,"","攤位上還沒有東西，先上架再開張。","open an empty stall")
 	for item in ["radish_seed","wood"]:
-		stall_refuse("market_stock",stall,item+":1","%s不能擺上市集攤位；攤位只收農漁產、料理和花。"%str(names[item]),"stock non-sellable "+item)
+		stall_refuse("market_stock",stall,item+":1","%s不能擺上市集攤位；攤位只收農漁產、料理、花和市集專賣的花束與家具。"%str(names[item]),"stock non-sellable "+item)
 	var soup_held:=int(bag().get("soup",0))
 	stall_refuse("market_stock",stall,"soup:%d"%(soup_held+1),"背包裡的%s不夠，先去收成或料理再來上架。"%str(names.soup),"stock more soup than held")
 	stall_refuse("market_stock",stall+Vector2i(1,0),"radish:1",MARKET.WRONG_CELL,"stock on the cell beside the stall")

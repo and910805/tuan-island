@@ -28,6 +28,8 @@ static func current(snapshot:Dictionary) -> Dictionary:
 	return info
 
 static func label(info:Dictionary) -> String:
+	if bool(info.get("gust", false)):
+		return str(info.get("gust_label", "港邊強風"))
 	return str(info.get("label",""))
 
 static func weather_id(info:Dictionary) -> String:
@@ -36,7 +38,7 @@ static func weather_id(info:Dictionary) -> String:
 ## Only sunny weather may use the sun atlas icon; everything else uses the
 ## neutral calendar icon so a sun is never shown during rain/cloud/indoors.
 static func icon_id(info:Dictionary) -> String:
-	return "weather" if weather_id(info)=="sunny" else "calendar"
+	return "weather" if weather_id(info)=="sunny" and not bool(info.get("gust", false)) else "calendar"
 
 static func rains(info:Dictionary) -> bool:
 	return bool(info.get("raining",false)) and weather_id(info)!="indoor"

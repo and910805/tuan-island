@@ -16,8 +16,8 @@ extends SceneTree
 ## raked 1 each). Written directly: the chapter 1/2/3 story fixture (as test_salt_pan_world),
 ## the gate materials, alpha's 15 extra sea_salt (18 = six lots), beta's 12 fiber, the standing
 ## spots (alpha 44.5,18.5 at 阿曬; beta 47.5,24.5 at the co-op chest), receipts cleared. No
-## salt_revisit key is preset. World time starts where the offline rakes left it (day 1,
-## sunny, spring) and only advances by the server's real-time ticks.
+## salt_revisit key is preset. The rakes happen just before the last rainy minutes of
+## day 3. Alpha models a legacy participant, and Beta's cooldown ends during the real server ticks.
 ## Everything after the seed goes through client Sessions over the network. Beta walks
 ## (input_direction) from the co-op chest east, north and west to 阿曬 to claim.
 ## Replay: the raw request_action RPC re-sent with alpha's already-used stock sequence number;
@@ -40,6 +40,7 @@ const KIT:="salt_basket_kit"
 const STALL:=Vector2i(43,29)
 const A_SPOT:=SR.WORKER_STAND
 const B_SPOT:=SR.CHEST_STAND
+const BATCH_DAY:=4
 
 class Client:
 	var label:=""
@@ -196,11 +197,13 @@ func seed_world(path:String)->bool:
 	for n in 60:
 		if str(w.state.salt_pan.pans[16].s)=="salt" and str(w.state.salt_pan.pans[17].s)=="salt":break
 		if not w.step(60.0,true):return false
+	w.state.time=float(BATCH_DAY-1)*World.WEATHER.DAY_SECONDS-18.0
 	for i in 2:
 		var cell:=Salt.pan_rect(Salt.PUBLIC_LOT*2+i).position
 		if not stand(w,tokens[i],cell) or not seed_act(w,tokens[i],"salt_rake",cell):return false
 	if int(a.inventory.get("sea_salt",0))!=3 or int(b.inventory.get("sea_salt",0))!=3:return false
 	if not SR.player_ready(w.state,ALPHA) or not SR.player_ready(w.state,BETA):return false
+	w.state.salt_pan.players[ALPHA].erase("first_rake_day")
 	a.inventory["sea_salt"]=18 # earned 3 + written 15
 	b.inventory["fiber"]=12
 	place(w,ALPHA,Salt.REGION,A_SPOT)
@@ -210,7 +213,7 @@ func seed_world(path:String)->bool:
 	w.save_path=path
 	if not w.save():return false
 	var parsed=JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not parsed is Dictionary or parsed.has(SR.STATE_KEY) or float(parsed.time)>=1000.0:return false
+	if not parsed is Dictionary or parsed.has(SR.STATE_KEY) or SR.today(parsed)!=BATCH_DAY-1:return false
 	return Schema.validate(parsed,World.CROPS,World.BUILD,World.RECIPES,World.SIZE,World.TREE_TIME)
 
 # ------------------------------------------------------------- transport --
@@ -387,11 +390,14 @@ func scenario()->bool:
 	expect(region_of(alpha)=="beimen" and region_of(beta)=="beimen","alpha and beta are in 北門")
 	print("SALT_REVISIT_SESSION_LABEL machine=single process=single transport=websocket loopback=127.0.0.1:%d clients=2(+late joiner) fixture=SEEDED(letters,trips,gates,hand rakes earned offline; salt,fiber,spots written) shutdown=normal-only"%port)
 
-	# 1. Fresh: both ready, gates repaired, no record, spring order, sunny day 1.
+	expect(not SR.waiting_for_return(alpha.session.snapshot) and SR.waiting_for_return(beta.session.snapshot),"cooldown is personal, and legacy harvests are immediately ready")
+	await refuse(beta,SR.PACK_ACTION,SR.CHEST,"kitchen",SR.RETURN_TOMORROW,"new harvester cannot pack before the return day",[alpha])
+	if not expect(await wait_until(func():return SR.today(alpha.session.snapshot)==BATCH_DAY and SR.today(beta.session.snapshot)==BATCH_DAY and not SR.waiting_for_return(beta.session.snapshot),25.0),"midnight unlocks Beta's order in both live clients"):return false
+	# 1. Fresh: both ready, gates repaired, no record, dry spring order.
 	for c:Client in [alpha,beta]:
 		var snap:Dictionary=c.session.snapshot
 		expect(c.revisit()==null and SR.unlocked(snap) and SR.player_ready(snap) and not SR.completed(snap),"case 1 %s: unlocked, ready, no record yet"%c.label)
-		expect(SR.today(snap)==1 and SR.order_season(snap)=="spring" and SR.order(snap)=={"kitchen":3,"pickle":3} and not SR.rainy_today(snap),"case 1 %s: day 1 dry spring order 3/3"%c.label)
+		expect(SR.today(snap)==BATCH_DAY and SR.order_season(snap)=="spring" and SR.order(snap)=={"kitchen":3,"pickle":3} and not SR.rainy_today(snap),"case 1 %s: dry spring order 3/3"%c.label)
 		private_check(c,[beta if c==alpha else alpha],"case 1")
 	expect(SR.stock_block(alpha.session.snapshot,alpha.bag())=="" and SR.pack_block(beta.session.snapshot,"kitchen",beta.bag())==SR.NEED_STOCK%[0,0],"case 1 client helpers: alpha can stock, beta must wait for a lot")
 
@@ -412,7 +418,7 @@ func scenario()->bool:
 	await succeed(beta,SR.PACK_ACTION,SR.CHEST,"kitchen","case 3 beta packs a kitchen basket",[alpha])
 	await wait_until(func():return SR.packed_total(alpha.session.snapshot)==1,3.0)
 	for c:Client in [alpha,beta]:
-		expect(public_row(c)==row(1,0,1,0,0,1,false,0),"case 3 %s sees one basket, day 1 (%s)"%[c.label,public_row(c)])
+		expect(public_row(c)==row(1,0,1,0,0,BATCH_DAY,false,0),"case 3 %s sees one basket and its first packing day (%s)"%[c.label,public_row(c)])
 	expect(int(beta.bag().get("fiber",0))==10,"case 3 two fiber left beta's bag")
 	await refuse(beta,SR.PACK_ACTION,SR.CHEST,"pickle",SR.NEED_STOCK%[1,1],"case 3 beta needs another lot",[alpha])
 
@@ -440,7 +446,7 @@ func scenario()->bool:
 	expect(str(done.message)==SR.COMPLETE_OK,"case 5 completion message")
 	await wait_until(func():return SR.completed(alpha.session.snapshot) and SR.completed(beta.session.snapshot),3.0)
 	for c:Client in [alpha,beta]:
-		expect(public_row(c)==row(6,0,3,3,0,1,true,1),"case 5 %s sees the completed record (%s)"%[c.label,public_row(c)])
+		expect(public_row(c)==row(6,0,3,3,0,BATCH_DAY,true,BATCH_DAY),"case 5 %s sees the completed record (%s)"%[c.label,public_row(c)])
 	await refuse(beta,SR.SEND_ACTION,SR.STOP,"",SR.ALREADY_DONE,"case 5 send after completion",[alpha])
 
 	# 6. Claims once each; the claim set stays private.
@@ -480,7 +486,7 @@ func scenario()->bool:
 	expect(disk_valid(disk),"case 8 saved world passes SaveSchema")
 	var rec=disk.get(SR.STATE_KEY,{})
 	expect(rec is Dictionary and rec.size()==7,"case 8 save: record has exactly seven fields")
-	expect(text(canon(rec.get("stocked")))==text({"sunny":6}) and text(canon(rec.get("packed")))==text({"kitchen":3,"pickle":3}) and int(rec.get("rain_packs",-1))==0 and int(rec.get("day",-1))==1 and rec.get("completed")==true and int(rec.get("done_day",-1))==1,"case 8 save: stocked/packed/rain_packs/day/completed/done_day")
+	expect(text(canon(rec.get("stocked")))==text({"sunny":6}) and text(canon(rec.get("packed")))==text({"kitchen":3,"pickle":3}) and int(rec.get("rain_packs",-1))==0 and int(rec.get("day",-1))==BATCH_DAY and rec.get("completed")==true and int(rec.get("done_day",-1))==BATCH_DAY,"case 8 save: stocked/packed/rain_packs/day/completed/done_day")
 	var claimers:Array=rec.get("claimed",{}).keys()
 	claimers.sort()
 	var want:=[ALPHA,BETA]
@@ -499,7 +505,7 @@ func scenario()->bool:
 	if not expect(joined(alpha) and joined(beta),"case 9 both rejoin"):return false
 	await settle([alpha,beta])
 	for c:Client in [alpha,beta]:
-		expect(public_row(c)==row(6,0,3,3,0,1,true,1) and c.revisit().get("claimed_own")==true,"case 9 %s: restart consistent"%c.label)
+		expect(public_row(c)==row(6,0,3,3,0,BATCH_DAY,true,BATCH_DAY) and c.revisit().get("claimed_own")==true,"case 9 %s: restart consistent"%c.label)
 	gamma=await join("gamma",GAMMA,port2)
 	if not expect(joined(gamma),"case 9 late joiner gamma joins"):return false
 	await settle([alpha,beta,gamma])

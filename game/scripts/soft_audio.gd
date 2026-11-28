@@ -10,7 +10,19 @@ const Footsteps=preload("res://scripts/footstep_audio.gd")
 const HAND_CUES:=["hoe_soil","seed_drop","water_pour","wood_hit","stone_hit","crop_pick","build_set","build_lift","door_latch","coins_collect"]
 const PORTER_CUES:=["porter_greet","porter_steps","porter_crate","porter_gift"]
 const JOURNAL_PAGE:="journal_page"
+const HARVEST_PLAQUE:="harvest_plaque"
+const LIGHTHOUSE_HORN:="lighthouse_horn"
+const KILN_SHUTTER:="kiln_shutter"
+const XINPU_WIND:="xinpu_wind"
+const HAIKOU_CUES:={"haikou_flag":0.52,"haikou_wood":0.37,"haikou_shell":0.64,"haikou_mixed":0.69,
+	"haikou_seat":0.32,"haikou_phrase_wood":1.45,"haikou_phrase_shell":1.45,"haikou_phrase_mixed":1.6}
+const HAIKOU_PITCHES:={"long":293.66,"mid":369.99,"short":493.88}
+const HAIKOU_PATTERN_PREFIX:="haikou_pattern_"
+const MAGONG_CUES:={"magong_lantern":0.42,"magong_burst":0.65,"magong_watch":0.92}
+const LUKANG_CUES:={"lukang_woodfish":0.5,"lukang_noon":0.94,"lukang_sip":0.4}
+const WANGAN_REPAIR_CUES := {"wangan_sign_tap": 0.32, "wangan_rope_set": 0.26, "wangan_vane": 0.68, "wangan_snack": 0.8}
 const MEADOW_WARNING:="meadow_warning"
+const PORTER_ROCK_WARNING:="porter_rock_warning"
 const WORLD_CUES:=["machine_start","machine_claim","farm_pass","chicken","cow","sheep","duck","feed_trough","basket","meal_serve","meal_claim","stove_start","stove_claim","meadow_lantern","meadow_gift","guardian_raise","guardian_drop"]+PORTER_CUES
 const NEARBY_TOOLS:=["axe","pick","harvest","hoe","seed","water","build","remove","plant_tree","move_object"]
 const NEARBY_RADIUS:=9.0
@@ -41,7 +53,11 @@ var ambience:AudioStreamPlayer
 var nearby:AudioStreamPlayer
 var cart_roll:AudioStreamPlayer
 var footstep_voice:AudioStreamPlayer
+var haikou_voice:AudioStreamPlayer
+var haikou_playing_pattern:=""
 var meadow_warning:AudioStreamPlayer
+var dragon_drum:AudioStreamPlayer
+var warning_region:=""
 var footsteps:=Footsteps.new()
 var nearby_gain:=0.0
 var nearby_region:=""
@@ -70,15 +86,28 @@ func _ready() -> void:
 	add_child(cart_roll)
 	footstep_voice=AudioStreamPlayer.new()
 	add_child(footstep_voice)
+	haikou_voice=AudioStreamPlayer.new()
+	add_child(haikou_voice)
+	haikou_voice.finished.connect(func():haikou_playing_pattern="")
 	meadow_warning=AudioStreamPlayer.new()
-	meadow_warning.stream=make_cue(MEADOW_WARNING)
 	add_child(meadow_warning)
+	dragon_drum=AudioStreamPlayer.new()
+	add_child(dragon_drum)
 	machine=AudioStreamPlayer.new()
 	add_child(machine)
 	music=Music.new()
 	add_child(music)
 	music.set_volume(music_volume)
-	for kind in ["action","reward","notice","memorial_bell","ceramic_chime","shell_chime","water_chime","warm_lantern",JOURNAL_PAGE]+FISHING_CUES+WORLD_CUES+HAND_CUES:sounds[kind]=make_cue(kind)
+	for kind in ["action","reward","notice","memorial_bell","ceramic_chime","shell_chime","water_chime","warm_lantern","dragon_drum","dragon_paddle",JOURNAL_PAGE,HARVEST_PLAQUE,LIGHTHOUSE_HORN,KILN_SHUTTER,XINPU_WIND]+FISHING_CUES+WORLD_CUES+HAND_CUES:sounds[kind]=make_cue(kind)
+	for kind:String in HAIKOU_CUES:sounds[kind]=make_cue(kind)
+	for kind:String in MAGONG_CUES:sounds[kind]=make_cue(kind)
+	for kind:String in LUKANG_CUES:sounds[kind]=make_cue(kind)
+	for kind: String in WANGAN_REPAIR_CUES:
+		sounds[kind] = make_cue(kind)
+	dragon_drum.stream=sounds.dragon_drum
+	sounds[MEADOW_WARNING]=make_cue(MEADOW_WARNING)
+	sounds[PORTER_ROCK_WARNING]=make_cue(PORTER_ROCK_WARNING)
+	meadow_warning.stream=sounds[MEADOW_WARNING]
 	for surface:String in Footsteps.SURFACES:sounds["step_"+surface]=make_cue("step_"+surface)
 	set_process(false)
 
@@ -126,6 +155,7 @@ func refresh_gains() -> void:
 		nearby.volume_db=Music.to_db(nearby_gain*gain)
 		if gain<=0.0:stop_nearby_tools()
 	if machine:machine.volume_db=Music.to_db(machine_gain*master_volume*volume)
+	if haikou_voice:haikou_voice.volume_db=Music.to_db(master_volume*volume)
 	if cart_roll:
 		cart_roll.volume_db=Music.to_db(master_volume*volume*0.75)
 		if master_volume*volume<=0.0:cart_roll.stop()
@@ -149,8 +179,17 @@ func update_footsteps(snapshot:Dictionary,id:String,position:Vector2,walking:boo
 	footstep_voice.play()
 
 func play_meadow_warning()->void:
+	_play_world_warning(MEADOW_WARNING,World.MEADOW.REGION)
+
+func play_porter_rock_warning()->void:
+	_play_world_warning(PORTER_ROCK_WARNING,World.PORTER.REGION)
+
+func _play_world_warning(kind:String,region:String)->void:
 	var gain:=master_volume*volume
 	if gain<=0.0:return
+	meadow_warning.stop()
+	meadow_warning.stream=sounds[kind]
+	warning_region=region
 	meadow_warning.volume_db=Music.to_db(gain)
 	meadow_warning.play()
 
@@ -164,7 +203,7 @@ func set_world(snapshot:Dictionary,own_id:String) -> void:
 	if region!=nearby_region:
 		nearby_region=region
 		cart_roll.stop()
-		if region!=World.MEADOW.REGION:meadow_warning.stop()
+		if region!=warning_region:meadow_warning.stop()
 		stop_machine()
 	if DisplayServer.get_name()=="headless":return
 	update_machine(snapshot,person)
@@ -173,7 +212,7 @@ func set_world(snapshot:Dictionary,own_id:String) -> void:
 		return
 	var zone:=Music.home_zone(snapshot,Vector2(float(person.get("x",0)),float(person.get("y",0)))) if region=="home" else ""
 	var kind:="cave" if region.begins_with("mine_") or region==World.PARTY_CART.REGION else "wind"
-	if zone in ["home_coast","home_river",Music.SOUTH_SHORE_TRACK,Music.STAR_SHORE_TRACK] or region in ["toucheng","beimen"]:kind="water"
+	if zone in ["home_coast","home_river",Music.SOUTH_SHORE_TRACK,Music.STAR_SHORE_TRACK] or region in ["toucheng","beimen","jibei","dongshi","qigu"]:kind="water"
 	if person.get("at_sea",false):kind="surf"
 	if kind==ambience_kind:return
 	if not ambience_streams.has(kind):ambience_streams[kind]=make_ambience(kind)
@@ -323,14 +362,25 @@ static func make_cue(kind:String) -> AudioStreamWAV:
 	if kind=="shell_chime":duration=0.52
 	if kind=="water_chime":duration=0.58
 	if kind=="warm_lantern":duration=0.48
+	if kind=="dragon_drum":duration=0.26
+	if kind=="dragon_paddle":duration=0.31
 	if kind==JOURNAL_PAGE:duration=0.43
+	if kind==HARVEST_PLAQUE:duration=0.37
+	if kind==LIGHTHOUSE_HORN:duration=0.86
+	if kind==KILN_SHUTTER:duration=0.60
+	if kind==XINPU_WIND:duration=0.82
 	if kind in FISHING_CUES:duration=float({"fish_cast":FishingFeedback.CAST_DURATION+0.22,"fish_bite":0.24,"fish_catch":0.86,
 		"fish_release":FishingFeedback.RELEASE_LEAP+0.26,"fish_cancel":0.32}[kind])
 	if kind in HAND_CUES:duration=0.22 if kind not in ["water_pour","coins_collect"] else 0.36
 	if kind.begins_with("step_"):duration=0.14
 	if kind in WORLD_CUES:duration=0.36
 	if kind==MEADOW_WARNING:duration=1.32
+	if kind==PORTER_ROCK_WARNING:duration=0.64
 	if kind=="cart_roll":duration=CART_ROLL_SECONDS
+	if HAIKOU_CUES.has(kind):duration=HAIKOU_CUES[kind]
+	if MAGONG_CUES.has(kind):duration=MAGONG_CUES[kind]
+	if LUKANG_CUES.has(kind):duration=LUKANG_CUES[kind]
+	if WANGAN_REPAIR_CUES.has(kind):duration=WANGAN_REPAIR_CUES[kind]
 	var samples:=int(RATE*duration)
 	var bytes:=PackedByteArray()
 	bytes.resize(samples*2)
@@ -341,6 +391,31 @@ static func make_cue(kind:String) -> AudioStreamWAV:
 		var wave:=sin(TAU*frequency*t)*0.11
 		if kind=="reward":wave+=sin(TAU*659.25*t)*0.035
 		match kind:
+			"haikou_flag","haikou_wood","haikou_shell","haikou_mixed","haikou_seat","haikou_phrase_wood","haikou_phrase_shell","haikou_phrase_mixed":
+				wave=_haikou_wave(kind,t,i)
+				envelope=1.0
+			"magong_lantern","magong_burst","magong_watch":
+				wave=_magong_wave(kind,t,i)
+				envelope=1.0
+			"lukang_woodfish","lukang_noon","lukang_sip":
+				wave=_lukang_wave(kind,t,i)
+				envelope=1.0
+			"wangan_sign_tap", "wangan_rope_set", "wangan_vane", "wangan_snack":
+				wave = _wangan_repair_wave(kind, t, i)
+				envelope = 1.0
+			XINPU_WIND:
+				var leaves:=grain(i)*0.04+grain(i>>3)*0.07+grain(i>>5)*0.06
+				var gust:=0.76+0.24*sin(TAU*3.3*t)
+				wave=(leaves+sin(TAU*(111.0*t-23.0*t*t))*0.032)*gust
+				envelope=pow(sin(PI*t/duration),2.0)
+			KILN_SHUTTER:
+				var slide:=sin(TAU*128.0*t)*0.026+grain(i>>3)*0.033+grain(i)*0.018
+				wave=burst(t,0.38)*slide+note(t-0.34,384.0,0.22)*0.33
+				envelope=minf(t/0.025,1.0)*clampf((duration-t)/0.05,0.0,1.0)
+			LIGHTHOUSE_HORN:
+				var freq := 104.0 - 3.0 * t
+				wave = sin(TAU * freq * t) * 0.16 + sin(TAU * 2.0 * freq * t) * 0.070 + sin(TAU * 3.0 * freq * t) * 0.027
+				envelope = minf(t / 0.09, 1.0) * pow(maxf(0.0, 1.0 - t / duration), 1.4)
 			"cart_roll":
 				var wheel:=0.45+0.55*pow(maxf(0.0,cos(TAU*18.0*t)),5.0)
 				var rumble:=0.047*sin(TAU*94*t)+0.032*sin(TAU*143*t)+0.016*sin(TAU*617*t)
@@ -363,10 +438,21 @@ static func make_cue(kind:String) -> AudioStreamWAV:
 				var wick:=burst(t,0.088)*(grain(i)*0.071+grain(i>>4)*0.038)
 				wave=wick+note(t-0.04,698.46,0.24)*0.43+note(t-0.11,1046.50,0.36)*0.32
 				envelope=1.0
+			"dragon_drum":
+				wave=(sin(TAU*(153.0*t-65.0*t*t))*0.28+sin(TAU*235.0*t)*0.067)*exp(-17.0*t)
+				wave+=burst(t,0.043)*(grain(i>>3)*0.065+grain(i)*0.035)
+				envelope=minf(t/0.004,1.0)*clampf((duration-t)/0.024,0.0,1.0)
+			"dragon_paddle":
+				wave=splash(t,i,0.22)*0.82+splash(t-0.09,i,0.18)*0.47
+				envelope=1.0
 			JOURNAL_PAGE:
 				# A short paper lift, followed by the softer edge coming to rest.
 				var fibers:=grain(i)*0.055+grain(i>>3)*0.055
 				wave=burst(t,0.19)*fibers+burst(t-0.16,0.20)*(fibers*0.7+grain(i>>5)*0.03)
+				envelope=1.0
+			HARVEST_PLAQUE:
+				var hinge:=burst(t,0.105)*(grain(i>>3)*0.055+grain(i)*0.028)
+				wave=hinge+note(t-0.09,256.0,0.105)*0.76+note(t-0.115,418.0,0.17)*0.34
 				envelope=1.0
 			"fish_cast":
 				var swish:=burst(t,0.20)
@@ -431,6 +517,10 @@ static func make_cue(kind:String) -> AudioStreamWAV:
 				envelope=1.0
 			"porter_gift":
 				wave=note(t,523.25,0.17)*0.74+note(t-0.12,783.99,0.23)*0.68
+				envelope=1.0
+			PORTER_ROCK_WARNING:
+				var rubble:=burst(t,0.5)*(grain(i>>3)*0.045+0.035*sin(TAU*136.0*t))
+				wave=rubble+note(t-0.03,350.0,0.17)*0.8+note(t-0.22,467.0,0.21)*0.78
 				envelope=1.0
 			"meadow_warning":
 				wave=note(t,196.0,0.42)*0.9+note(t-0.41,220.0,0.43)*0.9+note(t-0.78,261.63,0.51)*0.9
@@ -528,6 +618,110 @@ static func note(t:float,frequency:float,duration:float)->float:
 	var envelope:=minf(t/0.012,1.0)*pow(1.0-t/duration,2.0)
 	return envelope*(sin(TAU*frequency*t)*0.095+sin(TAU*2.0*frequency*t)*0.018)
 
+static func _wangan_repair_wave(kind: String, t: float, i: int) -> float:
+	match kind:
+		"wangan_sign_tap":
+			return sin(TAU * 280.0 * t) * (0.12 * burst(t, 0.13) + 0.07 * burst(t - 0.14, 0.09))
+		"wangan_rope_set":
+			var fabric := 0.05 * grain(i >> 3) + 0.045 * grain(i >> 5)
+			return fabric * burst(t, 0.24) + 0.085 * sin(TAU * 95.0 * t) * burst(t - 0.08, 0.14)
+		"wangan_vane":
+			return 0.09 * grain(i >> 3) * burst(t, 0.24) + 0.4 * note(t - 0.19, 659.25, 0.36) + 0.2 * note(t - 0.32, 987.77, 0.32)
+		"wangan_snack":
+			return 0.32 * note(t, 392.0, 0.47) + 0.24 * note(t - 0.13, 493.88, 0.51) + 0.3 * note(t - 0.25, 587.33, 0.52)
+	return 0.0
+
+static func _lukang_wave(kind:String,t:float,i:int) -> float:
+	match kind:
+		"lukang_woodfish":
+			var hollow:=0.71*sin(TAU*402.0*t)+0.29*sin(TAU*692.0*t)
+			return 0.15*hollow*burst(t,0.15)+note(t-0.1,523.25,0.27)*0.26
+		"lukang_noon":
+			return 0.63*note(t,311.13,0.77)+0.31*note(t-0.019,830.61,0.7)+0.22*note(t-0.16,622.25,0.6)
+		"lukang_sip":
+			var liquid:=grain(i>>3)*0.052+grain(i>>5)*0.04
+			return liquid*burst(t-0.065,0.26)+0.27*note(t-0.23,467.0,0.16)
+	return 0.0
+
+static func _magong_wave(kind:String,t:float,i:int) -> float:
+	if kind=="magong_lantern":
+		var paper:=0.025*(grain(i>>2)+grain(i>>4))*burst(t,0.15)
+		return paper+0.58*note(t-0.045,523.25,0.26)+0.42*note(t-0.105,783.99,0.28)
+	var rumble:=0.06*(sin(TAU*53.0*t)+0.42*sin(TAU*82.0*t))*burst(t,0.42)
+	var sparks:=0.06*(grain(i>>3)+0.36*grain(i))*burst(t-0.055,0.48)
+	if kind=="magong_watch":
+		return rumble+sparks+0.64*note(t-0.16,659.25,0.46)+0.48*note(t-0.32,783.99,0.5)
+	return rumble+sparks
+
+static func _haikou_wave(kind:String,t:float,i:int) -> float:
+	match kind:
+		"haikou_flag":
+			return (grain(i>>3)*0.072+grain(i)*0.027)*(burst(t,0.3)+burst(t-0.16,0.31)*0.72)
+		"haikou_wood":
+			return note(t,196.0,0.20)*0.68+note(t-0.13,293.66,0.22)*0.62
+		"haikou_shell":
+			return note(t,1174.66,0.34)*0.58+note(t-0.14,880.0,0.45)*0.48
+		"haikou_mixed":
+			return note(t,293.66,0.31)*0.69+note(t-0.17,987.77,0.47)*0.55
+		"haikou_seat":
+			return burst(t,0.24)*(grain(i>>3)*0.036+sin(TAU*103.0*t)*0.039)+note(t-0.09,181.0,0.20)*0.53
+		"haikou_phrase_wood":
+			return note(t,293.66,0.36)*0.80+note(t-0.34,369.99,0.42)*0.76+note(t-0.72,440.0,0.65)*0.74
+		"haikou_phrase_shell":
+			return note(t,880.0,0.51)*0.74+note(t-0.39,1174.66,0.50)*0.71+note(t-0.78,987.77,0.58)*0.66
+		"haikou_phrase_mixed":
+			return note(t,392.0,0.56)*0.70+note(t-0.30,880.0,0.54)*0.63+note(t-0.66,587.33,0.86)*0.74
+	return 0.0
+
+## Convert the actual lengths on a stand into a three-note phrase.
+static func haikou_pattern(lengths:Array,material:String) -> AudioStreamWAV:
+	if lengths.size()!=3 or material not in ["wood","shell","mixed"]:return null
+	var pitches:=PackedFloat32Array()
+	for length in lengths:
+		if not HAIKOU_PITCHES.has(length):return null
+		pitches.append(HAIKOU_PITCHES[length])
+	var samples:=roundi(1.55*RATE)
+	var bytes:=PackedByteArray()
+	bytes.resize(samples*2)
+	for i in samples:
+		var time:=float(i)/RATE
+		var wave:=0.0
+		for index in pitches.size():
+			var age:=time-float(index)*0.39
+			var frequency:=pitches[index]
+			var shell:=material=="shell" or (material=="mixed" and index%2==1)
+			if shell:
+				wave+=note(age,frequency*2.0,0.59)*0.52+note(age,frequency*3.01,0.25)*0.22
+			else:
+				wave+=note(age,frequency,0.38)*0.78+note(age,frequency*0.5,0.24)*0.21
+		bytes.encode_s16(i*2,roundi(wave*32767.0))
+	var stream:=AudioStreamWAV.new()
+	stream.format=AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate=RATE
+	stream.data=bytes
+	return stream
+
+func play_haikou_phrase(lengths:Array,material:String) -> bool:
+	var gain:=master_volume*volume
+	if not is_instance_valid(haikou_voice) or gain<=0.0:return false
+	var key:=HAIKOU_PATTERN_PREFIX+material+"_"+"/".join(PackedStringArray(lengths))
+	if not sounds.has(key):
+		var stream:=haikou_pattern(lengths,material)
+		if stream==null:return false
+		sounds[key]=stream
+	haikou_voice.stop()
+	haikou_voice.stream=sounds[key]
+	haikou_voice.volume_db=Music.to_db(gain)
+	haikou_playing_pattern=key
+	haikou_voice.play()
+	return true
+
+func stop_haikou_phrase() -> void:
+	if is_instance_valid(haikou_voice):haikou_voice.stop()
+	haikou_playing_pattern=""
+	if player!=null and (cue_kind.begins_with(HAIKOU_PATTERN_PREFIX) or cue_kind.begins_with("haikou_phrase_")):
+		player.stop()
+
 func play_cue(kind:String="action",preview:bool=false) -> bool:
 	var now:=Time.get_ticks_msec()
 	var fishing:=kind in FISHING_CUES
@@ -546,6 +740,12 @@ func play_cue(kind:String="action",preview:bool=false) -> bool:
 	player.stream=sounds.get(kind,sounds.action)
 	player.play()
 	return true
+
+func play_dragon_drum()->void:
+	var gain:=cue_gain("dragon_drum")
+	if not dragon_drum or gain<=0.0:return
+	dragon_drum.volume_db=linear_to_db(gain)
+	dragon_drum.play()
 
 func play_cart_roll(seconds:float)->void:
 	var gain:=master_volume*volume*0.75
@@ -583,6 +783,7 @@ func close() -> void:
 func stop_cues() -> void:
 	cancel_pending_action()
 	if meadow_warning:meadow_warning.stop()
+	if dragon_drum:dragon_drum.stop()
 	footsteps.reset()
 	if footstep_voice:
 		footstep_voice.stop()
@@ -609,20 +810,24 @@ func load_preferences(path:String) -> bool:
 	master_volume=read_gain(config,"master_volume",1.0)
 	interface_volume=read_gain(config,"interface_volume",volume)
 	ambience_volume=read_gain(config,"ambience_volume",0.0 if volume==0.0 and music_volume==0.0 else 0.25)
-	activity_captions=config.get_value("comfort","activity_captions",true)!=false
+	activity_captions=read_switch(config,"activity_captions",true)
 	refresh_gains()
 	var motion=config.get_value("comfort","reduced_motion",false)
 	reduced_motion=motion if motion is bool else true
-	stroll_dim=config.get_value("comfort","stroll_dim",false)==true
-	forest_tools=config.get_value("comfort","forest_tools",false)==true
-	standard_fishing=config.get_value("comfort","standard_fishing",false)==true
+	stroll_dim=read_switch(config,"stroll_dim",false)
+	forest_tools=read_switch(config,"forest_tools",false)
+	standard_fishing=read_switch(config,"standard_fishing",false)
 	var zoom=config.get_value("comfort","zoom",2)
 	if (zoom is int or zoom is float) and zoom in [1,2]:preferred_zoom=int(zoom)
 	var text_scale=config.get_value("comfort","text_scale",1)
 	if (text_scale is int or text_scale is float) and int(text_scale) in range(4):preferred_text_scale=int(text_scale)
-	fixed_area_camera=config.get_value("comfort","fixed_area_camera",false)==true
-	display_compatibility=config.get_value("comfort","display_compatibility",false)==true
+	fixed_area_camera=read_switch(config,"fixed_area_camera",false)
+	display_compatibility=read_switch(config,"display_compatibility",false)
 	return true
+
+static func read_switch(config:ConfigFile,key:String,fallback:bool) -> bool:
+	var value:Variant=config.get_value("comfort",key,fallback)
+	return value if value is bool else fallback
 
 static func read_gain(config:ConfigFile,key:String,fallback:float) -> float:
 	var value:Variant=config.get_value("comfort",key,fallback)

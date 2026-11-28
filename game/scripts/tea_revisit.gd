@@ -143,6 +143,8 @@ const NO_PLAYER:="請重新加入世界再處理茶罐大單。"
 const WRONG_REGION_YINGGE:="回收空罐和領茶陶組要到鶯歌合作陶坊的陶師那裡。"
 const WRONG_REGION_MAOKONG:="裝茶和寄出大單要到貓空合作茶園的包裝台。"
 const NOT_READY:="先和茶茶完成兩種包裝的比較（陶罐與纖維各交貨一次、領回空罐，再和茶茶聊聊），再來幫忙這張大單。"
+const RETURN_TOMORROW:="茶茶今晚會把試寄的紀錄交給陶師。明天起，再到鶯歌交空罐。"
+const RETURN_WELCOME:="你回來啦。陶師照我們的試寄紀錄留了回收罐的位置。這一箱，我們一起裝滿六罐吧。"
 const WRONG_JAR_CELL:="請到陶師的工作桌交回收空罐。"
 const WRONG_FILL_CELL:="請到貓空的包裝台裝茶。"
 const WRONG_SEND_CELL:="請到貓空的包裝台寄出大單。"
@@ -174,16 +176,26 @@ const CLAIM_OK:="陶師把一組茶陶組交給你。在家園工坊的「生活
 static func fresh() -> Dictionary:
 	return {"jars":{"tea_returned_jar":0,"tea_worn_jar":0},"filled":{"light":0,"deep":0},"day":0,"completed":false,"done_day":0,"claimed":{}}
 
-static func player_ready(snapshot:Dictionary,token:String="") -> bool:
+static func _comparison(snapshot:Dictionary,token:String) -> Dictionary:
 	var tea:Variant=snapshot.get("tea_ceramics")
-	if not tea is Dictionary:return false
+	if not tea is Dictionary:return {}
 	var rec:Variant
 	if not token.is_empty():
 		var players:Variant=tea.get("players")
 		rec=players.get(token) if players is Dictionary else null
 	else:
 		rec=tea.get("own_record")
-	return rec is Dictionary and rec.get("comparison_complete")==true
+	return rec if rec is Dictionary else {}
+
+static func player_ready(snapshot:Dictionary,token:String="") -> bool:
+	return _comparison(snapshot,token).get("comparison_complete")==true
+
+static func waiting_for_return(snapshot:Dictionary,token:String="") -> bool:
+	var record:=_comparison(snapshot,token)
+	return not completed(snapshot) and record.get("comparison_complete")==true and int(record.get("comparison_day",-1))>=int(_day_index(snapshot))
+
+static func has_return_story(snapshot:Dictionary) -> bool:
+	return _comparison(snapshot,"").has("comparison_day")
 
 static func record(snapshot:Dictionary) -> Dictionary:
 	var found:Variant=snapshot.get(STATE_KEY)
@@ -277,6 +289,7 @@ static func _other(style:String) -> String:
 
 static func jar_block(snapshot:Dictionary,item:String,inventory:Variant,token:String="") -> String:
 	if not player_ready(snapshot,token):return NOT_READY
+	if waiting_for_return(snapshot,token):return RETURN_TOMORROW
 	return _jar_problem(snapshot,item,inventory)
 
 static func _jar_problem(snapshot:Dictionary,item:String,inventory:Variant) -> String:
@@ -291,6 +304,7 @@ static func _jar_problem(snapshot:Dictionary,item:String,inventory:Variant) -> S
 
 static func fill_block(snapshot:Dictionary,style:String,inventory:Variant,token:String="") -> String:
 	if not player_ready(snapshot,token):return NOT_READY
+	if waiting_for_return(snapshot,token):return RETURN_TOMORROW
 	return _fill_problem(snapshot,style,inventory)
 
 static func _fill_problem(snapshot:Dictionary,style:String,inventory:Variant) -> String:
@@ -310,6 +324,7 @@ static func _fill_problem(snapshot:Dictionary,style:String,inventory:Variant) ->
 
 static func send_block(snapshot:Dictionary,token:String="") -> String:
 	if not player_ready(snapshot,token):return NOT_READY
+	if waiting_for_return(snapshot,token):return RETURN_TOMORROW
 	return _send_problem(snapshot)
 
 static func _send_problem(snapshot:Dictionary) -> String:
@@ -375,6 +390,7 @@ static func apply(state:Dictionary,token:String,action:String,p:Vector2i,extra:S
 		return _fail(WRONG_CLAIM_CELL)
 	if _distance(person,target)>REACH:return _fail(TOO_FAR)
 	if not person.get("inventory") is Dictionary:return _fail(NO_PLAYER)
+	if action!=CLAIM_ACTION and waiting_for_return(state,token):return _fail(RETURN_TOMORROW)
 	var inv:Dictionary=person.inventory
 	match action:
 		JAR_ACTION:return _jar(state,extra,inv)

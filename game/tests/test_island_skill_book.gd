@@ -102,6 +102,7 @@ func verify_scene(world:World)->void:
 			if not arg.begins_with("--skills-preview="):continue
 			await RenderingServer.frame_post_draw
 			expect(root.get_texture().get_image().save_png(arg.trim_prefix("--skills-preview="))==OK,"Capture the skill page")
+	await verify_pick_route(app,world)
 	var person:Dictionary=world.state.players[TOKEN]
 	var position:=Vector2(person.x,person.y)
 	person.region="mine_1"
@@ -160,6 +161,51 @@ func verify_scene(world:World)->void:
 	person.harvests=original_harvests
 	app.queue_free()
 	await process_frame
+
+func verify_pick_route(app,world:World)->void:
+	var person:Dictionary=world.state.players[TOKEN]
+	var original:=Vector2(person.x,person.y)
+	var original_region:=str(person.get("region",World.REGIONS.HOME))
+	person.region=World.REGIONS.HOME
+	person.x=34.5
+	person.y=26.5
+	app.session.snapshot=world.region_snapshot("home")
+	app._state_changed(app.session.snapshot,TOKEN)
+	app._close_modal()
+	app.LifeTasks.skill_book(app)
+	await create_timer(0.26).timeout
+	var directions:=app.modal.find_child("PublicPickDirections",true,false) as Button
+	expect(directions!=null and directions.is_visible_in_tree() and not directions.disabled,"A player away from the ore is offered map directions")
+	var borrow:Array=app.modal.find_children("*","Button",true,false).filter(func(control):return control.text=="借用公用鎬")
+	expect(borrow.size()==1 and borrow[0].disabled,"The loan button stays disabled until the player walks to the ore")
+	if directions!=null:
+		directions.pressed.emit()
+		await create_timer(0.26).timeout
+		if is_instance_valid(app.map_view):
+			var route:Array=app.map_view.home_route_cells
+			var pick:=app.modal.find_child("PublicPickWalkRoute",true,false) as Button
+			var status:=app.modal.find_child("HomeWalkRouteStatus",true,false) as Label
+			expect(app.map_view.home_route=="practice_ore" and pick!=null and pick.button_pressed,"The map opens with the practice ore route selected")
+			expect(route.size()>1 and (route.back() as Vector2i).distance_squared_to(World.COPPER_CELL)==1,"The displayed path leads to a walkable tile beside the practice ore")
+			expect(status!=null and status.text.contains("練習礦料點") and status.text.contains("步行"),"The route names the practice ore and shows the walking distance")
+			for arg:String in OS.get_cmdline_user_args():
+				if not arg.begins_with("--pick-route-preview="):continue
+				await RenderingServer.frame_post_draw
+				expect(root.get_texture().get_image().save_png(arg.trim_prefix("--pick-route-preview="))==OK,"Capture the public pick route")
+			# test_public_tiller_ui's return button name; there is no MapReturnToPanel node.
+			var back:=app.modal.find_child("LocalMapTravel",true,false) as Button
+			expect(back!=null,"The map offers the return button")
+			if back!=null:
+				back.pressed.emit()
+				await create_timer(0.26).timeout
+				expect(app.modal.find_child("PublicPickDirections",true,false)!=null,"The map returns to the skill book")
+		else:expect(false,"The pick directions open the local map")
+	app._close_modal()
+	person.region=original_region
+	person.x=original.x
+	person.y=original.y
+	app.session.snapshot=world.region_snapshot("home")
+	app._state_changed(app.session.snapshot,TOKEN)
 
 func verify_cooperation_page(app,world:World,person:Dictionary)->void:
 	var companion:="skill-book-companion"

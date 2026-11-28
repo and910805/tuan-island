@@ -1,4 +1,6 @@
 extends RefCounted
+
+const MirrorUI=preload("res://scripts/salt_mirror_night_ui.gd")
 ## 北門・鹽風合作鹽田介面（W5）。公開 API 比照 flower_nursery_ui.gd：
 ## unlocked(snapshot)、interaction_points(region)、open(app,site)、refresh(app)、
 ## layout(app,bounds)、chapter_link(app)、counter_link(app,content)、next_step(snapshot)。
@@ -22,6 +24,7 @@ extends RefCounted
 ## 送出動作一律經 send()：預設 app.session.perform(action,cell,extra)；測試可設 action_sink。
 
 const Salt=preload("res://scripts/salt_pan.gd")
+const TastingVenue=preload("res://scripts/beimen_tasting_venue.gd")
 const Flower=preload("res://scripts/flower_nursery.gd")
 const FlowerUI=preload("res://scripts/flower_nursery_ui.gd")
 const Items=preload("res://scripts/inventory_item_art.gd")
@@ -332,13 +335,14 @@ static func layout(app,bounds:Vector2)->void:
 
 # ── 開啟與刷新 ─────────────────────────────────────────────
 
-static func open(app,site:String,_cell:=Vector2i.ZERO)->void:
+static func open(app,site:String,_cell:=Vector2i.ZERO,back:=Callable())->void:
 	var kind:=site_kind(site)
 	if not TITLES.has(kind):return
 	var title:String=TITLES[kind]
 	var index:=site_index(site)
 	if kind=="lot":title=lot_title(index)
 	elif kind=="pan":title="鹽田 %d"%(index+1)
+	elif kind=="worker":title="鹽風合作鹽田"
 	var body:VBoxContainer=app._open_modal(title)
 	app.modal.theme=Pixel.make(app.hud.theme)
 	app.modal.add_theme_stylebox_override("panel",Pixel.frame_style())
@@ -347,6 +351,7 @@ static func open(app,site:String,_cell:=Vector2i.ZERO)->void:
 	app.modal.set_meta("salt_body",body)
 	app.modal.set_meta("salt_site",site)
 	app.modal.set_meta("suppress_world_prompts",true)
+	if back.is_valid():app.modal.set_meta("salt_back",back)
 	if kind in ["letter","worker"] and is_instance_valid(app.modal_shade):app.modal_shade.color.a=0.24
 	var shell:=app.modal.get_child(0) as VBoxContainer
 	if shell:shell.add_theme_constant_override("separation",6)
@@ -368,7 +373,8 @@ static func refresh(app)->void:
 	var site:String=app.modal.get_meta("salt_site")
 	var kind:=site_kind(site)
 	var view_state:={"tab":app.modal.get_meta("salt_tab","memory"),"story":app.modal.get_meta("salt_story",""),"chest":app.modal.get_meta("salt_chest",""),"cap":app.modal.get_meta("salt_cap",-1)}
-	var fingerprint:=JSON.stringify([shared(snapshot),snapshot.get("salt_revisit",{}),actor.get("inventory",{}),actor.get("coins",0),actor.get("x",0),actor.get("y",0),snapshot.get("region_id",""),floor(float(snapshot.get("time",0))/60.0),view_state])
+	var away:=TastingVenue.worker_away(snapshot)
+	var fingerprint:=JSON.stringify([shared(snapshot),snapshot.get("salt_revisit",{}),actor.get("inventory",{}),actor.get("coins",0),actor.get("x",0),actor.get("y",0),snapshot.get("region_id",""),floor(float(snapshot.get("time",0))/60.0),away,view_state])
 	if app.modal.get_meta("salt_fingerprint","")==fingerprint:return
 	app.modal.set_meta("salt_fingerprint",fingerprint)
 	var body:VBoxContainer=app.modal.get_meta("salt_body")
@@ -594,8 +600,12 @@ static func worker_panel(ctx:Dictionary,page:VBoxContainer)->void:
 	var guide:=next_step(ctx.snapshot)
 	var line:=story(current)
 	if line.is_empty():line=str(guide.get("text",""))
-	var words:=speaker(ctx,page,"salt_worker",WORKER_NAME,line)
-	if current!="complete" and not str(guide.get("text","")).is_empty() and str(guide.get("text",""))!=line:
+	var away:=TastingVenue.worker_away(ctx.snapshot)
+	if away:line="阿曬在交換長桌，19:00 回來。鹽田事務可在這裡登記。"
+	elif Revisit.SR.waiting_for_return(ctx.snapshot):line=Revisit.SR.RETURN_TOMORROW
+	elif Revisit.SR.has_return_story(ctx.snapshot) and not Revisit.SR.completed(ctx.snapshot) and Revisit.SR.stocked_total(ctx.snapshot)==0:line=Revisit.SR.RETURN_WELCOME
+	var words:=speaker(ctx,page,"" if away else "salt_worker","鹽田留言簿" if away else WORKER_NAME,line)
+	if current!="complete" and not (away and current in ["intro","report"]) and not str(guide.get("text","")).is_empty() and str(guide.get("text",""))!=line:
 		label(app,words,"下一步："+str(guide.get("text","")),13,BROWN).name="SaltWorkerNext"
 	var actions:=HFlowContainer.new()
 	actions.name="SaltWorkerActions"
@@ -603,9 +613,9 @@ static func worker_panel(ctx:Dictionary,page:VBoxContainer)->void:
 	actions.add_theme_constant_override("v_separation",6)
 	words.add_child(actions)
 	if current=="intro" or (not bool(ctx.record.get("intro",false)) and reached(ctx.snapshot,"intro")):
-		act(ctx,actions,"SaltIntro","和阿曬打招呼","salt_intro",Salt.SALT_WORKER,"","",REGION,false)
+		act(ctx,actions,"SaltIntro","登記鹽田見習" if away else "和阿曬打招呼","salt_intro",Salt.SALT_WORKER,"","",REGION,false)
 	elif current=="report":
-		act(ctx,actions,"SaltReport","告訴阿曬委託送到了","salt_report",Salt.SALT_WORKER,"","",REGION,false)
+		act(ctx,actions,"SaltReport","登記委託送達" if away else "告訴阿曬委託送到了","salt_report",Salt.SALT_WORKER,"","",REGION,false)
 	elif current in ["locked","letter","travel"]:
 		label(app,words,"先收下小栗轉來的信，再一路南下到北門。",13,WARN_TINT).name="SaltWorkerLocked"
 	if current=="gates":
@@ -616,6 +626,8 @@ static func worker_panel(ctx:Dictionary,page:VBoxContainer)->void:
 	book.add_theme_constant_override("icon_max_width",20)
 	# 第 40 章臺南北門回訪：認識阿曬之後多一個「臺南北門回訪・鹽籃批次」（閘門修好前寫明鎖定）。
 	if bool(ctx.record.get("intro",false)):actions.add_child(Revisit.entry_button(app,"worker"))
+	if ctx.snapshot.get("own_salt_mirror_night",{}).get("available",false):
+		MirrorUI.add_link(app,words)
 	var nudge:=actions.find_child("SaltIntro",false,false) as Button
 	if nudge==null:nudge=actions.find_child("SaltReport",false,false) as Button
 	if nudge and nudge.disabled:
@@ -1248,7 +1260,7 @@ static func journal(ctx:Dictionary,parent:Control)->void:
 	var gap:=Control.new()
 	gap.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tabs.add_child(gap)
-	var close:=local(ctx,tabs,"SaltBookClose","闔上  Esc",app._close_modal)
+	var close:=local(ctx,tabs,"SaltBookClose","返回  Esc" if app.modal.has_meta("salt_back") else "闔上  Esc",app.modal.get_meta("salt_back",app._close_modal))
 	Folio.apply_tab(close)
 	close.custom_minimum_size.y=28
 	close.add_theme_font_size_override("font_size",13)

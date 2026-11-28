@@ -108,6 +108,10 @@ func run() -> void:
 	denied=server.commit_identity_admission(4,{"account_id":"extra","display_name":"多一位"},code)
 	expect(not denied.ok and denied.code=="WORLD_FULL" and server.world.state.players.size()==8,"Ninth member has no seat or character")
 	expect(FileAccess.get_file_as_bytes(world_path)==baseline_world and FileAccess.get_file_as_bytes(roster_path)==baseline_members,"Full world does not change either save")
+	expect(server.membership.transfer_owner("owner",Session.Membership.management_id(guest)),"Transfer ownership of the existing world")
+	expect(FileAccess.get_file_as_bytes(world_path)==baseline_world and server.world.state.objects["40,40"].owner==owner
+		and server.world.state.players[owner].coins==271 and server.world.state.players[guest].coins==131,
+		"Transfer does not move either player's inventory, coins or private objects")
 	server.free()
 	var main=preload("res://scripts/main.gd").new()
 	main.village_art_preview=true

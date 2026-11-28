@@ -65,12 +65,21 @@ func chapter_one() -> void:
 	super.chapter_one()
 
 func act(action:String,target:Vector2i,extra:String="") -> Dictionary:
+	var comparing:=false
 	if action=="tea_discuss" and tok==TOKEN_A and not tr_pre_done and not failed and world.state.players.has(TOKEN_A):
 		var rec:=Tea.own_record(world.state,TOKEN_A)
 		if not rec.comparison_complete and Tea.comparison_ready(rec):
 			tr_pre_done=true
 			tr_pre_comparison()
-	return super.act(action,target,extra)
+			comparing=true
+	var result:=super.act(action,target,extra)
+	if comparing and result.get("ok",false) and not failed:
+		tr_check(TR.waiting_for_return(world.state,TOKEN_A),"The comparison unlocks tomorrow's invitation")
+		tr_deny(TR.FILL_ACTION,TR.PACKER,"light",TR.RETURN_TOMORROW,"the comparison day cannot fill the big order",true,true)
+		var reopened:=World.new()
+		tr_check(world.save() and reopened.load_world(world.save_path) and TR.waiting_for_return(reopened.state,TOKEN_A),
+			"Reopening the save on the same day preserves the invitation")
+	return result
 
 ## Fresh world: A at home, no comparison.
 func tr_fresh() -> void:
@@ -116,6 +125,9 @@ func run() -> void:
 	tr_checks_start=checks
 	tr_reloads_start=ex_reloads
 	tok=TOKEN_A
+	if TR.waiting_for_return(world.state,tok):
+		wait(next_midnight()-now()+1.0)
+	tr_check(not TR.waiting_for_return(world.state,tok),"Elapsed game days permit work on the big order")
 	tr_info.start={"day":TR.today(world.state),"season":TR.order_season(world.state),"world_seconds":now(),"held":tr_held(),"region":world.player_region(tok)}
 	print("TEA_REVISIT_JOURNEY prerequisite chain passed (checks %d, actions %d, world_seconds %.1f, day %d %s, A holds %s)"%[checks,actions,now(),TR.today(world.state),TR.order_season(world.state),JSON.stringify(tr_held())])
 	tr_start()
@@ -484,7 +496,7 @@ func tr_teaware_home() -> void:
 	tr_check(not World.trade_items().has(kit) and World.NAMES.get(kit,"")==TR.TEAWARE_NAME,"tea ware kit excluded from trade items")
 	tr_deny("sell",RECEIVER,kit,"這件商品尚未上架","小栗 refuses to buy the tea ware kit")
 	tr_deny("ship",World.SHIPPING.cell_for(world.state),JSON.stringify([[[kit,1]],10]),"出貨項目重複或無法出售。","shipping bin refuses the tea ware kit")
-	tr_deny("market_stock",World.MARKET.cell_for(world.state),kit+":1","%s不能擺上市集攤位；攤位只收農漁產、料理和花。"%TR.TEAWARE_NAME,"market stall refuses the tea ware kit")
+	tr_deny("market_stock",World.MARKET.cell_for(world.state),kit+":1","%s不能擺上市集攤位；攤位只收農漁產、料理、花和市集專賣的花束與家具。"%TR.TEAWARE_NAME,"market stall refuses the tea ware kit")
 	var spot:=Vector2i(-1,-1)
 	for tile:Vector2i in TR_WARE_SPOTS:
 		if ex_free(tile):

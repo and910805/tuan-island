@@ -19,6 +19,7 @@ var token:String
 var person:Dictionary
 var checks:=0
 var failures:=0
+var output:=""
 
 func _initialize() -> void:run.call_deferred()
 
@@ -46,12 +47,10 @@ func press(id:String) -> void:
 
 func capture(file_name:String) -> void:
 	if DisplayServer.get_name()=="headless":return
-	for arg in OS.get_cmdline_user_args():
-		if not arg.begins_with("--capture-dir="):continue
-		# Let any modal/ribbon fade finish before grabbing the frame.
-		await create_timer(CAPTURE_DELAY).timeout
-		await RenderingServer.frame_post_draw
-		expect(root.get_texture().get_image().save_png(arg.trim_prefix("--capture-dir=").path_join(file_name))==OK,"Capture "+file_name)
+	# Let any modal/ribbon fade finish before grabbing the frame.
+	await create_timer(CAPTURE_DELAY).timeout
+	await RenderingServer.frame_post_draw
+	expect(root.get_texture().get_image().save_png(output.path_join(file_name))==OK,"Capture "+file_name)
 
 func piece(kind:String) -> Dictionary:
 	var result:={"type":kind,"owner":token,"items":{}}
@@ -76,6 +75,10 @@ func run() -> void:
 		if arg.begins_with("--inn-seat="):rest_choice=arg.trim_prefix("--inn-seat=")
 	var rest_suffix:="" if rest_choice=="porch" else "-"+rest_choice
 	root.size=Vector2i(1280,800) if "--wide" in OS.get_cmdline_user_args() else Vector2i(1024,640)
+	for arg:String in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture-dir="):output=arg.trim_prefix("--capture-dir=")
+	if output.is_empty():output=ProjectSettings.globalize_path("res://../outputs/guest-room-welcome/%dx%d"%[root.size.x,root.size.y])
+	DirAccess.make_dir_recursive_absolute(output)
 	app=load("res://main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
@@ -320,12 +323,32 @@ func run() -> void:
 		if FileAccess.file_exists(photo_path):DirAccess.remove_absolute(photo_path)
 	world.move_player(token,Vector2.LEFT,0.1)
 	person.region=World.REGIONS.HOME
+	world.state.time=660.0
 	stand(interior)
 	var display:=ORIGIN+Vector2i(1,2)
 	expect(world.act(token,"place-room-sign","build",display,ROOM_SIGN).ok and not world.blocked(display),"The completed reward places a walkable room sign")
 	expect(int(person.inventory.get(sign_kit,0))==0,"Displaying the sign consumes exactly one reward")
 	stand(interior)
 	await capture("05-inn-room-sign-displayed.png")
+	stand(display)
+	app.sound.preferred_text_scale=3 if root.size.x==1024 else 1
+	app._apply_font_scale_tree()
+	app._interact()
+	await process_frame
+	var welcome:=app.modal.find_child("GuestWelcomeStage",true,false) as Label if is_instance_valid(app.modal) else null
+	expect(welcome!=null and welcome.visible,"The actual sign opens the guest room card")
+	expect(button("GuestWelcomeSit")!=null and not button("GuestWelcomeSit").disabled,"The displayed guest room offers the indoor seat")
+	await process_frame
+	var scroll:=app.modal.find_child("ModalScroll",true,false) as Control
+	var sit:=button("GuestWelcomeSit")
+	expect(scroll!=null and sit!=null and scroll.get_global_rect().encloses(sit.get_global_rect()),"The invitation stays visible without scrolling")
+	await capture("11-guest-room-welcome.png")
+	await press("GuestWelcomeSit")
+	expect(person.get(Goals.MASTER_BENCH_SEAT,{}).get("cell")==World.key(chair),"Sitting from the card uses the actual indigo cushion")
+	app._close_modal()
+	arrival=app.hud.get_node_or_null("TravelArrival")
+	if arrival:arrival.hide()
+	await capture("12-guest-room-seat.png")
 	expect(app.session.shutdown(),"Save and close")
 	var loaded:=World.new()
 	expect(loaded.load_world(path),"Reload the saved island")

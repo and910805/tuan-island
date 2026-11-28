@@ -445,6 +445,9 @@ static func validate(s: Dictionary, size: Vector2i, build: Dictionary, regions: 
 	# Alternate placement recipes and older machines can refund materials
 	# which do not appear in the current construction catalog.
 	var materials := {"sprinkler_kit":true,"ochre_earth":true}
+	if build.has(Industry.PAPER_TEA_LAMP):
+		# The festival stall sells a finished lamp, which can be placed or refunded as one item.
+		materials[Industry.PAPER_TEA_LAMP]=true
 	for kit: String in Industry.SPRINKLER_KITS.values():materials[kit]=true
 	if build.has(Industry.MILL):
 		for item: String in Industry.LEGACY_MILL_COST:

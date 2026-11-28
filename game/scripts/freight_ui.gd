@@ -16,7 +16,56 @@ static func open(app)->void:
 	if is_instance_valid(app.modal_feedback):app.modal_feedback.text="裝車前可卸回背包；出發後會保留整批貨物。"
 	if is_instance_valid(app.modal_shade):app.modal_shade.color.a=0.24
 	refresh(app)
+	if app.controller_navigation:focus_primary.call_deferred(app)
 	app._layout_preview.call_deferred()
+
+static func follow_focus_scrolls(app)->void:
+	if not is_instance_valid(app.modal):return
+	for scroll_name in ["ModalScroll","FreightDestinations"]:
+		var found=app.modal.find_child(scroll_name,true,false)
+		if found is ScrollContainer:found.follow_focus=true
+
+static func usable_button(body:Node,id:String)->BaseButton:
+	var found=body.find_child(id,true,false)
+	if found is BaseButton and not found.disabled and found.is_visible_in_tree() and found.focus_mode!=Control.FOCUS_NONE:return found
+	return null
+
+static func focus_primary(app)->bool:
+	if not is_instance_valid(app) or not app.controller_navigation or not is_instance_valid(app.modal) or not app.modal.has_meta("freight_body"):return false
+	var body:Node=app.modal.get_meta("freight_body")
+	if not is_instance_valid(body) or not body.is_inside_tree():return false
+	var ids:Array=["FreightClaim"]
+	for ore in ORES:ids.append("Load_"+str(ore))
+	ids.append("FreightDispatch")
+	for id in ids:
+		var button:=usable_button(body,str(id))
+		if button!=null:
+			button.grab_focus()
+			return true
+	return false
+
+static func fallback_button(app,body:Node,focus_name:String)->BaseButton:
+	var ids:Array=[]
+	var split:=focus_name.find("_")
+	if split>0 and focus_name.substr(0,split) in ["LoadOne","Load","Unload"]:
+		var kind:=focus_name.substr(split+1)
+		ids.append_array(["Load_"+kind,"LoadOne_"+kind,"Unload_"+kind])
+	ids.append("FreightDispatch")
+	for id in ids:
+		var button:=usable_button(body,str(id))
+		if button!=null:return button
+	for target in body.find_children("Target_*","BaseButton",true,false):
+		var choice:=target as Button
+		if choice!=null and choice.text.begins_with("✓") and not choice.disabled and choice.is_visible_in_tree():return choice
+	var claim:=usable_button(body,"FreightClaim")
+	if claim!=null:return claim
+	for node in body.find_children("*","BaseButton",true,false):
+		var candidate:=node as BaseButton
+		if candidate!=null and not candidate.disabled and candidate.is_visible_in_tree() and candidate.focus_mode!=Control.FOCUS_NONE:return candidate
+	for node in app.modal.find_children("*","Button",true,false):
+		var close:=node as Button
+		if close!=null and close.text.begins_with("關閉") and not close.disabled:return close
+	return null
 
 static func text(app,parent:Node,value:String,size:int=15)->Label:
 	var label:Label=app.label(value,size)
@@ -84,7 +133,7 @@ static func refresh(app)->void:
 			var kind:String=item
 			var stack:=VBoxContainer.new();row.add_child(stack)
 			var slot=Slot.new();slot.name="Cargo_"+kind;slot.configure(kind,Items.icon(kind),int(cargo.get(kind,0)),World.NAMES[kind]);stack.add_child(slot)
-			slot.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			slot.mouse_filter=Control.MOUSE_FILTER_IGNORE;slot.focus_mode=Control.FOCUS_NONE
 			var label:=text(app,stack,World.NAMES[kind],13);label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			label=text(app,stack,"背包 %d"%int(person.inventory.get(kind,0)),13);label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			var amount:=mini(5,mini(int(person.inventory.get(kind,0)),World.MINE_FREIGHT.CAPACITY-total))
@@ -116,7 +165,7 @@ static func refresh(app)->void:
 			var count:=int(items.get(item,0))
 			if count==0:continue
 			var stack:=VBoxContainer.new();row.add_child(stack)
-			var slot=Slot.new();slot.configure(item,Items.icon(item),count,World.NAMES[item]);slot.mouse_filter=Control.MOUSE_FILTER_IGNORE;stack.add_child(slot)
+			var slot=Slot.new();slot.configure(item,Items.icon(item),count,World.NAMES[item]);slot.mouse_filter=Control.MOUSE_FILTER_IGNORE;slot.focus_mode=Control.FOCUS_NONE;stack.add_child(slot)
 			text(app,stack,World.NAMES[item],13)
 		if items.is_empty():text(app,left,"還沒有寄運紀錄。第四層工程完成後，可在第四、五層礦務站裝車。")
 		if status=="transit":
@@ -130,9 +179,13 @@ static func refresh(app)->void:
 		else:text(app,right,"收貨目的地使用你自己的私人箱，其他島民的物品不會被搬動。")
 		if not job.get("target",{}).is_empty():text(app,right,"渡口私人箱 · "+str(job.target.cell),14)
 	update_transit(app,s,job)
+	follow_focus_scrolls(app)
 	if not focus_name.is_empty():
 		var replacement=body.find_child(focus_name,true,false)
-		if replacement is BaseButton and not replacement.disabled:replacement.grab_focus.call_deferred()
+		if replacement is BaseButton and not replacement.disabled and replacement.focus_mode!=Control.FOCUS_NONE:replacement.grab_focus.call_deferred()
+		elif app.controller_navigation:
+			var fallback:=fallback_button(app,body,focus_name)
+			if fallback!=null:fallback.grab_focus.call_deferred()
 	app._layout_preview.call_deferred()
 
 static func update_transit(app,s:Dictionary,job:Dictionary)->void:

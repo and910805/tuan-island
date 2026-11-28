@@ -180,6 +180,15 @@ static func pan_progress(snapshot:Dictionary,pan_id:int) -> Dictionary:
 	if cur.salt:return {"s":"salt","p":SaltPan.NEED,"tenths":PAN_BUCKETS}
 	return {"s":"brine","p":float(cur.p),"tenths":int(floorf(float(cur.p)/BUCKET))}
 
+## Absolute game time if this pan keeps drying without more pumping.
+static func harvest_time(snapshot:Dictionary,pan_id:int) -> float:
+	var now:=_now(snapshot)
+	var pan:=pan_progress(snapshot,pan_id)
+	if pan.s=="salt":return now
+	if pan.s!="brine":return -1.0
+	var future:=SaltPan.advance(pan.p,now,minf(now+5.0*SaltPan.WEATHER.DAY_SECONDS,SaltPan.MAX_TIME))
+	return float(future.at) if future.ok and future.salt else -1.0
+
 static func _store_amount(p:float,held:int) -> int:
 	return mini(int(floorf(p/BUCKET)),CAP-held)
 

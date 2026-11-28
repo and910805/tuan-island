@@ -26,6 +26,7 @@ const Session=preload("res://scripts/session.gd")
 const World=preload("res://scripts/world.gd")
 const Schema=preload("res://scripts/save_schema.gd")
 const Exhibit=preload("res://scripts/memory_exhibit.gd")
+const Joint=World.JOINT_EXHIBIT
 const Revisit=preload("res://scripts/lanyang_revisit.gd")
 const Memory=preload("res://scripts/history_memory.gd")
 const KEY:="memory-exhibit-session"
@@ -144,6 +145,9 @@ func seed_world(path:String)->bool:
 		if not seed_act(w,ALPHA,Revisit.CHECK_ACTION,Revisit.FIELD_CELLS[field]):return false
 	if not Revisit.completed(w.state):return false
 	w.state["festival_story_open"]=true
+	w.state.players[ALPHA].collection_acquired={Joint.ITEMS[0]:true,Joint.ITEMS[1]:true}
+	w.state.players[BETA].collection_acquired={Joint.ITEMS[2]:true}
+	w.state.players[ALPHA].inventory[Joint.ITEMS[0]]=1
 	var a:Dictionary=w.state.players[ALPHA]
 	var b:Dictionary=w.state.players[BETA]
 	for pair in [[a,A_SPOT],[b,B_SPOT]]:
@@ -375,6 +379,7 @@ func scenario()->bool:
 	await settle([alpha,beta])
 	expect(own_is(alpha,["lanyang"],true,false) and Exhibit.unread_count(alpha.session.snapshot)==0,"case 6 reconnected alpha still has seen it")
 	await refuse(alpha,Exhibit.VIEW_ACTION,STAND,"lanyang",Exhibit.ALREADY_SEEN,"case 6 reconnected alpha views again",[beta])
+	await joint_exhibition()
 
 	# 7. Normal shutdown -> exact save, field by field.
 	await leave(alpha)
@@ -404,6 +409,8 @@ func scenario()->bool:
 	if not expect(joined(gamma),"case 8 late joiner gamma joins"):return false
 	await settle([alpha,beta,gamma])
 	var g:Dictionary=gamma.session.snapshot
+	var joint:Dictionary=g.get(Joint.KEY,{})
+	expect(int(joint.get("opened_day",0))>0 and joint.get("registered",[]).size()==3 and joint.get("mine",[]).is_empty(),"Late joiner sees the public exhibition after server restart")
 	expect(public_ok(gamma) and own_is(gamma,[],false,false),"case 8 gamma sees the stand; own block empty")
 	expect(Exhibit.unread_count(g)==1 and Exhibit.exhibits(g)[0].unread==true and Exhibit.personal_hint(g)==Exhibit.HINT_NOT_READY,"case 8 gamma: lanyang on display and unread, catch-up hint")
 	private_check(gamma,[alpha,beta],"case 8")
@@ -429,6 +436,21 @@ func scenario()->bool:
 			expect(text(after.players[token].get(Exhibit.RECORD_KEY))==text(disk.players[token].get(Exhibit.RECORD_KEY)),"case 8 final save: %s record unchanged"%token.left(20))
 		expect(text(after.get(Revisit.STATE_KEY))==text(disk.get(Revisit.STATE_KEY)),"case 8 final save: revisit record unchanged")
 	return true
+
+func joint_exhibition()->void:
+	var original:=int(alpha.bag().get(Joint.ITEMS[0],0))
+	await succeed(alpha,Joint.START,STAND,"","begin the cross-region exhibit",[beta])
+	await refuse(beta,Joint.OPEN,STAND,"","至少要三地的展品才能開幕。","the first islander cannot open an empty exhibition",[alpha])
+	await refuse(beta,Joint.REGISTER,STAND,Joint.ITEMS[0],"請先取得自己的紀念品。","a visitor cannot register an unearned item",[alpha])
+	await succeed(alpha,Joint.REGISTER,STAND,Joint.ITEMS[0],"the first islander registers a keepsake",[beta])
+	await succeed(alpha,Joint.REGISTER,STAND,Joint.ITEMS[1],"the first islander contributes another region",[beta])
+	await succeed(beta,Joint.REGISTER,STAND,Joint.ITEMS[2],"the second islander fills the last required region",[alpha])
+	await succeed(beta,Joint.OPEN,STAND,"","the second islander opens the exhibit",[alpha])
+	await wait_until(func():return int(alpha.session.snapshot.get(Joint.KEY,{}).get("opened_day",0))>0,3.0)
+	var a:Dictionary=alpha.session.snapshot[Joint.KEY]
+	var b:Dictionary=beta.session.snapshot[Joint.KEY]
+	expect(a.registered==b.registered and a.mine.size()==2 and b.mine.size()==1,"The shared exhibit retains each player's personal contributions")
+	expect(int(alpha.bag().get(Joint.ITEMS[0],0))==original and not JSON.stringify(b).contains(ALPHA),"The owner keeps the original and the snapshot excludes contributor tokens")
 
 func teardown()->void:
 	for c in [alpha,beta,gamma]:

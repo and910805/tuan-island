@@ -66,7 +66,7 @@ func check_migration() -> void:
 	legacy.erase("salt_pan")
 	legacy.regions.erase("beimen")
 	var record:Dictionary=legacy.tea_ceramics.players[ALPHA]
-	for field in ["empty_items","trials","tea_discussed","potter_story","comparison_complete"]:record.erase(field)
+	for field in ["empty_items","trials","tea_discussed","potter_story","comparison_complete","comparison_day"]:record.erase(field)
 	record.empties=3
 	record.returning={"count":4,"ready":world.state.time+5.0}
 	record.kiln={"ready":world.state.time+5.0}

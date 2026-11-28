@@ -7,7 +7,11 @@ const Shell=preload("res://scripts/life_ui_shell.gd")
 const Pixel=preload("res://scripts/inventory_pixel_theme.gd")
 const FlowerNursery=preload("res://scripts/flower_nursery.gd")
 const SaltPan=preload("res://scripts/salt_pan.gd")
+const HistoryIndex=preload("res://scripts/history_index.gd")
+const HistoryMap=preload("res://scripts/taiwan_memory_map_ui.gd")
 const NOTES:={
+	"dadaocheng":"從瑞芳鐵路門到臺北轉乘，抵達大稻埕。下車往東走是迪化街，往西走到河岸。這段車程以遊戲縮時呈現。",
+	"jibei":"從望安渡口轉乘到吉貝。上岸先找阿滬看潮位，再決定走岸邊觀察點或操作模型。",
 	"home":"搭交通船渡海，回到澎湖・望安的風鈴渡口。海上航程與陸上轉乘由遊戲合併、縮短成一段；收成與礦料都在背包裡，回程免費。",
 	"lanyang":"從風鈴渡口搭交通船渡海到宜蘭，再轉往蘭陽試作田的水圳找星禾。這是遊戲合併、縮短後的航程與轉乘；田區與家裡共用背包，各區設備持續運作。",
 	"toucheng":"從車站街口走到北側月台，可前往瑞芳或轉乘礁溪。",
@@ -20,16 +24,72 @@ const NOTES:={
 	"maokong":"經臺北轉乘到文山貓空。茶茶的合作茶園有採茶、烘焙與寄運工作角；交通以遊戲合併轉乘呈現。",
 	"yingge":"經臺北轉乘到新北鶯歌。到合作陶坊製作能反覆回收的茶罐；陶土由工坊供應，不在街道或古蹟採挖。",
 	"tianwei":"經縱貫線鐵路南下彰化，再轉地方接駁到虛構的田尾合作花圃。田尾以花卉苗木聞名；這裡的花農與花圃都是原創，交通以遊戲合併轉乘呈現。",
-	"beimen":"從田尾的花圃接駁點出發，經縱貫線鐵路南下，再轉沿海公車到臺南北門的虛構鹽風合作鹽田。北門沿海以曬鹽歷史聞名；這裡的鹽田與阿曬都是原創。這是遊戲合併、縮短後的旅程，沿途轉乘不一一列出。"
+	"beimen":"從田尾的花圃接駁點出發，經縱貫線鐵路南下，再轉沿海公車到臺南北門的虛構鹽風合作鹽田。北門沿海以曬鹽歷史聞名；這裡的鹽田與阿曬都是原創。這是遊戲合併、縮短後的旅程，沿途轉乘不一一列出。",
+	"dongshi":"從北門鹽田搭沿海公車。到了東石，可沿棧橋看船，再往東走到蚵架和工作棚。",
+	"xingang":"從東石漁港站牌搭平原公車，沿巷子到拼陶桌和陶窯。公共院落可逛、可做陶片。",
+	"madou":"從北門鹽田站牌轉乘，到了麻豆柚園沿小徑走，會先遇到柚農。",
+	"fucheng":"從麻豆柚園站牌搭府城公車到臺南・五條港小街。這是原創縮編的紅磚小街：石板巷貫穿東西，兩側是紅磚騎樓前庭，沿街有導覽牌、紙藝攤、街角茶攤和巷口小舞台；整條小街受保護，不能耕種或建造。",
+	"qigu":"從北門鹽田站牌搭沿海公車。到了七股，沿棧道看潟湖和泥灘。",
+	"pinglin":"從貓空轉乘站搭山路公車到坪林茶街。沿主街走到老茶行的石板院，再到溪邊的河岸茶席。公共茶街可逛、不可施工。",
+	"meinong":"北門鹽田站牌可轉乘美濃庄口。沿灌溉水圳走，就會碰到蘿蔔田。",
+	"nanliao":"從鶯歌工坊街口搭車，經新竹站轉港區接駁，到南寮漁港。",
+	"yuanli":"從南寮漁港站牌搭海線公車南下到苑裡。站牌往東是曬草場和備料架，再走進西側敞開的編席工坊，巷口有掛席架；整座編席庄都能自由走動。",
+	"sanyi":"從南寮漁港站牌搭山線公車南下到苗栗三義。這是原創縮編的水美木雕街：主街與騎樓前庭都鋪了石板，沿街有木雕街導覽牌、木紋工坊和窗牌展示架；整條街受保護，不能耕種或建造。",
+	"xinpu":"從南寮漁港站牌搭客庄地方公車到新埔。沿曬場小徑走，會經過削皮準備台、曬柿架、避雨棚和分享桌；整座曬場都能自由走動。",
+	"donggang":"從美濃庄口站牌搭屏東平原接駁到東港造船碼頭。沿碼頭小徑走，會經過造船導覽牌、上漆工作台、旗幟架和試航碼頭；整座碼頭都能自由走動。",
+	"haikou":"從東港造船碼頭站牌搭海線公車南下到車城海口。海堤可以走，西邊是海；工坊的回收料桌在內陸，三座風旗站沿堤分布，堤上有觀景座。整個海口都能自由走動。",
+	"magong":"從望安渡口搭交通船北上到馬公港邊，遊戲裡的航程已縮短。北側街屋、南側港灣、乾碼頭與海堤步道都能走。海堤上有三串燈架和岸邊觀景處。",
+	"pingxi":"從瑞芳鐵路門轉搭平溪支線，到十分走紙燈舖、河岸廣場與觀景臺。",
+	"xinshe":"從田尾花圃接駁點上車。到新社後沿坡地小路走訪香菇棚、果物攤和花市。",
+	"chishang":"從頭城北側月台搭縱谷接駁到臺東・池上。這是遊戲合併、縮短的虛構路線，沿途不一一列出；稻田、小橋與倉庫都是遊戲縮編的地景。",
+	"lukang":"從田尾花圃接駁點搭花鄉接駁西行到彰化・鹿港老街。這是原創縮編的紅磚老街：主街、曲巷與合院廣場都能走，街上的桌與攤只在民俗日擺出；整條老街受保護，不能耕種或建造。",
 }
 # 依出發地改寫的說明：從田尾回鶯歌是北上，不經臺北。
 const ROUTE_NOTES:={
+	"dadaocheng>ruifang":"從大稻埕河岸的轉乘牌搭車回瑞芳鐵路門。",
+	"home>magong":"在望安渡口搭交通船北上到馬公港邊。航程在遊戲裡縮短，航線及時間皆為遊戲設定。",
+	"magong>home":"從馬公港邊渡船站搭交通船南下回澎湖・望安。遊戲裡的航程已縮短，回程免費，背包隨行。",
+	"jibei>home":"從吉貝港口搭島間轉乘，回到澎湖・望安的風鈴渡口。",
 	"bamboo_grove>maokong":"從溪谷步道口沿茶園步道走回貓空合作茶園。到貓空轉乘站可再前往鶯歌或瑞芳。",
 	"star_garden>tianwei":"從庭園步道口走回田尾合作花圃。到花圃接駁點可再轉乘鶯歌或北門。",
 	"jiaoxi>toucheng":"從暖泉高地的回程站牌搭地方接駁，再轉回頭城北側月台。",
 	"tianwei>yingge":"從虛構的花圃接駁點轉地方接駁，再經縱貫線鐵路北上回到新北鶯歌；交通以遊戲合併轉乘呈現，不是直接相鄰。",
 	"beimen>tianwei":"從鹽田站牌搭沿海公車，經縱貫線鐵路北上，再轉花圃接駁回到田尾；這是遊戲合併、縮短後的旅程，沿途轉乘不一一列出。",
 	"beimen>home":"沿旅圖上的轉乘路線北上，再搭交通船渡海回到澎湖・望安的風鈴渡口。這是遊戲合併、縮短後的旅程，沿途轉乘不一一列出；回程免費，背包隨行。",
+	"dongshi>beimen":"在漁港站牌搭沿海公車回鹽田。回程免費，背包隨行。",
+	"dongshi>xingang":"在漁港站牌搭嘉義平原公車到新港陶坊。",
+	"xingang>dongshi":"從陶坊站牌搭接駁回東石漁港。回程免費，背包隨行。",
+	"dongshi>home":"由東石經北門轉乘，最後搭船回澎湖・望安的風鈴渡口。背包隨行。",
+	"tianwei>xinshe":"從田尾前往臺中山城的遊戲內合併接駁。背包隨行。",
+	"ruifang>pingxi":"在瑞芳鐵路門轉搭平溪支線。遊戲車程已縮短。",
+	"beimen>madou":"遊戲將北門到麻豆果園的轉乘合併為一段。",
+	"madou>beimen":"到柚園站牌搭車，回北門鹽田。",
+	"madou>fucheng":"在麻豆柚園站牌搭府城公車南下到臺南・五條港小街。實際要往南進城，遊戲把車程縮短了。",
+	"fucheng>madou":"從小街西端的五條港站牌搭府城公車北上回麻豆柚園。回程免費，背包隨行。",
+	"maokong>pinglin":"在貓空轉乘站搭山路公車到坪林茶街。這段山路在遊戲中縮短了。",
+	"pinglin>maokong":"從茶街站牌搭山路公車回貓空合作茶園。回程免費，背包隨行。",
+	"beimen>qigu":"從北門鹽田轉乘沿海公車到七股濕地。",
+	"qigu>beimen":"從濕地站牌搭車回北門鹽田。",
+	"beimen>meinong":"遊戲將北門南下高雄，再往旗美農庄的車程合併為一段。",
+	"meinong>donggang":"在美濃庄口站牌搭屏東平原接駁到東港造船碼頭。這段車程在遊戲中縮短了。",
+	"donggang>meinong":"從造船碼頭站牌搭屏東平原接駁回美濃庄口。回程免費，背包隨行。",
+	"donggang>haikou":"在東港造船碼頭站牌搭海線公車南下到車城海口。海線南下，路程縮短。",
+	"haikou>donggang":"從海口漁港站牌搭海線公車北上回東港造船碼頭。回程免費，背包隨行。",
+	"meinong>beimen":"從庄口站牌搭車，經高雄回到北門鹽田。",
+	"yingge>nanliao":"遊戲將鶯歌到新竹的鐵路和港區接駁合併成一段車程。",
+	"nanliao>yingge":"走到南寮漁港站牌，經新竹市區轉乘回鶯歌。",
+	"nanliao>xinpu":"在南寮漁港站牌搭客庄地方公車到新埔柿餅曬場。這段車程在遊戲中縮短了。",
+	"xinpu>nanliao":"從曬場站牌搭地方公車回南寮漁港。回程免費，背包隨行。",
+	"nanliao>yuanli":"在南寮漁港站牌搭海線公車南下到苗栗苑裡編席庄。實際沿海線往南，遊戲把車程縮短了。",
+	"yuanli>nanliao":"從苑裡編席庄站牌搭海線公車北上回南寮漁港。回程免費，背包隨行。",
+	"nanliao>sanyi":"在南寮漁港站牌搭山線公車南下到三義・水美木雕街。實際沿山線往南，遊戲把車程縮短了。",
+	"sanyi>nanliao":"從木雕街西端的站牌搭山線公車北上回南寮漁港。回程免費，背包隨行。",
+	"pingxi>ruifang":"從十分站搭支線回瑞芳鐵路門。",
+	"xinshe>tianwei":"在山城公車站牌搭車回田尾花圃。背包隨行。",
+	"tianwei>lukang":"田尾花圃西行到鹿港老街，車程縮短（虛構接駁）。背包隨行。",
+	"lukang>tianwei":"在老街主街西端的花鄉接駁站牌搭車回田尾花圃。回程免費，背包隨行。",
+	"toucheng>chishang":"在頭城北側月台搭縱谷接駁到臺東・池上。實際路程遠得多，遊戲把車程壓縮成一段，沿途不一一列出。",
+	"chishang>toucheng":"從池上車站月台搭縱谷接駁回頭城北側月台。回程免費，背包隨行。",
 	"home>toucheng":"從風鈴渡口搭交通船渡海，再轉乘到頭城車站街口。這是遊戲合併、縮短後的航程與轉乘，沿途不一一列出。",
 	"lanyang>home":"從蘭陽試作田轉乘到海邊，再搭交通船渡海回到澎湖・望安的風鈴渡口。這是遊戲合併、縮短後的航程與轉乘；回程免費，背包隨行。"
 }
@@ -85,7 +145,32 @@ static func open(app,station_id:String="",selected:String="")->void:
 	app.modal.set_meta("travel_station",station_id)
 	app.modal.set_meta("travel_selected",selected)
 	app.modal.theme=Pixel.make(app.hud.theme)
+	var heading:=app.modal.get_child(0).get_child(0) as HBoxContainer
+	var memories:Button=app.button("地方記憶地圖",_open_history_map.bind(app))
+	memories.name="TravelMemoryMap"
+	memories.icon=Shell.icon("journal")
+	memories.add_theme_constant_override("icon_max_width",22)
+	heading.add_child(memories)
+	heading.move_child(memories,1)
 	refresh(app)
+
+static func _open_history_map(app) -> void:
+	var station:=str(app.modal.get_meta("travel_station",""))
+	var selected:=str(app.modal.get_meta("travel_selected",""))
+	var current_region:=str(app.session.snapshot.get("region_id",""))
+	var place:=HistoryIndex.place_for_region(selected)
+	if place.is_empty():place=HistoryIndex.place_for_region(current_region)
+	var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+	var scroll_y:=scroll.scroll_vertical if scroll!=null else 0
+	HistoryMap.open(app,_return_from_history_map.bind(app,station,selected,scroll_y),place)
+
+static func _return_from_history_map(app,station:String,selected:String,scroll_y:int) -> void:
+	app._travel_menu(station,selected)
+	if not is_instance_valid(app.modal) or not app.modal.has_meta("travel_body"):return
+	var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+	if scroll!=null:scroll.set_deferred("scroll_vertical",scroll_y)
+	var memories:=app.modal.find_child("TravelMemoryMap",true,false) as Button
+	if is_instance_valid(memories) and app.controller_navigation:memories.grab_focus.call_deferred()
 
 static func open_toward(app,destination:String) -> void:
 	var route:=route_toward(app.session.snapshot,app.session.own_id,destination)
@@ -128,9 +213,62 @@ static func focus_departure(app)->bool:
 	var depart:=app.modal.find_child("TravelDepart",true,false) as Button
 	if is_instance_valid(depart) and depart.is_visible_in_tree() and not depart.disabled:
 		depart.grab_focus()
-		var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
-		if scroll!=null:scroll.ensure_control_visible(depart)
 	return true
+
+## 出發列固定在視窗底部（可捲區之外）：路線與說明捲動時，主要動作仍看得到、點得到。
+static func ensure_footer(app,content:VBoxContainer)->HBoxContainer:
+	if app.modal.has_meta("travel_footer"):
+		var existing=app.modal.get_meta("travel_footer")
+		if is_instance_valid(existing) and existing.is_inside_tree():return existing
+	var footer:=HBoxContainer.new()
+	footer.name="TravelFooter"
+	footer.add_theme_constant_override("separation",12)
+	var depart:Button=app.button("搭乘出發  →",func():depart_now(app))
+	depart.name="TravelDepart"
+	depart.custom_minimum_size=Vector2(190,46)
+	depart.add_theme_stylebox_override("disabled",disabled_style())
+	depart.add_theme_color_override("font_disabled_color",Color("7a7664"))
+	footer.add_child(depart)
+	var local_map:Button=app.button("攤開地方路線圖",func():
+		app._map_menu(app._travel_menu.bind(str(app.modal.get_meta("travel_station","")),str(app.modal.get_meta("travel_selected","")))))
+	local_map.name="TravelLocalMap"
+	local_map.flat=true
+	local_map.add_theme_font_size_override("font_size",14)
+	footer.add_child(local_map)
+	var reason:=Label.new()
+	reason.name="TravelDepartReason"
+	reason.add_theme_font_size_override("font_size",14)
+	reason.add_theme_color_override("font_color",Color("8a4a3a"))
+	reason.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	reason.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	reason.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	footer.add_child(reason)
+	var scroll:=content.get_parent() as ScrollContainer
+	var shell:=scroll.get_parent() if scroll!=null else null
+	if shell!=null:
+		# 出發列佔掉一列高度：收緊外框間距，讓旅圖（含「目前／前往」圖例）在 1024×640 特大字仍完整可見。
+		shell.add_theme_constant_override("separation",6)
+		shell.add_child(footer)
+		var divider:=shell.get_node_or_null("ModalFooterDivider")
+		shell.move_child(footer,divider.get_index() if divider!=null else scroll.get_index()+1)
+	else:content.add_child(footer)
+	app.modal.set_meta("travel_footer",footer)
+	return footer
+
+## 鎖定時的出發鍵：灰化＋灰字（主題的 disabled 樣式原本與 normal 相同，看不出鎖住）。
+static func disabled_style()->StyleBoxTexture:
+	var style:=Pixel.texture_style("button_normal",3,0)
+	for side in [SIDE_LEFT,SIDE_RIGHT]:style.set_content_margin(side,12)
+	for side in [SIDE_TOP,SIDE_BOTTOM]:style.set_content_margin(side,8)
+	style.modulate_color=Color(0.58,0.58,0.55,0.8)
+	return style
+
+static func depart_now(app)->void:
+	if not is_instance_valid(app.modal) or not app.modal.has_meta("travel_chosen"):return
+	var chosen:Dictionary=app.modal.get_meta("travel_chosen")
+	if chosen.is_empty():return
+	app.set_meta("travel_mode",str(chosen.mode))
+	app.session.perform(str(chosen.get("action","transit")),app.modal.get_meta("travel_cell"),str(chosen.region))
 
 static func refresh(app)->void:
 	if not is_instance_valid(app.modal) or not app.modal.has_meta("travel_body"):return
@@ -169,7 +307,7 @@ static func refresh(app)->void:
 	var focus_name:String=focused.name if is_instance_valid(focused) and content.is_ancestor_of(focused) else ""
 	for child in content.get_children():content.remove_child(child);child.queue_free()
 	var row:=HBoxContainer.new();row.add_theme_constant_override("separation",20);content.add_child(row)
-	var map:=Map.new();map.set_meta("current_region",region);map.set_meta("travel_book",book);map.set_meta("flower_open",flowers);map.set_meta("salt_open",salts);row.add_child(map)
+	var map:=Map.new();map.set_meta("current_region",region);map.set_meta("travel_book",book);map.set_meta("flower_open",flowers);map.set_meta("salt_open",salts);map.set_meta("jibei_open",boat);row.add_child(map)
 	add_map_marks(map,region,selected,known_reserves(region,book,Transit.tea_unlocked(s),flowers,stars))
 	var right:=VBoxContainer.new();right.size_flags_horizontal=Control.SIZE_EXPAND_FILL;right.add_theme_constant_override("separation",10);row.add_child(right)
 	words(app,right,str(point.get("label","田區路口"))+" · 往返免費",20)
@@ -197,7 +335,7 @@ static func refresh(app)->void:
 		var title:=HBoxContainer.new();ticket.add_child(title)
 		var mode:=str(chosen.mode)
 		var artwork:Texture2D=Art.icon(selected) if selected in Transit.LOCAL else (Shell.icon("home") if selected=="home" else Shell.icon("pick" if selected=="jinguashi" else "seed"))
-		if mode.contains("船") or mode=="火車" or mode.contains("公車"):
+		if mode==Transit.JIBEI_MODE or mode==Transit.MAGONG_MODE or mode.contains("船") or mode=="火車" or mode.contains("公車"):
 			artwork=arrival_art(mode)
 		var illustration:=Shell.picture(artwork,72)
 		illustration.name="TravelTicketArt"
@@ -215,25 +353,21 @@ static func refresh(app)->void:
 			words(app,ticket,"可在下坑路牌借公用鎬採 B1–B5，也可在西側水邊淘砂金或到坑口推礦車。",13)
 	else:words(app,ticket,"請到車站或接駁站查看下一段旅程。",16)
 	var on_foot:bool=chosen.get("mode","") in ["步行","茶園步道","庭園步道"]
-	var depart:Button=app.button("沿路出發  →" if on_foot else "搭乘出發  →",func():
-		if chosen.is_empty():return
-		app.set_meta("travel_mode",str(chosen.mode))
-		app.session.perform(str(chosen.get("action","transit")),cell,selected)
-	)
-	var trip_actions:=HFlowContainer.new()
-	trip_actions.add_theme_constant_override("h_separation",8)
-	right.add_child(trip_actions)
-	depart.name="TravelDepart"
-	depart.tooltip_text="X 選取出發 · A 確認"
+	var footer:=ensure_footer(app,content)
+	app.modal.set_meta("travel_chosen",chosen.duplicate())
+	app.modal.set_meta("travel_cell",cell)
+	var depart:Button=footer.get_node("TravelDepart")
+	depart.text=app.binding_text("沿路出發  →" if on_foot else "搭乘出發  →")
 	depart.disabled=not (near and unlocked and not chosen.is_empty())
-	trip_actions.add_child(depart)
-	var local_map:Button=app.button("攤開地方路線圖",func():
-		app._map_menu(app._travel_menu.bind(station_id,selected))
-	)
-	local_map.name="TravelLocalMap"
-	local_map.flat=true
-	local_map.add_theme_font_size_override("font_size",14)
-	trip_actions.add_child(local_map)
+	var reason:=""
+	if not unlocked:reason="尚未開放：先完成渡口共餐"
+	elif chosen.is_empty():reason="尚未開放：沒有可搭的路線"
+	elif not near:reason="尚未開放：請先走到乘車點"
+	var reason_label:Label=footer.get_node("TravelDepartReason")
+	reason_label.text=reason
+	# 可出發時不留空白欄；鎖定時才顯示原因。
+	reason_label.visible=not reason.is_empty()
+	depart.tooltip_text=reason if depart.disabled else "X 選取出發 · A 確認"
 	for commission_id:String in commissions:
 		var commission:Dictionary=World.OUTLYING_COMMISSIONS.DEFS.get(commission_id,{})
 		if commission.get("region","")!=region or cell!=Transit.STATIONS[region].cell:continue
@@ -289,6 +423,67 @@ static func map_marks(map:Control,region:String,selected:String,reserves:Array)-
 		"jiaoxi":{"at":Map.project(Map.JIAOXI_LONLAT),"dot":4.0,"from":Vector2.RIGHT,"tag":ends.get("jiaoxi",Vector2.ZERO)},
 		"beimen":{"at":map.salt_marker().position,"dot":3.5,"from":Vector2.DOWN,"tag":ends.get("beimen",Vector2.ZERO)},
 	}
+	if map.show_dadaocheng():
+		anchors["dadaocheng"]={"at":Map.dadaocheng_dot(),"dot":4.0,"from":Vector2.DOWN,"tag":Vector2(155,53)}
+	# 東石：箭頭從上方指向點（點下方是望安標籤）；標籤在引線右端，與北門標籤分開。
+	var dongshi:Dictionary=map.dongshi_marker()
+	if not dongshi.is_empty():
+		anchors["dongshi"]={"at":dongshi.position,"dot":3.0,"from":Vector2.UP,"tag":ends.get("dongshi",Vector2.ZERO)}
+	# 新港：箭頭從左側（臺灣內陸以外的空白處）指向點；標籤在引線右端。
+	var pottery:Dictionary=map.xingang_marker()
+	if not pottery.is_empty():
+		anchors["xingang"]={"at":pottery.position,"dot":3.0,"from":Vector2.LEFT,"tag":ends.get("xingang",Vector2.ZERO)}
+	# 坪林：箭頭從右側指向點；標籤在東側海面空白處。
+	var tea_street:Dictionary=map.pinglin_marker()
+	if not tea_street.is_empty():
+		anchors["pinglin"]={"at":tea_street.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("pinglin",Vector2.ZERO)}
+	var orchard:Dictionary=map.madou_marker()
+	if not orchard.is_empty():
+		anchors["madou"]={"at":orchard.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("madou",Vector2.ZERO)}
+	# 府城：引線先往下再往右；箭頭從右側指向點，「前往」接在標籤後。
+	var alley:Dictionary=map.fucheng_marker()
+	if not alley.is_empty():
+		anchors["fucheng"]={"at":alley.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("fucheng",Vector2.ZERO)}
+	var wetland:Dictionary=map.qigu_marker()
+	if not wetland.is_empty():
+		anchors["qigu"]={"at":wetland.position,"dot":3.0,"from":Vector2.LEFT,"tag":ends.get("qigu",Vector2.ZERO)}
+	var farm:Dictionary=map.meinong_marker()
+	if not farm.is_empty():
+		anchors["meinong"]={"at":farm.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("meinong",Vector2.ZERO)}
+	var dock:Dictionary=map.donggang_marker()
+	if not dock.is_empty():
+		anchors["donggang"]={"at":dock.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("donggang",Vector2.ZERO)}
+	var valley:Dictionary=map.chishang_marker()
+	if not valley.is_empty():
+		anchors["chishang"]={"at":valley.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("chishang",Vector2.ZERO)}
+	var harbor:Dictionary=map.nanliao_marker()
+	if not harbor.is_empty():
+		anchors["nanliao"]={"at":harbor.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("nanliao",Vector2.ZERO)}
+	var yard:Dictionary=map.xinpu_marker()
+	if not yard.is_empty():
+		anchors["xinpu"]={"at":yard.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("xinpu",Vector2.ZERO)}
+	var coast:Dictionary=map.haikou_marker()
+	if not coast.is_empty():
+		anchors["haikou"]={"at":coast.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("haikou",Vector2.ZERO)}
+	var strait:Dictionary=map.magong_marker()
+	if not strait.is_empty():
+		anchors["magong"]={"at":strait.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("magong",Vector2.ZERO)}
+	var old_street:Dictionary=map.lukang_marker()
+	if not old_street.is_empty():
+		anchors["lukang"]={"at":old_street.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("lukang",Vector2.ZERO)}
+	var rush:Dictionary=map.yuanli_marker()
+	if not rush.is_empty():
+		anchors["yuanli"]={"at":rush.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("yuanli",Vector2.ZERO)}
+	# 三義：箭頭沿引線從右側指向點（上方是苑裡標籤、下方是南寮標籤）；「前往」接在引線上端的標籤後。
+	var carving:Dictionary=map.sanyi_marker()
+	if not carving.is_empty():
+		anchors["sanyi"]={"at":carving.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("sanyi",Vector2.ZERO)}
+	var pingxi:Dictionary=map.pingxi_marker()
+	if not pingxi.is_empty():
+		anchors["pingxi"]={"at":pingxi.position,"dot":3.0,"from":Vector2.DOWN,"tag":ends.get("pingxi",Vector2.ZERO)}
+	var xinshe:Dictionary=map.xinshe_marker()
+	if not xinshe.is_empty():
+		anchors["xinshe"]={"at":xinshe.position,"dot":3.0,"from":Vector2.RIGHT,"tag":ends.get("xinshe",Vector2.ZERO)}
 	var flowers:bool=map.show_flowers()
 	var step:=16.0 if flowers else 18.0
 	for index in NORTH_STOPS.size():
@@ -365,7 +560,8 @@ static func draw_map_marks(layer:Control,font:Font,marks:Dictionary)->void:
 	draw_mark_arrow(layer,Vector2(221,369),Vector2.LEFT,0.0)
 
 static func arrival_art(mode:String)->Texture2D:
-	if mode==BOAT_MODE:return Art.icon("cooperative_boat")
+	if mode==Transit.MAGONG_MODE:return preload("res://assets/life-art/magong-ferry.png")
+	if mode in [BOAT_MODE,Transit.JIBEI_MODE]:return Art.icon("cooperative_boat")
 	if mode.contains("船"):return Art.icon("ferry")
 	if mode.contains("步"):return Shell.icon("map")
 	return Art.icon("train" if mode=="火車" else "bus")
@@ -384,7 +580,7 @@ static func covers_arrival_notice(app,message:String)->bool:
 	return is_instance_valid(ribbon) and ribbon.is_visible_in_tree() and not ribbon.is_queued_for_deletion() and ribbon.get_meta("arrival_notice","")==message
 
 static func arrived(app,origin:String,destination:String)->void:
-	if origin not in Transit.ROUTE or destination not in Transit.ROUTE:return
+	if (origin not in Transit.ROUTE and origin!="lanyang") or (destination not in Transit.ROUTE and destination!="lanyang"):return
 	var previous=app.hud.get_node_or_null("TravelArrival")
 	if previous:app.hud.remove_child(previous);previous.queue_free()
 	var ribbon:=PanelContainer.new();ribbon.name="TravelArrival";ribbon.add_theme_stylebox_override("panel",Pixel.paper_style())

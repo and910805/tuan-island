@@ -399,6 +399,69 @@ func verify_detail_stage(case_name: String) -> void:
 		expect(refitted.has(kind), "%s: %s is refitted on the detail stage" % [case_name, kind])
 	expect(refitted.get("long_bench", 0.0) == 2.0 and refitted.get("small_smelter", 0.0) == 3.0, "%s: bench drops to 2x, smelter stays 3x (%s)" % [case_name, refitted])
 
+## T069/T094 at the tightest supported setting (1024x640, largest text): the detail
+## art stays whole for every kind, and each recipe's title, materials and place
+## button are on view without scrolling the folio. Cards that still run past the
+## view (their note is then reached by scrolling) are reported, not failed.
+func verify_max_text() -> void:
+	var text_before: int = app.sound.preferred_text_scale
+	app.sound.preferred_text_scale = 3
+	app._apply_font_scale_tree()
+	root.size = EXTENTS[0]
+	await settle()
+	await verify_detail_stage("detail max text")
+	var outer := folio_node("ModalScroll") as ScrollContainer
+	var recipe := folio_node("BuildRecipe")
+	var title := folio_node("BuildTitle")
+	var materials := folio_node("BuildMaterials")
+	expect(outer != null and recipe != null and title != null and materials != null, "max text: folio parts present")
+	if outer == null or recipe == null or title == null or materials == null:
+		return
+	var entries: Dictionary = await press_tab(TABS[0])
+	expect(entries.size() == World.BUILD.size(), "max text: every kind is checked (%d/%d)" % [entries.size(), World.BUILD.size()])
+	var tall := PackedStringArray()
+	for kind: String in entries:
+		entries[kind][0].pressed.emit()
+		for frame in 3:
+			await process_frame
+		var area := outer.get_global_rect().grow(0.5)
+		var place := place_button()
+		expect(place != null and place.is_visible_in_tree() and area.encloses(place.get_global_rect()), "max text: %s place button on view without scrolling" % kind)
+		expect(title.is_visible_in_tree() and area.encloses(title.get_global_rect()), "max text: %s title on view without scrolling" % kind)
+		var rows := 0
+		for row in materials.get_children():
+			if row is Control and row.is_visible_in_tree():
+				rows += 1
+				expect(area.encloses(row.get_global_rect()), "max text: %s material row %s on view without scrolling" % [kind, row.name])
+		expect(rows > 0, "max text: %s lists its materials" % kind)
+		var over := recipe.get_global_rect().end.y - area.end.y
+		if over > 0.0:
+			tall.append("%s+%d" % [kind, ceili(over)])
+	print("BUILD_FOLIO_MAX_TEXT kinds=%d taller_than_view=%d %s" % [entries.size(), tall.size(), ", ".join(tall)])
+	# The mill at each entrance facing plus the legacy single-tile kit.
+	await set_bag({"mill_kit": 1})
+	var found: bool = await select_recipe(World.INDUSTRY.MILL)
+	var picker := folio_node("BuildMillFacing") as OptionButton
+	var stage := folio_node("BuildPreview")
+	var sprite := thumbnail_in(stage) as Node2D
+	expect(found and picker != null and picker.item_count == 5 and sprite != null, "max text: mill offers four facings and the legacy kit")
+	if found and picker != null and picker.item_count == 5 and sprite != null:
+		for facing: int in [0, 1, 2, 3, -1]:
+			picker.select(4 if facing < 0 else facing)
+			app.life_panels.refresh(app)
+			for frame in 3:
+				await process_frame
+			var drawn: Rect2 = sprite.get_global_transform() * BuildThumbnail.art_bounds(World.INDUSTRY.MILL)
+			expect(int(sprite.get("mill_preview_facing")) == facing, "max text: mill detail art follows facing %d" % facing)
+			expect(sprite.scale == Vector2(3, 3) and drawn.position == drawn.position.round() and stage.get_global_rect().grow(-3.0).encloses(drawn),
+				"max text: mill facing %d whole on the stage at 3x (%s)" % [facing, drawn])
+			expect(place_button() != null and outer.get_global_rect().grow(0.5).encloses(place_button().get_global_rect()), "max text: mill facing %d place button on view" % facing)
+		picker.select(0)
+	await set_bag({"mill_kit": 0})
+	app.sound.preferred_text_scale = text_before
+	app._apply_font_scale_tree()
+	await settle()
+
 func verify_layout(case_name: String) -> void:
 	var modal_before = app.modal
 	var selected_name: String = World.BUILD.bench.name
@@ -526,6 +589,7 @@ func run() -> void:
 		root.size = extent
 		await settle()
 		await verify_detail_stage("detail %s" % extent)
+	await verify_max_text()
 	await select_recipe("bed")
 	await capture("bed")
 	press_escape()

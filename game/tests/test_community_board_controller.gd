@@ -2,7 +2,12 @@ extends SceneTree
 
 const World=preload("res://scripts/world.gd")
 const Board=preload("res://scripts/life_ui_tasks.gd")
-const OPTIONS:={"FishingMeetEntry":"FishMeetRule","ShowcaseEntry":"ShowcaseRule","HarvestRelayBoardEntry":"HarvestRule"}
+const OPTIONS:={
+	"FishingMeetEntry":"FishMeetRule",
+	"ShowcaseEntry":"ShowcaseRule",
+	"HarvestRelayBoardEntry":"HarvestRule",
+	"FestivalCalendarLink":"CalendarDetailStatus",
+}
 
 var app
 var checks:=0
@@ -89,6 +94,10 @@ func check_activity(id:String,extent:Vector2i,picnic:bool)->void:
 			root.get_texture().get_image().save_png(output.path_join("%s-%d-%s.png"%[id,extent.x,picnic]))
 		await tap(JOY_BUTTON_A)
 		expect(is_instance_valid(app.modal) and app.modal!=board and app.modal.find_child(OPTIONS[id],true,false)!=null,label+" A opens the activity")
+		if id=="FestivalCalendarLink" and is_instance_valid(app.modal):
+			var status:=app.modal.find_child("CalendarDetailStatus",true,false) as Label
+			if status!=null:
+				expect(status.text.contains("未解鎖")==not picnic,label+" calendar shows the unlock state")
 	await tap(JOY_BUTTON_B)
 	expect(app.modal==null,label+" B returns to the island")
 

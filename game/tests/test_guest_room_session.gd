@@ -16,6 +16,7 @@ const LAMP:=ORIGIN+Vector2i(3,1)
 const CHAIR:=ORIGIN+Vector2i(1,3)
 const STOOL:=ORIGIN+Vector2i(2,3)
 const STOOL_KIND:=World.INDUSTRY.MUSHROOM_STOOL
+const PLAQUE:=ORIGIN+Vector2i(1,2)
 
 func finish(code:int) -> void:
 	Engine.time_scale=1.0
@@ -46,6 +47,7 @@ func seed_room() -> bool:
 	world.state.objects[World.key(BED)]=piece("bed",OWNER)
 	world.state.objects[World.key(LAMP)]=piece("lamp",OWNER)
 	world.state.objects[World.key(CHAIR)]=piece("chair",OWNER)
+	world.state.objects[World.key(PLAQUE)]=piece(Rooms.GUEST_PLAQUE,OWNER)
 	for token:String in [OWNER,GUEST]:
 		world.add_player(token,token)
 		var person:Dictionary=world.state.players[token]
@@ -134,6 +136,20 @@ func run() -> void:
 	stand(host,GUEST,INTERIOR)
 	if not check(await action(guest,Goals.GUEST_ROOM_ACTION,INTERIOR),"Guest registers after contributing"):return
 	if not check(await wait_for(func():return own_room(guest) and own_room(owner)),"Each client sees its own registration"):return
+	if not check(Rooms.guest_welcome(guest.snapshot,PLAQUE,guest.own_id).get("ready",false),"The invited room is visible on a second WebSocket client"):return
+	stand(host,OWNER,INTERIOR)
+	if not check(await action(owner,"room_visit_access",INTERIOR,"owner"),"Make the room private using its usual floor control"):return
+	if not check(await wait_for(func():return Rooms.guest_welcome(guest.snapshot,PLAQUE,guest.own_id)=={"visible":false}),
+			"The visitor's room card hides its contents when access is revoked"):return
+	if not check(Rooms.guest_welcome(owner.snapshot,PLAQUE,owner.own_id).get("ready",false),"The owner's room card stays available"):return
+	if not check(not await action(guest,Goals.MASTER_BENCH_SIT,CHAIR) and not players[GUEST].has(Goals.MASTER_BENCH_SEAT),
+			"The host enforces the revised room permission before seating"):return
+	if not check(await action(owner,"room_visit_access",INTERIOR,"friend:"+guest.own_id),"Use the existing named visit grant"):return
+	if not check(await wait_for(func():return Rooms.guest_welcome(guest.snapshot,PLAQUE,guest.own_id).get("ready",false)),
+			"The invited player can read the room again with the real public viewer ID"):return
+	var welcome:=Rooms.guest_welcome(guest.snapshot,PLAQUE,guest.own_id)
+	if not check(not welcome.get("seat","").is_empty() and await action(guest,Goals.MASTER_BENCH_SIT,World.cell(welcome.seat)),
+			"The visitor can use the closest furnished seat through the normal network action"):return
 	if not check(host.world.save() and saved_flag(OWNER)==true and saved_flag(GUEST)==true,"Save holds both registrations"):return
 	var loaded:=World.new()
 	if not check(loaded.load_world(path) and loaded.state.objects.get(World.key(STOOL),{}).get("type")==STOOL_KIND,"The guest's stool survives reload"):return

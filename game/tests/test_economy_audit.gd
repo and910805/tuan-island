@@ -171,6 +171,8 @@ func test_coverage(convs:Array) -> void:
 		expect(World.NAMES.has(kind+"_seed"),"crop %s has a named seed"%kind)
 	for fish:String in World.FISH:expect(ids.has("fish:"+fish),"fish %s is modelled"%fish)
 	for item:String in Audit.sale_table():expect(ids.has("sell:"+item),"sale of %s is modelled"%item)
+	for item:String in World.MARKET_MERCH.BASE_PRICES:
+		expect(ids.has("sell:market:"+item) and not ids.has("sell:"+item),"market-only sale of %s is modelled separately"%item)
 	for depth in range(1,Mines.MAX_DEPTH+1):expect(ids.has("mine:%d"%depth),"mine floor %d is modelled"%depth)
 	for item:String in World.NAMES:
 		if item=="mill_kit":
@@ -180,7 +182,9 @@ func test_coverage(convs:Array) -> void:
 	# 每個物品不是賣得掉、就是有地方用（裝飾套件用在建造）。
 	for item:String in World.NAMES:
 		# These tabletop pieces can move back to the backpack without being consumed.
-		expect(consumed.has(item) or retained_tools.has(item) or item in ["tiller","seeder","harvester",World.INDUSTRY.TEA_SET,World.XIAOLI_SHOP.SCALE_ITEM] or item in World.INDUSTRY.SHELL_BOTTLES or (item=="mill_kit" and World.LEGACY_MILL_COST.get(item)==1),"item is used, collected or sold somewhere: %s"%item)
+		var keepsake_pack := item == World.BEIMEN_TASTING_VENUE.TASTING_PACK and ids.has("beimen:tasting_pack")
+		var gallery_memento := World.Collections.story_item(item) and ids.has("memento:"+item)
+		expect(consumed.has(item) or retained_tools.has(item) or keepsake_pack or gallery_memento or item in ["tiller","seeder","harvester",World.INDUSTRY.TEA_SET,World.XIAOLI_SHOP.SCALE_ITEM] or item in World.INDUSTRY.SHELL_BOTTLES or (item=="mill_kit" and World.LEGACY_MILL_COST.get(item)==1),"item is used, collected or sold somewhere: %s"%item)
 
 func test_xiaoli_scale_and_tool_uses(convs:Array) -> void:
 	var shop=World.XIAOLI_SHOP

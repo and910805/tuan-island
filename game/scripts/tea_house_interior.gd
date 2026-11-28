@@ -15,6 +15,9 @@ const SEAT_KEY:="maokong_tea_house_seat"
 const PORTAL_REACH:=1.6
 const SEAT_REACH:=2.2
 const SEAT_STAY:=0.9
+const COUNTER:=Vector2i(63,19)
+const COUNTER_POINT:="maokong_tea_house_counter"
+const TABLE_PREFIX:="maokong_tea_house_table:"
 
 ## Anchor cell -> kind. Every cell here blocks movement. Kinds: tea_table, chair, tea_shelf, tea_counter, lamp, planter.
 const FURNITURE:={
@@ -110,11 +113,18 @@ static func occupied(players:Dictionary,key:String,ignore:="")->bool:
 		if Vector2(float(person.get("x",-1000.0)),float(person.get("y",-1000.0))).distance_to(spot)<=SEAT_STAY:return true
 	return false
 
+static func serves(person:Dictionary,cell:Vector2i,allow_table:bool)->bool:
+	return inside(person) and (cell==COUNTER or (allow_table and FURNITURE.get(cell)=="tea_table"))
+
 static func points(snapshot:Dictionary,person:Dictionary,points_out:Dictionary)->void:
 	if str(snapshot.get("region_id",REGION))!=REGION:return
 	if inside(person):
 		points_out[PORTAL]=Vector2(EXIT)+Vector2(0.5,0.5)
 		for chair:Vector2i in SEAT_FEET:
 			points_out["%s:%d,%d"%[SIT,chair.x,chair.y]]=Vector2(chair)+Vector2(0.5,0.5)
+		points_out[COUNTER_POINT]=Vector2(COUNTER)+Vector2(0.5,0.5)
+		for table:Vector2i in FURNITURE:
+			if FURNITURE[table]=="tea_table":
+				points_out[TABLE_PREFIX+"%d,%d"%[table.x,table.y]]=Vector2(table)+Vector2(0.5,0.5)
 	elif TeaRevisit.house_open(snapshot):
 		points_out[PORTAL]=Vector2(DOOR)+Vector2(0.5,0.5)

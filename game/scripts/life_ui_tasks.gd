@@ -13,6 +13,11 @@ const SpringGardenUI=preload("res://scripts/spring_garden_ui.gd")
 const SeaFairUI=preload("res://scripts/sea_breeze_fair_ui.gd")
 const AutumnFeastUI=preload("res://scripts/autumn_feast_ui.gd")
 const WarmNightUI=preload("res://scripts/warm_lantern_night_ui.gd")
+const FestivalCalendarUI=preload("res://scripts/festival_calendar_ui.gd")
+const PortErrandUI=preload("res://scripts/port_errand_ui.gd")
+const RoadProjectUI=preload("res://scripts/road_project_ui.gd")
+const ShopStreetUI=preload("res://scripts/shop_street_project_ui.gd")
+const YearGreenhouseUI=preload("res://scripts/year_round_greenhouse_ui.gd")
 const ResidentStories=preload("res://scripts/resident_story_catalog.gd")
 const BoboRockGuide=preload("res://scripts/bobo_rock_guide.gd")
 const BoboRestBoxPattern=preload("res://scripts/bobo_rest_box_pattern.gd")
@@ -45,6 +50,9 @@ const XiaoliSiteChart=preload("res://scripts/xiaoli_site_chart.gd")
 const XiaoliReturnGuest=preload("res://scripts/xiaoli_return_guest_art.gd")
 const XiaoliShopArt=preload("res://scripts/xiaoli_shop_art.gd")
 const MarketDecorArt=preload("res://scripts/market_decor_art.gd")
+const WanganHarvestAlbumUI=preload("res://scripts/wangan_harvest_album_ui.gd")
+const BeimenTastingUI=preload("res://scripts/beimen_tasting_ui.gd")
+const WanganLighthouseUI=preload("res://scripts/wangan_lighthouse_ui.gd")
 const Bond=World.RESIDENT_BOND
 const Goals=World.RESIDENT_GOALS
 const MillRestoration=World.MILL_RESTORATION
@@ -67,7 +75,7 @@ static func journal(app,selected_id:String="") -> void:
 	leather.texture=preload("res://assets/ui-life/book.png")
 	leather.set_content_margin(SIDE_LEFT,48)
 	leather.set_content_margin(SIDE_RIGHT,48)
-	leather.set_content_margin(SIDE_TOP,36)
+	leather.set_content_margin(SIDE_TOP,62)
 	leather.set_content_margin(SIDE_BOTTOM,112)
 	cover.add_theme_stylebox_override("panel",leather)
 	cover.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
@@ -79,7 +87,7 @@ static func journal(app,selected_id:String="") -> void:
 	index_paper.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	index_paper.size_flags_stretch_ratio=0.36
 	book.add_child(index_paper)
-	line(app,index_paper,"島民手冊  %s"%app.binding_label("journal"),24)
+	index_paper.add_child(app.heading_label("島民手冊  %s"%app.binding_label("journal"),24))
 	var bookmarks:=VBoxContainer.new()
 	index_paper.add_child(bookmarks)
 	var right_page:=VBoxContainer.new()
@@ -166,6 +174,47 @@ static func journal(app,selected_id:String="") -> void:
 	var news:Button=app.button("島嶼近況",island_news.bind(app))
 	news.name="IslandNews"
 	bookmarks.add_child(news)
+	FestivalCalendarUI.add_board_link(app,bookmarks)
+	var feast:Dictionary=app.session.snapshot.get(World.CHISHANG_FEAST.VIEW_KEY,{})
+	if not feast.get("history",[]).is_empty():
+		var feast_book:Button=app.button("池上共餐手帳",app.ChishangFeastUI.open.bind(app,"journal"))
+		feast_book.name="ChishangFeastBookmark"
+		bookmarks.add_child(feast_book)
+	if not app.session.snapshot.get(World.SANYI_DAY.JOURNAL_KEY,{}).is_empty():
+		var wood_book:Button=app.button("三義木紋日誌",app.SanyiWoodUI.open.bind(app,"workshop","journal",journal.bind(app,selected_id)))
+		wood_book.name="SanyiWoodBookmark"
+		bookmarks.add_child(wood_book)
+	if not app.session.snapshot.get(World.FUCHENG_QIXI.JOURNAL_KEY,{}).is_empty():
+		var qixi_book:Button=app.button("府城七夕手帳",app.FuchengQixiUI.open_journal.bind(app,journal.bind(app,selected_id)))
+		qixi_book.name="FuchengQixiBookmark"
+		bookmarks.add_child(qixi_book)
+	var late_stalls:Dictionary=app.session.snapshot.get(World.WANGAN_LATE_STALLS.VIEW_KEY,{})
+	if not late_stalls.get("stamps",[]).is_empty():
+		var stamp_book:Button=app.button("晚班小攤印章",app.LateStallsUI.open.bind(app,"journal"))
+		stamp_book.name="WanganLateStallsBookmark"
+		bookmarks.add_child(stamp_book)
+	var chime_fair:Dictionary=app.session.snapshot.get(World.WANGAN_CHIME_FAIR.VIEW_KEY,{})
+	if not chime_fair.get("memento",{}).is_empty() or not chime_fair.get("collage",[]).is_empty():
+		var chime_album:Button=app.button("望安風鈴合照",app.WanganChimeFairUI.open.bind(app))
+		chime_album.name="WanganChimeFairBookmark"
+		bookmarks.add_child(chime_album)
+	var harvest_view:Dictionary=app.session.snapshot.get(World.WANGAN_HARVEST_SHOW.VIEW_KEY,{})
+	if not harvest_view.get("log",[]).is_empty():
+		var harvest_album:Button=app.button("秋收展小卡",WanganHarvestAlbumUI.open.bind(app,journal.bind(app,selected_id)))
+		harvest_album.name="HarvestAlbumLink"
+		bookmarks.add_child(harvest_album)
+	if not app.session.snapshot.get(World.BEIMEN_TASTING_VENUE.ALBUM_KEY, []).is_empty():
+		var tasting_album:Button=app.button("北門試吃小卡",BeimenTastingUI.open_album.bind(app,journal.bind(app,selected_id)))
+		tasting_album.name="BeimenTastingAlbumLink"
+		bookmarks.add_child(tasting_album)
+	if not app.session.snapshot.get(World.WANGAN_LIGHTHOUSE_VENUE.ALBUM_KEY, []).is_empty():
+		var lighthouse_album:Button=app.button("南岸守夜小卡",WanganLighthouseUI.open_album.bind(app,journal.bind(app,selected_id)))
+		lighthouse_album.name="WanganLighthouseAlbumLink"
+		bookmarks.add_child(lighthouse_album)
+	if not app.session.snapshot.get(World.PINGXI_WISH.ALBUM_KEY, []).is_empty():
+		var wish_album: Button = app.button("十分寄願手記",app.PingxiWishUI.open_album.bind(app,journal.bind(app,selected_id)))
+		wish_album.name = "PingxiWishAlbumLink"
+		bookmarks.add_child(wish_album)
 	var route:Button=app.button("五章故事",story_route.bind(app))
 	route.name="StoryRouteBookmark"
 	bookmarks.add_child(route)
@@ -248,7 +297,8 @@ static func journal(app,selected_id:String="") -> void:
 	gardener.name="XingheBookmark"
 	bookmarks.add_child(gardener)
 	gardener.set_pressed_no_signal(selected_id=="xinghe")
-	var history:Button=app.button("地方記憶・宜蘭",app._history_menu)
+	var history:Button=app.button("地方記憶",app._history_menu.bind(journal.bind(app)))
+	history.name="HistoryJournalBookmark"
 	history.icon=preload("res://scripts/life_ui_shell.gd").icon("journal")
 	history.expand_icon=true;history.add_theme_constant_override("icon_max_width",32)
 	bookmarks.add_child(history)
@@ -389,6 +439,8 @@ static func island_news(app) -> void:
 	)
 	ferry_read.name="FerryNewsRead"
 	travel.add_child(ferry_read)
+	var jibei_notice:=line(app,travel,"",15)
+	jibei_notice.name="JibeiFestivalNotice"
 	travel.add_child(app.button("查看群島來信",dock_project.bind(app,true)))
 	body.add_child(app.button("查看五章故事",story_route.bind(app)))
 	build_news_projects(app,body)
@@ -418,7 +470,7 @@ static func island_news(app) -> void:
 	body.add_child(notes)
 	body.add_child(app.button("返回島民手帳",journal.bind(app)))
 	app.modal.set_meta("live_island_news",{"ferry":travel.get_parent(),"entries":latest,"next":next,"read":ferry_read,
-		"farm":farm,"memories":replay,"festival":festival_replay,"notes":notes})
+		"farm":farm,"memories":replay,"festival":festival_replay,"notes":notes,"jibei_notice":jibei_notice})
 	refresh_island_news(app)
 
 static func refresh_island_news(app) -> void:
@@ -426,6 +478,7 @@ static func refresh_island_news(app) -> void:
 	var rows:Dictionary=app.modal.get_meta("live_island_news")
 	var snapshot:Dictionary=app.session.snapshot
 	rows.ferry.visible=snapshot.get("picnic",false)
+	rows.jibei_notice.text="吉貝來信・退潮巡滬日從風鈴渡口出發。晴天退潮時沿岸巡滬，其餘時候可到模型桌。" if World.TRANSIT.boat_open(snapshot) else "吉貝來信・渡口航線修好後，阿滬會在岸邊等你來巡滬。"
 	if rows.ferry.visible:
 		var recap:Dictionary=snapshot.get("ferry_story_recap",{})
 		if recap.is_empty():recap=World.ISLAND_STORY_RECAP.build(snapshot)
@@ -939,8 +992,7 @@ static func resident(app,id:String) -> void:
 			var status:String=Village.blocked_reason(app.session.snapshot,person,app.session.own_id,Village.QUESTS[id][stage])
 			if not status.is_empty():line(app,section,status+"。",15)
 		var request:=id+":"+str(stage)
-		var cell:Vector2i=Village.resident_cell(app.session.snapshot,id)
-		actions.add_child(app.button("交付這段委託",func():app.session.perform("quest",cell,request);app._close_modal()))
+		actions.add_child(app.button("交付這段委託",func():app.session.perform("quest",Village.resident_cell(app.session.snapshot,id),request);app._close_modal()))
 	else:
 		line(app,section,"「"+Village.QUESTS[id].back().line+"」",18)
 	if id=="milu":add_milu_recipe_book(app,actions)
@@ -1046,10 +1098,10 @@ static func skill_book(app) -> void:
 	(public_help.get_parent() as Control).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	line(app,public_help,"後來到島上的居民",18)
 	var snapshot:Dictionary=app.session.snapshot
+	var at_home:bool=snapshot.get("region_id","home")=="home"
 	line(app,public_help,"野餐後可在渡口練習礦料點、金瓜石下坑路牌或 B1–B5 休息站借公用鎬。",15)
 	if World.PUBLIC_KITCHEN.stage(snapshot)=="open":
 		var stove:=World.PUBLIC_KITCHEN.parse_cell(snapshot.public_kitchen.stove)
-		var at_home:bool=snapshot.get("region_id","home")=="home"
 		var by_stove:bool=at_home and Vector2(own.get("x",0),own.get("y",0)).distance_to(Vector2(stove)+Vector2(0.5,0.5))<=3.2
 		line(app,public_help,"第一道菜可以做熱蘿蔔湯。用兩顆蘿蔔，在公共石灶煮成兩份。",15)
 		if by_stove:public_help.add_child(app.button("使用公共石灶",app._cook_menu.bind(stove)))
@@ -1058,7 +1110,7 @@ static func skill_book(app) -> void:
 		public_help.add_child(app.button("查看公共廚房",func():KitchenUI.open(app)))
 	var has_tool:=not World.active_mining_pick(own.get("inventory",{})).is_empty()
 	var borrowed:bool=own.get("borrowed_mine_pick",false)
-	var near:bool=snapshot.get("region_id","home")=="home" and Vector2(own.get("x",0),own.get("y",0)).distance_to(Vector2(World.COPPER_CELL)+Vector2(0.5,0.5))<=3.2
+	var near:bool=at_home and Vector2(own.get("x",0),own.get("y",0)).distance_to(Vector2(World.COPPER_CELL)+Vector2(0.5,0.5))<=3.2
 	if borrowed:line(app,public_help,"你已可借用公用鎬。這是使用資格，不會進背包。",15)
 	elif snapshot.get("picnic",false) and not has_tool:
 		var borrow:Button=app.button("借用公用鎬",func():
@@ -1066,11 +1118,21 @@ static func skill_book(app) -> void:
 			app._close_modal())
 		borrow.disabled=not near
 		public_help.add_child(borrow)
-		if not near:line(app,public_help,"走近渡口東北側的運入練習礦料點後，就能借用。",15)
+		if not near:
+			if at_home:
+				var pick_route:Button=app.button("在地圖找公用鎬",func():
+					app._map_menu(skill_book.bind(app),"返回生活技能")
+					app.map_view.select_home_route("practice_ore")
+				)
+				pick_route.name="PublicPickDirections"
+				public_help.add_child(pick_route)
+			else:line(app,public_help,"回到渡口後，可以從周邊地圖找到練習礦料點。",15)
 	# T064 公用耕田機：野餐後才出現。用 load 而非 preload，避免與 public_tiller_ui.gd 互相預載。
 	if World.PUBLIC_TILLER.open(snapshot):
-		line(app,public_help,"公用耕田機",16)
-		load("res://scripts/public_tiller_ui.gd").add_loan(app,public_help)
+		line(app,public_help,"渡口農機架",16)
+		var loans=load("res://scripts/public_tiller_ui.gd")
+		loans.add_loan(app,public_help)
+		loans.add_field_machines(app,public_help)
 	body.add_child(app.button("返回島民手冊",app._journal))
 
 static func board(app) -> void:
@@ -1116,6 +1178,11 @@ static func board(app) -> void:
 		project.add_child(donate)
 		line(app,project,"",15).name="BridgeDonationHint"
 		col.add_child(app.button("看看圖鑑收藏展示",app._collection_gallery))
+	PortErrandUI.add_board_link(app,col)
+	RoadProjectUI.add_board_link(app,col)
+	ShopStreetUI.add_board_link(app,col)
+	YearGreenhouseUI.add_board_link(app,col)
+	FestivalCalendarUI.add_board_link(app,col)
 	if s.get("board",false):
 		var picnic:=card(col)
 		var dishes:Dictionary=s.get("picnic_materials",{})
@@ -1488,6 +1555,22 @@ static func line(app,parent:Container,value:String,font_size:int) -> Label:
 
 static func add_resident_dialogue(app, parent: Container, id: String) -> void:
 	var snapshot: Dictionary = app.session.snapshot
+	var thanks:String=snapshot.get("dadaocheng_new_year_greetings",{}).get(id,"")
+	if not thanks.is_empty():
+		line(app,parent,"「"+thanks+"」",18).name="DadaochengNewYearThanks"
+		return
+	var supper_line:=Village.moon_supper_greeting(snapshot,id)
+	if not supper_line.is_empty():
+		line(app,parent,"「"+supper_line+"」",18).name="MoonSupperEveningGreeting"
+		return
+	var chime_line:=Village.chime_fair_greeting(snapshot,id)
+	if not chime_line.is_empty():
+		line(app,parent,"「"+chime_line+"」",18).name="WanganChimeFairGreeting"
+		return
+	var festival_line := Village.lantern_festival_line(snapshot, id)
+	if not festival_line.is_empty():
+		line(app, parent, "「"+festival_line+"」", 18).name="HuazhaiResidentLine"
+		return
 	var quote := ResidentStories.dialogue(snapshot.get("resident_memories",[]),id,str(snapshot.get("region_id","home")),snapshot.get("resident_participation",{}))
 	if not quote.is_empty():line(app,parent,"「"+quote+"」",16)
 
@@ -3235,7 +3318,7 @@ static func public_mural(app,page:=-1,back:=Callable(),previous_id:=0) -> void:
 		preview.subjects.append("")
 		preview.finished=true
 		card(body).add_child(preview)
-		line(app,body,"在風鈴渡口公告板旁掛上合畫，留一個位置給下一位島民。",17)
+		line(app,body,"把合畫掛到風鈴渡口的展架上，留一個位置給下一位島民。",17)
 		var hang:Button=app.button("掛上合畫，留一格空白",func():
 			app.session.perform(Goals.MURAL_HANG_ACTION,Goals.MURAL_SITE))
 		hang.name="HangMural"
@@ -3271,7 +3354,7 @@ static func public_mural(app,page:=-1,back:=Callable(),previous_id:=0) -> void:
 	elif s.get("own_diandian_mural",false):
 		line(app,body,"你的名字已留在合畫上。",15)
 	elif not nearby:
-		line(app,body,"到渡口公告板旁，可以留下自己的身影和落款。",15)
+		line(app,body,"到渡口公告板旁的展架，就能留下自己的身影與落款。",15)
 
 static func add_mural_caption(app,parent:HBoxContainer,caption:String) -> void:
 	var label:Label=app.label(caption,15)
@@ -3695,13 +3778,20 @@ static func add_address_delivery(app,parent:Container,resident:String) -> void:
 	deliver.name="LuoluoDeliverLetter"
 	parent.add_child(deliver)
 
-static func address_letter(app,back:Callable=Callable()) -> void:
+static func address_letter(app,back:Callable=Callable(),festival_box:=Vector2i(-1,-1)) -> void:
 	var stage:=int(app.session.snapshot.get("own_luoluo_address",0))
 	var title:="已送達的信" if stage==Goals.ADDRESS_DELIVERED else "洛洛的信封"
 	var body:VBoxContainer=app._open_modal(title if stage>0 else "普通信箱")
 	app.modal.set_meta("life_modal_layout","luoluo_letter")
 	app.modal.set_meta("luoluo_letter_back",back.is_valid())
 	body.add_theme_constant_override("separation",8)
+	var post:Dictionary=app.session.snapshot.get(World.WANGAN_DRIFT_POST.VIEW_KEY,{})
+	if festival_box.x>=0 and not post.get("mail",[]).is_empty():
+		var box:Dictionary=app.session.snapshot.get("objects",{}).get(World.key(festival_box),{})
+		if box.get("owner")==app.session.own_id:
+			var festival:Button=app.button("查看漂流郵局來信",func():app.DriftPostUI.open(app,"mailbox",festival_box))
+			festival.name="DriftPostHomeMailbox"
+			body.add_child(festival)
 	if stage==0:
 		line(app,body,"信箱目前是空的。洛洛在渡口出貨箱附近整理信件。",16)
 		return
@@ -3787,6 +3877,9 @@ static func guest_wardrobe(app,cell:Vector2i,kind:=Goals.WARDROBE_KIND) -> void:
 	var choices:=VBoxContainer.new()
 	choices.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	display.add_child(choices)
+	var appearance: Button = app.button("調整島民外觀",app.open_avatar_wardrobe.bind(cell))
+	appearance.name="WardrobeAvatar"
+	choices.add_child(appearance)
 	if workwear:
 		var person:Dictionary=player(app)
 		var blue:bool=person.get("blue_outfit",false)
@@ -3811,6 +3904,9 @@ static func forest_wardrobe(app,cell:Vector2i) -> void:
 	var unlocked:=World.FLOWER_NURSERY.blue_outfit_unlocked(person)
 	var has_apron:bool=goal_state(app,"milu",4).get("state")=="done"
 	app.modal.set_meta("forest_wardrobe_apron",has_apron)
+	var appearance: Button = app.button("調整島民外觀",app.open_avatar_wardrobe.bind(cell))
+	appearance.name="WardrobeAvatar"
+	body.add_child(appearance)
 	var options:=HBoxContainer.new()
 	options.add_theme_constant_override("separation",12)
 	body.add_child(options)
@@ -4178,6 +4274,7 @@ static func achao_route_book(app,back:Callable=Callable()) -> void:
 		map.name="AchaoChart"
 		map.set_meta("current_region",str(snapshot.get("region_id","home")))
 		map.set_meta("travel_book",player(app).get("travel_book",{}))
+		map.set_meta("jibei_open",World.TRANSIT.boat_open(snapshot))
 		regional.add_child(map)
 		regional.hide()
 		var local:Button=app.button("渡口路標",func():achao_chart_tab(app,spread,regional,false))

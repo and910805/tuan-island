@@ -9,10 +9,13 @@ const Art = preload("res://scripts/inventory_item_art.gd")
 const Shell = preload("res://scripts/life_ui_shell.gd")
 const LivestockArt=preload("res://scripts/livestock_scene_art.gd")
 const BOARD := Vector2i(40, 29)
+const STORY_TAB := 5
+const EXHIBIT_LAYOUT := "collection_exhibit"
 
 static func collection_menu(app,initial_tab:=0,return_to:=Callable(),return_caption:="返回觀察記錄桌") -> void:
 	var body: VBoxContainer = app._open_modal("小島生活圖鑑  %s"%app.binding_label("collection"))
 	app.modal.set_meta("life_modal_layout", "collection_almanac")
+	app.modal.set_meta("collection_tab",initial_tab)
 	if return_to.is_valid():Tasks.bookcase_back(app,body,return_caption,return_to)
 	var person := Tasks.player(app)
 	var collection: Dictionary = person.get("collection", {})
@@ -27,8 +30,10 @@ static func collection_menu(app,initial_tab:=0,return_to:=Callable(),return_capt
 		body.add_child(page)
 		pages.append(page)
 		var tab: Button = app.button(categories[index], func():
+			app.modal.set_meta("collection_tab",index)
 			for page_index in pages.size():
 				pages[page_index].visible = page_index == index
+			app._layout_preview.call_deferred()
 		)
 		tab.name="CollectionTab%d"%index
 		tab.toggle_mode = true
@@ -104,6 +109,20 @@ static func collection_menu(app,initial_tab:=0,return_to:=Callable(),return_capt
 				Tasks.line(app,cell,"個人首次 "+discovery_location(discovery,location),13)
 			add_collection_status(app,cell,person,id,found,not first.is_empty())
 	Tasks.line(app,pages[5],"故事物件登錄後仍可保留或擺放。",15)
+	Tasks.line(app,pages[5],"節慶與地方紀念",18)
+	var festival_grid:=GridContainer.new()
+	festival_grid.name="FestivalKeepsakeCollection"
+	festival_grid.columns=3
+	pages[5].add_child(festival_grid)
+	for id: String in Collections.FESTIVAL_STORIES:
+		var entry: Dictionary = Collections.FESTIVAL_STORIES[id]
+		var souvenir := Tasks.card(festival_grid)
+		(souvenir.get_parent() as Control).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		Tasks.add_icon(souvenir,Art.icon(id),48)
+		Tasks.line(app,souvenir,entry.name,17)
+		Tasks.line(app,souvenir,entry.place,13)
+		add_collection_status(app,souvenir,person,id,Collections.kept_story_item(id,person),false)
+	Tasks.line(app,pages[5],"居民與旅途收藏",18)
 	var story_grid:=GridContainer.new()
 	story_grid.columns=3
 	pages[5].add_child(story_grid)
@@ -116,7 +135,7 @@ static func collection_menu(app,initial_tab:=0,return_to:=Callable(),return_capt
 		var keepsake:Dictionary=World.RESIDENT_GOALS.KEEPSAKES.get(id.trim_suffix(World.RESIDENT_GOALS.KIT_SUFFIX),{})
 		var received:bool=not keepsake.is_empty() and Tasks.goal_state(app,keepsake.resident,int(keepsake.stage)).get("keepsake",{}).get("claimed",false)
 		add_collection_status(app,story_item,person,id,received,false)
-	Tasks.line(app, body, "記錄親手採收、釣魚、料理和海岸採集。出售或使用後仍保留，舊背包不會自動算入。", 15)
+	Tasks.line(app, body, "里程碑記錄親手採收、釣魚、料理和海岸採集。出售或使用後仍保留。", 15)
 
 static func add_collection_status(app,card:VBoxContainer,person:Dictionary,id:String,found:bool,seen_on_island:bool) -> void:
 	var inventory:Dictionary=person.get("inventory",{})
@@ -124,7 +143,7 @@ static func add_collection_status(app,card:VBoxContainer,person:Dictionary,id:St
 	var displayed:bool=id in person.get("collection_display",[])
 	var held:=int(inventory.get(id,0))
 	var acquired:bool=found or donated or held>0 or person.get("collection_acquired",{}).has(id)
-	var seen:=seen_on_island or acquired
+	var seen: bool = seen_on_island or acquired or person.get(Collections.SEEN_FIELD,{}).has(id)
 	Tasks.line(app,card,"%s見過  %s取得\n%s捐贈  %s展示"%[
 		"✓" if seen else "○","✓" if acquired else "○","✓" if donated else "○","✓" if displayed else "○"],13)
 	var snapshot:Dictionary=app.session.snapshot
@@ -132,16 +151,20 @@ static func add_collection_status(app,card:VBoxContainer,person:Dictionary,id:St
 	if not nearby:return
 	if not donated and (held>0 or (found and Collections.story_item(id))):
 		var caption:="登錄故事物件" if Collections.story_item(id) else "捐贈 1 件"
-		card.add_child(app.button(caption,func():app.session.perform("collection_donate",BOARD,id);app._close_modal()))
+		var register: Button = app.button(caption,func():app.session.perform("collection_donate",BOARD,id);app._close_modal())
+		register.name="CollectionRegister_"+id
+		card.add_child(register)
 	elif donated:
-		card.add_child(app.button("撤下展示" if displayed else "放上展示",func():
+		var display: Button = app.button("撤下展示" if displayed else "放上展示",func():
 			app.session.perform("collection_unshow" if displayed else "collection_display",BOARD,id)
-			app._close_modal()))
+			app._close_modal())
+		display.name="CollectionDisplay_"+id
+		card.add_child(display)
 
 static func add_gallery(app,page:VBoxContainer) -> void:
 	var card:=Tasks.card(page)
 	Tasks.line(app,card,"渡口收藏展示",18)
-	Tasks.line(app,card,"到公告板旁打開各分類，就能捐贈普通物品或安排展示。每位居民可展示六件。",14)
+	Tasks.line(app,card,"點選展品可以細看，圖鑑會記下你見過的物件。每位居民可展示六件。",14)
 	var exhibits:Dictionary=app.session.snapshot.get("collection_exhibits",{})
 	if exhibits.is_empty() and not Tasks.player(app).get("collection_display",[]).is_empty():
 		var viewer:=Tasks.player(app)
@@ -155,10 +178,52 @@ static func add_gallery(app,page:VBoxContainer) -> void:
 		for item:String in exhibit.items:
 			var piece:=Tasks.card(items)
 			(piece.get_parent() as Control).custom_minimum_size.x=116
-			var icon:=Shell.picture(Art.icon(item),32)
-			icon.tooltip_text=str(World.NAMES.get(item,item))
-			piece.add_child(icon)
-			Tasks.line(app,piece,icon.tooltip_text,14)
+			var title := str(World.NAMES.get(item,item))
+			var open: Button = app.button(title, open_exhibit.bind(app,item,str(exhibit.name)))
+			open.name = "CollectionExhibit_"+item
+			open.icon = Art.icon(item)
+			open.expand_icon = true
+			open.add_theme_constant_override("icon_max_width",32)
+			open.custom_minimum_size.y = 42
+			piece.add_child(open)
+
+static func open_exhibit(app,item:String,exhibitor:String) -> void:
+	var title := str(World.NAMES.get(item,item))
+	var body: VBoxContainer = app._open_modal(title,false,true)
+	app.modal.set_meta("life_modal_layout",EXHIBIT_LAYOUT)
+	app.modal.set_meta("collection_exhibit_item",item)
+	var display := HBoxContainer.new()
+	display.add_theme_constant_override("separation",16)
+	body.add_child(display)
+	display.add_child(Shell.picture(Art.icon(item),80))
+	var notes := VBoxContainer.new()
+	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	display.add_child(notes)
+	Tasks.line(app,notes,"%s 的展示"%exhibitor,17)
+	var source: Dictionary = Collections.FESTIVAL_STORIES.get(item,{})
+	if not source.is_empty():Tasks.line(app,notes,str(source.place),15)
+	Tasks.line(app,notes,"",15).name = "CollectionExhibitSeen"
+	var back: Button = app.button("回展示",collection_menu.bind(app,6))
+	back.name = "CollectionExhibitBack"
+	back.size_flags_horizontal = Control.SIZE_SHRINK_END
+	body.add_child(back)
+	back.grab_focus.call_deferred()
+	refresh_exhibit(app)
+	var person := Tasks.player(app)
+	if not _has_seen(person,item):
+		app.session.perform(Collections.VIEW_ACTION,BOARD,item)
+
+static func _has_seen(person:Dictionary,item:String)->bool:
+	return person.get(Collections.SEEN_FIELD,{}).has(item) or person.get("collection_acquired",{}).has(item) \
+		or person.get("collection_donations",{}).has(item) or int(person.get("inventory",{}).get(item,0))>0
+
+static func refresh_exhibit(app) -> void:
+	if not is_instance_valid(app.modal) or not app.modal.has_meta("collection_exhibit_item"):
+		return
+	var item := str(app.modal.get_meta("collection_exhibit_item"))
+	var detail := app.modal.find_child("CollectionExhibitSeen",true,false) as Label
+	if detail != null:
+		detail.text = "✓ 圖鑑已記下「見過」" if _has_seen(Tasks.player(app),item) else "○ 圖鑑尚未記錄"
 
 static func sketch_icon(kind:String) -> Texture2D:
 	if kind=="duck":return World.LIVESTOCK.Duck.texture()
@@ -309,6 +374,69 @@ const FESTIVAL_SCENES := [
 const DEER_EPILOGUE_ART:="res://assets/life-art/windbell-deer-epilogue.png"
 const DEER_EPILOGUE_HEIGHT:=190
 const OpeningArt=preload("res://scripts/festival_opening_art.gd")
+const Finale=preload("res://scripts/windbell_finale.gd")
+const MemoryExhibitUi=preload("res://scripts/memory_exhibit_ui.gd")
+const JointExhibitUi=preload("res://scripts/joint_exhibit_ui.gd")
+
+## Scene 0..2 controls inside the existing `pages` row: 播放開幕 / 暫停⇄繼續, 跳到尾聲, plus a thin FestivalBeat.
+## `go.call(scene:int,play:bool)` re-renders festival_story with the same return chain.
+static func finale_controls(app,body:VBoxContainer,paper:VBoxContainer,pages:HBoxContainer,scene_index:int,playing:bool,go:Callable) -> void:
+	var skip:Button=app.button("跳到尾聲",go.bind(Finale.ENDING,false))
+	skip.name="FestivalSkip"
+	if not playing:
+		var play:Button=app.button("播放開幕",go.bind(scene_index,true))
+		play.name="FestivalPlay"
+		pages.add_child(play)
+		pages.add_child(skip)
+		play.grab_focus.call_deferred()
+		return
+	var player:Node=Finale.attach(body,scene_index,true,app.sound.reduced_motion,func(next:int):go.call(next,next<Finale.ENDING))
+	player.bind_app(app)
+	var beat:=ProgressBar.new()
+	beat.name="FestivalBeat"
+	beat.show_percentage=false
+	beat.min_value=0.0
+	beat.max_value=1.0
+	beat.step=0.001
+	beat.custom_minimum_size=Vector2(0,6)
+	paper.add_child(beat)
+	var toggle:Button=app.button("暫停",func():pass)
+	toggle.name="FestivalPause"
+	toggle.pressed.connect(func():
+		if player.paused:player.resume()
+		else:player.pause()
+		toggle.text="繼續" if player.paused else "暫停"
+		toggle.name="FestivalResume" if player.paused else "FestivalPause")
+	player.state_changed.connect(func():beat.value=player.progress())
+	pages.add_child(toggle)
+	pages.add_child(skip)
+	toggle.grab_focus.call_deferred()
+
+## Ending card: exits into the already-built exhibits / travel. Hints come from Finale.ending_exits
+## (existing rule functions); nothing here changes world state.
+static func finale_exits(app,body:Container,snapshot:Dictionary,back:Callable) -> void:
+	var card:=Tasks.card(body)
+	card.name="FestivalFinaleExits"
+	card.custom_minimum_size.x=270
+	card.add_theme_constant_override("separation",8)
+	Tasks.line(app,card,"接下來可以去",18)
+	for exit:Dictionary in Finale.ending_exits(snapshot,str(app.session.own_id)):
+		var cell:=VBoxContainer.new()
+		cell.add_theme_constant_override("separation",2)
+		card.add_child(cell)
+		var open:Callable
+		match str(exit.id):
+			"FinaleMemoryExhibit":open=func():MemoryExhibitUi.open(app)
+			"FinaleJointExhibit":open=func():JointExhibitUi.open(app,back)
+			_:open=func():app._travel_menu(str(exit.get("station","")))
+		var choice:Button=app.button(str(exit.caption),open)
+		choice.name=str(exit.id)
+		choice.disabled=not bool(exit.enabled)
+		cell.add_child(choice)
+		var hint:Label=app.label(str(exit.hint),13)
+		hint.name=str(exit.id)+"Hint"
+		hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		cell.add_child(hint)
 
 ## Bounded, full-aspect (16:9) epilogue picture in a subtle frame; falls back to the deer icon if missing.
 static func epilogue_art(parent:Container) -> void:
@@ -333,12 +461,24 @@ static func epilogue_art(parent:Container) -> void:
 	picture.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	ratio.add_child(picture)
 
-static func festival_story(app,from_journal:=false,scene_index:=0,return_to:=Callable(),return_label:="返回島嶼近況") -> void:
+static func festival_story(app,from_journal:=false,scene_index:=0,return_to:=Callable(),return_label:="返回島嶼近況",playing:=false) -> void:
 	var snapshot:Dictionary=app.session.snapshot
 	var story:Dictionary=snapshot.get("festival_story",{})
+	# Own click on 在公告板宣布開幕 leaves a timestamp on the modal being replaced; it only turns into autoplay
+	# when the opened snapshot arrives inside the window. Remote opens / later entries never carry one.
+	var requested:=int(app.modal.get_meta(Finale.REQUEST_META,-1)) if is_instance_valid(app.modal) else -1
+	if story.get("opened",false) and playing==false and scene_index==0 and Finale.should_autoplay(requested,Time.get_ticks_msec(),true):playing=true
 	var body:VBoxContainer=app._open_modal("給大家的風鈴節",story.get("opened",false))
 	app.modal.set_meta("life_modal_layout","community_board")
-	var paper:=Tasks.card(body)
+	if not story.get("opened",false) and requested>=0:app.modal.set_meta(Finale.REQUEST_META,requested)
+	var composition:HBoxContainer
+	if story.get("opened",false) and scene_index>=Finale.ENDING:
+		composition=HBoxContainer.new()
+		composition.add_theme_constant_override("separation",12)
+		body.add_child(composition)
+	var paper:=Tasks.card(composition if composition!=null else body)
+	if composition!=null:paper.get_parent().size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var return_row:Container=body
 	if story.get("opened",false):
 		if scene_index<FESTIVAL_SCENES.size():
 			var scene:Array=FESTIVAL_SCENES[scene_index]
@@ -356,16 +496,25 @@ static func festival_story(app,from_journal:=false,scene_index:=0,return_to:=Cal
 		else:
 			epilogue_art(paper)
 			Tasks.line(app,paper,"樹下的最後一位訪客",20)
-			Tasks.line(app,paper,"花瓣落在風鈴鹿的背上。牠朝還亮著燈的渡口低了低頭，角間的小鈴應了一聲。",18)
+			Tasks.line(app,paper,"花瓣落在風鈴鹿的背上。牠朝還亮著燈的渡口低了低頭，角間的小鈴應了一聲。",16)
 		var pages:=HBoxContainer.new()
 		body.add_child(pages)
-		if scene_index>0:pages.add_child(app.button("上一幕",festival_story.bind(app,from_journal,scene_index-1,return_to,return_label)))
+		var go:=func(scene:int,play:bool):festival_story(app,from_journal,scene,return_to,return_label,play)
+		if scene_index>0:pages.add_child(app.button("上一幕",go.bind(scene_index-1,false)))
 		var page:Label=app.label("%d / %d"%[scene_index+1,FESTIVAL_SCENES.size()+1],16)
 		page.name="FestivalScenePage"
 		page.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		page.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		pages.add_child(page)
-		if scene_index<FESTIVAL_SCENES.size():pages.add_child(app.button("下一幕",festival_story.bind(app,from_journal,scene_index+1,return_to,return_label)))
+		if scene_index<FESTIVAL_SCENES.size():
+			finale_controls(app,body,paper,pages,scene_index,playing,go)
+			pages.add_child(app.button("下一幕",go.bind(scene_index+1,false)))
+		else:
+			finale_exits(app,composition,snapshot,go.bind(Finale.ENDING,false))
+			var again:Button=app.button("從頭播放",go.bind(0,true))
+			again.name="FestivalReplay"
+			pages.add_child(again)
+			return_row=pages
 	else:
 		var mask:=int(story.get("projects",0))
 		var boat_ready:bool=story.get("boat_ready",false)
@@ -375,7 +524,9 @@ static func festival_story(app,from_journal:=false,scene_index:=0,return_to:=Cal
 			Tasks.line(app,paper,"%s · %s"%[World.ISLAND_NOTES.PROJECTS[index],status],15)
 		Tasks.line(app,paper,"共餐桌上有料理 · %s"%("已備妥" if story.get("meal",false) else "待準備"),15)
 		Tasks.line(app,paper,"共餐桌三格內的燈飾 · %d／2"%mini(int(story.get("lights",0)),2),15)
-		var start:Button=app.button("在公告板宣布開幕",func():app.session.perform("festival_story_open",BOARD))
+		var start:Button=app.button("在公告板宣布開幕",func():
+			if is_instance_valid(app.modal):app.modal.set_meta(Finale.REQUEST_META,Time.get_ticks_msec())
+			app.session.perform("festival_story_open",BOARD))
 		var can_start:bool=snapshot.get("can_start_large_projects",true)
 		app.modal.set_meta("festival_opening",[story.duplicate(true),can_start])
 		app.modal.set_meta("festival_from_journal",from_journal)
@@ -384,11 +535,11 @@ static func festival_story(app,from_journal:=false,scene_index:=0,return_to:=Cal
 		start.name="FestivalOpen"
 		body.add_child(start)
 	if return_to.is_valid():
-		body.add_child(app.button(return_label,return_to))
+		return_row.add_child(app.button(return_label,return_to))
 	elif from_journal:
-		body.add_child(app.button("返回居民回憶",Tasks.resident_memories.bind(app)))
+		return_row.add_child(app.button("返回居民回憶",Tasks.resident_memories.bind(app)))
 	else:
-		body.add_child(app.button("返回風鈴接力",festival_menu.bind(app)))
+		return_row.add_child(app.button("返回風鈴接力",festival_menu.bind(app)))
 
 static func add_festival_food(app,body:VBoxContainer,snapshot:Dictionary)->void:
 	if snapshot.get("region_id","home")!="home":return
@@ -545,35 +696,61 @@ static func livestock_menu(app,id:String)->void:
 	var body:VBoxContainer=app._open_modal(spec.name+"的飼料站")
 	app.modal.set_meta("life_modal_layout","livestock_card")
 	if id=="cow":app.modal.set_meta("cow_care",true)
+	var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+	if scroll!=null:scroll.follow_focus=true
+	if World.LIVESTOCK.adoption_required(id) and not World.LIVESTOCK.adopted(snapshot.get("livestock",{}),id):
+		# D07: adoption comes first; no feed, milk or equipment controls until the cow is ours.
+		var adopt_card:=Tasks.card(body)
+		adopt_card.name="LivestockSummary"
+		var adopt_head:=HBoxContainer.new()
+		adopt_head.add_theme_constant_override("separation",12)
+		adopt_card.add_child(adopt_head)
+		var adopt_art:=Shell.picture(LivestockArt.texture(id,LivestockArt.state_for(state)),72)
+		adopt_art.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		adopt_head.add_child(adopt_art)
+		var adopt_text:=VBoxContainer.new()
+		adopt_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		adopt_text.add_theme_constant_override("separation",4)
+		adopt_head.add_child(adopt_text)
+		Tasks.line(app,adopt_text,"%s還在找一個家。領養後，牠會留在這座飼料站，全島玩家都能照料。"%spec.name,16)
+		var fee:int=World.LIVESTOCK.ADOPTION_COST[id]
+		var coins:=int(Tasks.player(app).get("coins",0))
+		var adopt_hint:=Tasks.line(app,adopt_text,"鈴幣足夠，可以領養%s。"%spec.name if coins>=fee else "還差 %d 鈴幣才能領養，需要 %d 鈴幣。"%[fee-coins,fee],16)
+		adopt_hint.name="LivestockHint"
+		var adopt_actions:=_livestock_actions(adopt_card)
+		var adopt:Button=app.button("領養%s · %d 鈴幣"%[spec.name,fee],func():app.session.perform("livestock_adopt",spec.cell,id);app._close_modal())
+		adopt.name="LivestockAdopt"
+		adopt.disabled=coins<fee
+		if adopt.disabled:adopt.tooltip_text="需要 %d 鈴幣"%fee
+		adopt_actions.add_child(adopt)
+		adopt_actions.add_child(_livestock_back(app))
+		_livestock_focus_later(app,body)
+		return
+	var card:=Tasks.card(body)
+	card.name="LivestockSummary"
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",12)
+	card.add_child(row)
+	var portrait:=Shell.picture(World.LIVESTOCK.Duck.texture() if id=="duck" else LivestockArt.texture(id,LivestockArt.state_for(state)),72)
+	portrait.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	row.add_child(portrait)
+	var summary_text:=VBoxContainer.new()
+	summary_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	summary_text.add_theme_constant_override("separation",4)
+	row.add_child(summary_text)
+	var product:String=World.NAMES[spec.item]
+	var summary_status:=Tasks.line(app,summary_text,"飼料 %d／%d · 待領%s %d 份"%[state.feed,World.LIVESTOCK.LIMIT,product,state.ready],18)
+	summary_status.name="LivestockStatus"
+	var summary_hint:=Tasks.line(app,summary_text,"",16)
+	summary_hint.name="LivestockHint"
+	var actions:=_livestock_actions(card)
 	if id=="sheep" and int(Tasks.bond_view(app,"mianmian").get("stage",0))>=2:
 		var corner:Button=app.button("雲朵羊的遮雨角落",Tasks.sheep_corner.bind(app))
 		corner.name="SheepCorner"
 		body.add_child(corner)
-	if World.LIVESTOCK.adoption_required(id) and not World.LIVESTOCK.adopted(snapshot.get("livestock",{}),id):
-		# D07: adoption comes first; no feed, milk or equipment controls until the cow is ours.
-		var adopt_card:=Tasks.card(body)
-		adopt_card.add_child(Shell.picture(LivestockArt.texture(id,LivestockArt.state_for(state)),86))
-		Tasks.line(app,adopt_card,"%s還在找一個家。領養後，牠會留在這座飼料站，全島玩家都能照料。"%spec.name,16)
-		var fee:int=World.LIVESTOCK.ADOPTION_COST[id]
-		var adopt:Button=app.button("領養%s · %d 鈴幣"%[spec.name,fee],func():app.session.perform("livestock_adopt",spec.cell,id);app._close_modal())
-		adopt.name="LivestockAdopt"
-		adopt.disabled=int(Tasks.player(app).get("coins",0))<fee
-		if adopt.disabled:adopt.tooltip_text="需要 %d 鈴幣"%fee
-		adopt_card.add_child(adopt)
-		return
 	add_animal_sketch(app,body,id,spec.cell)
-	var card:=Tasks.card(body)
-	var row:=HBoxContainer.new()
-	row.add_theme_constant_override("separation",16)
-	card.add_child(row)
-	var portrait:=Shell.picture(World.LIVESTOCK.Duck.texture() if id=="duck" else LivestockArt.texture(id,LivestockArt.state_for(state)),80)
-	portrait.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-	row.add_child(portrait)
-	var details:=VBoxContainer.new()
-	details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	row.add_child(details)
-	var product:String=World.NAMES[spec.item]
-	Tasks.line(app,details,"飼料 %d／%d · 待領%s %d 份"%[state.feed,World.LIVESTOCK.LIMIT,product,state.ready],18)
+	var lower:=Tasks.card(body)
+	var details:=lower
 	var status:="補充飼料後會開始生產。"
 	if int(state.ready)>=World.LIVESTOCK.LIMIT:
 		status="產物槽已滿，領取後會繼續生產。"
@@ -598,38 +775,40 @@ static func livestock_menu(app,id:String)->void:
 		Tasks.line(app,details,"親密度達 %d 後，每 %d 次產出多得一份優良品。"%[World.LIVESTOCK.BONUS_BOND,World.LIVESTOCK.BONUS_INTERVAL],15)
 	if int(state.get("ready_quality",0))>0:
 		Tasks.line(app,details,"待領產物含優良%s %d 份。"%[product,int(state.ready_quality)],15)
-	Tasks.line(app,card,"圈舍已圍好，可由木門進出。" if enclosed else "在飼料站四周圍上木牆並留木門，可做成圈舍。",15)
+	Tasks.line(app,lower,"圈舍已圍好，可由木門進出。" if enclosed else "在飼料站四周圍上木牆並留木門，可做成圈舍。",15)
 	var collector:=World.LIVESTOCK.collector_cell(id)
 	var box:Dictionary=snapshot.get("objects",{}).get(World.key(collector),{})
 	var collector_unlocked:bool=snapshot.get("flower_nursery",{}).get("garden",{}).get("complete",false)
 	if state.has("collector"):
 		var equipment_row:=HBoxContainer.new()
-		card.add_child(equipment_row)
+		lower.add_child(equipment_row)
 		var equipment:=Shell.picture(LivestockArt.collector_texture(int(state.collector),World.LIVESTOCK.COLLECTOR_CAPACITY),28)
 		equipment.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 		equipment_row.add_child(equipment)
 		Tasks.line(app,equipment_row,"畜牧收集器 · %s %d／%d"%[product,int(state.collector),World.LIVESTOCK.COLLECTOR_CAPACITY],15)
 		if int(state.get("collector_quality",0))>0:
-			Tasks.line(app,card,"收集器內含優良品 %d 份。"%int(state.collector_quality),15)
+			Tasks.line(app,lower,"收集器內含優良品 %d 份。"%int(state.collector_quality),15)
 		if int(state.collector)>=World.LIVESTOCK.COLLECTOR_CAPACITY:
-			Tasks.line(app,card,"收集器已滿，新的產物會暫留在飼料站。",15)
+			Tasks.line(app,lower,"收集器已滿，新的產物會暫留在飼料站。",15)
 	elif box.get("type","")=="chest":
-		Tasks.line(app,card,"自動收集已啟用 · 到%s側共用箱取%s。"%[World.LIVESTOCK.collector_side(id),product],15)
+		Tasks.line(app,lower,"自動收集已啟用 · 到%s側共用箱取%s。"%[World.LIVESTOCK.collector_side(id),product],15)
 	else:
-		Tasks.line(app,card,"在飼料站正%s方一格放共用箱，就能自動收集。"%World.LIVESTOCK.collector_side(id),15)
-	var actions:=HFlowContainer.new()
-	card.add_child(actions)
+		Tasks.line(app,lower,"在飼料站正%s方一格放共用箱，就能自動收集。"%World.LIVESTOCK.collector_side(id),15)
+	var lower_actions:=HFlowContainer.new()
+	lower_actions.add_theme_constant_override("h_separation",10)
+	lower_actions.add_theme_constant_override("v_separation",8)
+	lower.add_child(lower_actions)
 	if id=="sheep":
-		actions.add_child(app.button("棉球兔的小窩",func():companion_menu(app)))
+		lower_actions.add_child(app.button("棉球兔的小窩",func():companion_menu(app)))
 	if enclosed and not managed:
-		actions.add_child(app.button("登記為生產圈舍",func():app.session.perform("livestock_pen",spec.cell,id);app._close_modal()))
+		lower_actions.add_child(app.button("登記為生產圈舍",func():app.session.perform("livestock_pen",spec.cell,id);app._close_modal()))
 	var pet:Button=app.button("摸摸"+str(spec.name),func():app.session.perform("livestock_pet",spec.cell,id);app._close_modal())
 	pet.name="LivestockPet"
 	pet.disabled=float(snapshot.get("time",0))-float(state.get("last_pet",-World.LIVESTOCK.PET_INTERVAL))<World.LIVESTOCK.PET_INTERVAL
-	actions.add_child(pet)
+	var brush:Button=null
 	if id=="sheep":
 		app.modal.set_meta("sheep_brushing",true)
-		var brush:Button=app.button("替雲朵羊梳毛",func():app.session.perform("livestock_brush",spec.cell,id);app._close_modal())
+		brush=app.button("替雲朵羊梳毛",func():app.session.perform("livestock_brush",spec.cell,id);app._close_modal())
 		brush.name="SheepBrush"
 		brush.icon=preload("res://assets/livestock/grooming-brush.png")
 		brush.expand_icon=true
@@ -637,21 +816,46 @@ static func livestock_menu(app,id:String)->void:
 		brush.add_theme_constant_override("icon_max_width",32)
 		brush.disabled=pet.disabled
 		brush.tooltip_text="與摸摸共用照料間隔，增加親密度；不會直接產出羊毛。"
-		actions.add_child(brush)
 	var feed:Button=app.button("補充一份飼料",func():app.session.perform("livestock_feed",spec.cell,id);app._close_modal())
 	feed.name="LivestockFeed"
 	feed.icon=Art.icon("feed")
 	feed.disabled=int(inventory.get("feed",0))<1 or int(state.feed)>=World.LIVESTOCK.LIMIT
-	actions.add_child(feed)
+	if feed.disabled:feed.tooltip_text="背包沒有飼料" if int(inventory.get("feed",0))<1 else "飼料槽已滿"
 	var collect:Button=app.button("領取一份"+product,func():app.session.perform("livestock_collect",spec.cell,id);app._close_modal())
 	collect.name="LivestockCollect"
 	collect.icon=Art.icon(spec.item)
 	collect.disabled=int(state.ready)<1
+	if collect.disabled:collect.tooltip_text="還沒有可領取的%s"%product
+	# Summary order: collect, feed, pet, brush (sheep), back.
 	actions.add_child(collect)
+	actions.add_child(feed)
+	actions.add_child(pet)
+	if brush!=null:actions.add_child(brush)
+	actions.add_child(_livestock_back(app))
+	var hint:="補充飼料後會開始生產。"
+	var has_feed:=int(inventory.get("feed",0))>=1
+	if int(state.ready)>=1:
+		hint="%s可以領取了，現在有 %d 份。"%[product,int(state.ready)]
+		if int(state.ready)>=World.LIVESTOCK.LIMIT:hint+="產物槽已滿，領取後會繼續生產。"
+	elif int(state.feed)==0 and not has_feed:
+		hint="沒有飼料。在小石灶用小麥 1、纖維 2 可做四份。"
+	elif int(state.feed)==0:
+		hint="請補充飼料，%s才會開始生產。"%spec.name
+	elif managed and not enclosed:
+		hint=status
+	elif float(state.next)>=0.0:
+		hint=status
+		if int(state.feed)<World.LIVESTOCK.LIMIT:hint+="想多備一點可再補充飼料。"
+		else:hint+="飼料槽已滿。"
+	elif int(state.feed)>=World.LIVESTOCK.LIMIT:
+		hint=status+"飼料槽已滿。"
+	else:
+		hint=status
+	summary_hint.text=hint
 	if state.has("collector"):
 		var empty:Button=app.button("取出收集器產物",func():app.session.perform("livestock_empty",spec.cell,id);app._close_modal())
 		empty.disabled=int(state.collector)==0
-		actions.add_child(empty)
+		lower_actions.add_child(empty)
 	elif collector_unlocked:
 		var cost_text:=PackedStringArray()
 		for item:String in World.LIVESTOCK.COLLECTOR_COST:
@@ -659,7 +863,36 @@ static func livestock_menu(app,id:String)->void:
 		var install:Button=app.button("裝設收集器 · "+"、".join(cost_text),func():app.session.perform("livestock_install",spec.cell,id);app._close_modal())
 		for item:String in World.LIVESTOCK.COLLECTOR_COST:
 			if int(inventory.get(item,0))<int(World.LIVESTOCK.COLLECTOR_COST[item]):install.disabled=true
-		actions.add_child(install)
+		lower_actions.add_child(install)
+	_livestock_focus_later(app,body)
+
+static func _livestock_actions(card:VBoxContainer) -> HFlowContainer:
+	var actions:=HFlowContainer.new()
+	actions.name="LivestockActions"
+	actions.add_theme_constant_override("h_separation",10)
+	actions.add_theme_constant_override("v_separation",8)
+	card.add_child(actions)
+	return actions
+
+static func _livestock_back(app) -> Button:
+	var back:Button=app.button("返回島上",func():app._close_modal())
+	back.name="LivestockBack"
+	return back
+
+## Queued after main's deferred _focus_controller_menu (which would pick the first enabled button).
+static func _livestock_focus_later(app,body:Control) -> void:
+	var first:=func():
+		if not is_instance_valid(body) or not body.is_inside_tree() or not app.controller_navigation:return
+		var modal:Control=app.modal
+		if not is_instance_valid(modal):return
+		for n in ["LivestockCollect","LivestockFeed","LivestockAdopt","LivestockPet","SheepBrush","LivestockBack"]:
+			var b:=modal.find_child(n,true,false) as Button
+			if b!=null and b.is_visible_in_tree() and not b.disabled:
+				b.grab_focus()
+				var scroll:=modal.find_child("ModalScroll",true,false) as ScrollContainer
+				if scroll!=null:scroll.ensure_control_visible(b)
+				return
+	(func():first.call_deferred()).call_deferred()
 
 static func companion_menu(app,kind:="rabbit") -> void:
 	var cat:=kind=="cat"
@@ -859,37 +1092,196 @@ static func show_wildlife_photo(app,path:String,title:String,back:Callable) -> v
 static func animal_menu(app) -> void:
 	var body: VBoxContainer = app._open_modal("糯米雞的小小日常")
 	app.modal.set_meta("life_modal_layout", "animal_card")
+	var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+	if scroll!=null:scroll.follow_focus=true
+	if is_instance_valid(app.modal_feedback):app.modal_feedback.text="B／Esc 回到島上"
+	var shell:Container=scroll.get_parent() as Container if scroll!=null else body
+	var status_card:=Tasks.card(shell)
+	if scroll!=null:shell.move_child(status_card.get_parent(),scroll.get_index())
+	_build_chicken_status(app,status_card)
+	_fill_animal_card(app,body)
+	# Queued after main's deferred _focus_controller_menu (which would pick the pet button).
+	var first:=func():
+		if is_instance_valid(body) and body.is_inside_tree():_chicken_focus(app,"")
+	(func():first.call_deferred()).call_deferred()
+
+static func _chicken_view(app) -> Dictionary:
+	var s:Dictionary=app.session.snapshot
+	var animal:Dictionary=s.get("animal",{})
+	var inv:Dictionary=Tasks.player(app).get("inventory",{})
+	var now:=float(s.get("time",0.0))
+	var due:=float(animal.get("egg_ready",-1))
+	var basket:=int(animal.get("basket_eggs",0))
+	var holder:=str(World.CHICKEN_CUDDLE.holder(s))
+	var feed:=int(inv.get("feed",0))
+	var pet_wait:float=float(World.CHICKEN_CUDDLE.COOLDOWN)-(now-float(animal.get("last_pet",-30)))
+	return {"animal":animal,"now":now,"due":due,"basket":basket,"holder":holder,"feed":feed,"egg":int(inv.get("egg",0)),
+		"has_basket":animal.has("basket_eggs"),"kit":int(inv.get("egg_basket",0)),
+		"can_feed":basket<World.EGG_BASKET_CAPACITY and due<0.0 and feed>=1,
+		"can_egg":basket>0 or (due>=0.0 and now>=due),"can_pet":pet_wait<=0.0}
+
+static func _chicken_hint(v:Dictionary) -> String:
+	if int(v.basket)>=World.EGG_BASKET_CAPACITY:return "收集籃已滿，先收蛋再餵食。"
+	if bool(v.can_egg):return "雞蛋準備好了，選「收取雞蛋」即可領回。" if int(v.basket)==0 else "收集籃裡有雞蛋，可以先收蛋。"
+	if float(v.due)>=0.0:return "糯米雞吃飽了。可以先去忙，回來再收蛋。"
+	if int(v.feed)<1:return "沒有飼料。在小石灶用小麥 1、纖維 2 可做四份。"
+	return "餵食後約一分鐘就能收蛋。"
+
+static func _chicken_progress(v:Dictionary) -> float:
+	var due:=float(v.due)
+	if due<0.0:return 1.0 if int(v.basket)>0 else 0.0
+	if float(v.now)>=due:return 1.0
+	return clampf((float(v.now)-(due-World.CHICKEN_EGG_SECONDS))/World.CHICKEN_EGG_SECONDS,0.0,1.0)
+
+static func _chicken_locked(app) -> bool:
+	return is_instance_valid(app.modal) and int(app.modal.get_meta("chicken_lock_until",0))>Time.get_ticks_msec()
+
+static func _build_chicken_status(app,card:VBoxContainer) -> void:
+	var header:=HBoxContainer.new()
+	header.add_theme_constant_override("separation",12)
+	card.add_child(header)
+	Tasks.add_icon(header,sketch_icon("chicken"),64)
+	var status_box:=VBoxContainer.new()
+	status_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	status_box.add_theme_constant_override("separation",4)
+	header.add_child(status_box)
+	var status:=Tasks.line(app,status_box,"",20)
+	status.name="ChickenStatus"
+	var bar:=ProgressBar.new()
+	bar.name="ChickenReadiness"
+	bar.show_percentage=false
+	bar.min_value=0.0
+	bar.max_value=1.0
+	bar.step=0.0
+	bar.custom_minimum_size=Vector2(0,22)
+	bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	status_box.add_child(bar)
+	var stock:=Tasks.line(app,status_box,"",18)
+	stock.name="ChickenFeedStock"
+	var hint:=Tasks.line(app,card,"",17)
+	hint.name="ChickenHint"
+
+static func _update_chicken_status(modal:Control,v:Dictionary) -> void:
+	(modal.find_child("ChickenStatus",true,false) as Label).text=World.chicken_status(v.animal,float(v.now))
+	(modal.find_child("ChickenReadiness",true,false) as ProgressBar).value=_chicken_progress(v)
+	(modal.find_child("ChickenFeedStock",true,false) as Label).text="背包飼料 %d 份 · 雞蛋 %d 顆"%[int(v.feed),int(v.egg)]
+	(modal.find_child("ChickenHint",true,false) as Label).text=_chicken_hint(v)
+
+static func _fill_animal_card(app,body:VBoxContainer) -> void:
+	var v:=_chicken_view(app)
+	app.modal.set_meta("chicken_sig",_chicken_signature(v))
+	_update_chicken_status(app.modal,v)
+	var animal:Dictionary=v.animal
 	add_animal_sketch(app,body,"chicken",World.CHICKEN_CELL)
-	var animal: Dictionary = app.session.snapshot.get("animal", {})
-	var message := World.chicken_status(animal,float(app.session.snapshot.time))
-	var card := Tasks.card(body)
-	Tasks.add_icon(card, sketch_icon("chicken"), 72)
-	Tasks.line(app, card, message, 20)
+	var card:=Tasks.card(body)
+	var actions := HFlowContainer.new()
+	actions.add_theme_constant_override("h_separation",10)
+	actions.add_theme_constant_override("v_separation",8)
+	card.add_child(actions)
+	var feed_button:=_chicken_button(app,actions,"ChickenFeed","餵一份飼料","feed",bool(v.can_feed))
+	feed_button.icon=Art.icon("feed")
+	var egg_button:=_chicken_button(app,actions,"ChickenEgg","從收集籃收蛋" if int(v.basket)>0 else "收取雞蛋","egg",bool(v.can_egg))
+	egg_button.icon=Art.icon("egg")
+	_chicken_button(app,actions,"ChickenPet","摸摸糯米雞","pet",bool(v.can_pet))
+	add_chicken_cuddle(app,actions)
+	var back:Button=app.button("回到島上",func():
+		if _chicken_locked(app):return
+		app._close_modal())
+	back.name="ChickenBack"
+	actions.add_child(back)
 	var personality:Dictionary=World.LIVESTOCK.PERSONALITIES.chicken
 	Tasks.line(app,card,"%s · %s"%[personality.traits,personality.favorite],15)
 	Tasks.line(app,card,"餵食後，糯米雞會跟著飼料桶走幾步。",15)
-	Tasks.material_progress(app, card, "feed", int(Tasks.player(app).get("inventory", {}).get("feed", 0)), 1)
-	Tasks.line(app, card, "親密度 %d · 小麥 1、纖維 2 可在小石灶做四份飼料。" % animal.get("bond", 0), 15)
+	Tasks.line(app,card,"親密度 %d"%int(animal.get("bond",0)),15)
 	if int(animal.get("bond",0))>=World.LIVESTOCK.BONUS_BOND:
 		Tasks.line(app,card,"優良雞蛋進度 %d／%d"%[int(animal.get("bonus_progress",0)),World.LIVESTOCK.BONUS_INTERVAL],15)
-	var actions := HFlowContainer.new()
-	card.add_child(actions)
-	for entry in [["pet", "摸摸糯米雞", ""], ["feed", "餵一份飼料", "feed"], ["egg", "收取雞蛋", "egg"]]:
-		var action: String = entry[0]
-		var button: Button = app.button(entry[1], func(): app.session.perform(action, Vector2i(45, 34)); app._close_modal())
-		button.icon = Art.icon(entry[2])
-		actions.add_child(button)
-	add_chicken_cuddle(app,card)
-	if animal.has("basket_eggs"):
+	if bool(v.has_basket):
 		Tasks.material_progress(app, card, "egg", int(animal.basket_eggs), World.EGG_BASKET_CAPACITY)
 		if int(animal.get("basket_eggs_quality",0))>0:
 			Tasks.line(app,card,"收集籃內含優良雞蛋 %d 顆。"%int(animal.basket_eggs_quality),15)
 	else:
 		var install:Button=app.button("裝設收集籃",func():app.session.perform("install_egg_basket",World.CHICKEN_CELL);app._close_modal())
-		install.disabled=int(Tasks.player(app).get("inventory",{}).get("egg_basket",0))<1
+		install.name="ChickenBasketInstall"
+		install.disabled=int(v.kit)<1
 		card.add_child(install)
 		Tasks.line(app, card, "在工作台用木材 8、纖維 6 製作收集籃。",15)
 	Tasks.line(app, body, "沒餵食只會暫停產蛋，糯米雞不會餓死，也不會因離線討厭你。", 15)
+
+static func _chicken_button(app,parent:Container,node_name:String,text:String,action:String,enabled:bool) -> Button:
+	var button:Button=app.button(text,func():_chicken_act(app,action,node_name))
+	button.name=node_name
+	button.disabled=not enabled
+	parent.add_child(button)
+	return button
+
+static func _chicken_act(app,action:String,node_name:String) -> void:
+	var modal:Control=app.modal
+	if not is_instance_valid(modal) or _chicken_locked(app):return
+	modal.set_meta("chicken_lock_until",Time.get_ticks_msec()+400)
+	modal.set_meta("chicken_pending",action)
+	modal.set_meta("chicken_after_focus",node_name)
+	for n in ["ChickenFeed","ChickenEgg","ChickenPet","ChickenHug","ChickenRelease","ChickenBasketInstall","ChickenBack"]:
+		var b:=modal.find_child(n,true,false) as Button
+		if b!=null:b.disabled=true
+	app.session.perform(action,World.CHICKEN_CELL)
+	# A refused action may not change the snapshot; make sure the card re-enables.
+	app.get_tree().create_timer(0.45).timeout.connect(func():refresh_animal_card(app,true))
+
+static func _chicken_focus(app,preferred:String) -> void:
+	var modal:Control=app.modal
+	if not is_instance_valid(modal):return
+	var names:Array=[]
+	if preferred!="":names.append(preferred)
+	else:names.append_array(["ChickenEgg","ChickenFeed"])
+	names.append("ChickenBack")
+	for n in names:
+		var b:=modal.find_child(n,true,false) as Button
+		if b!=null and b.is_visible_in_tree() and not b.disabled:
+			b.grab_focus()
+			var scroll:=modal.find_child("ModalScroll",true,false) as ScrollContainer
+			if scroll!=null:scroll.ensure_control_visible(b)
+			return
+
+static func _chicken_signature(v:Dictionary) -> Array:
+	var animal:Dictionary=v.animal
+	return [v.feed,v.egg,v.basket,animal.get("basket_eggs_quality",0),v.due,v.has_basket,v.kit,v.holder,
+		v.can_pet,v.can_egg,animal.get("bond",0),animal.get("bonus_progress",0),animal.get("last_pet",-30)]
+
+## Called from main._state_changed. Rebuilds the card only when enablement-relevant state changed.
+static func refresh_animal_card(app,force:=false) -> void:
+	if not is_instance_valid(app.modal) or str(app.modal.get_meta("life_modal_layout",""))!="animal_card" or not app.village_art_preview:return
+	var modal:Control=app.modal
+	var content:=modal.find_child("ModalContent",true,false) as VBoxContainer
+	if content==null:return
+	var v:=_chicken_view(app)
+	var pending:=str(modal.get_meta("chicken_pending","")) != ""
+	var changed:bool=_chicken_signature(v)!=modal.get_meta("chicken_sig",[])
+	if not changed and not (pending and force):
+		_update_chicken_status(modal,v)
+		return
+	if changed and not pending and bool(v.can_egg) and is_instance_valid(app.modal_feedback):
+		app.modal_feedback.text="B／Esc 回到島上"
+		app.modal_feedback.remove_theme_color_override("font_color")
+	var scroll:=modal.find_child("ModalScroll",true,false) as ScrollContainer
+	var scroll_y:=scroll.scroll_vertical if scroll!=null else 0
+	var preferred:=str(modal.get_meta("chicken_after_focus","")) if pending else ""
+	if not pending:
+		var held:Control=app.get_viewport().gui_get_focus_owner()
+		if is_instance_valid(held) and content.is_ancestor_of(held):preferred=str(held.name)
+	for child in content.get_children():
+		content.remove_child(child)
+		child.queue_free()
+	_fill_animal_card(app,content)
+	modal.set_meta("chicken_pending","")
+	if preferred!="":
+		var keep:=content.find_child(preferred,true,false) as Button
+		if keep==null or keep.disabled:preferred="ChickenBack"
+	if preferred=="":preferred="ChickenBack"
+	var restore:=func():
+		if not is_instance_valid(modal) or app.modal!=modal:return
+		if is_instance_valid(scroll):scroll.scroll_vertical=scroll_y
+		_chicken_focus(app,preferred)
+	restore.call_deferred()
 
 static func add_chicken_cuddle(app,parent:Container)->void:
 	var care:=World.CHICKEN_CUDDLE

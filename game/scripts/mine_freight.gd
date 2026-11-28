@@ -79,17 +79,20 @@ static func record_history(chest: Dictionary, items: Dictionary, depositing: boo
 	for item in names:
 		if int(items[item])>0:ChestHistory.record(chest,HISTORY_LABEL,str(item),int(items[item]),depositing,now)
 
-static func step(state: Dictionary) -> bool:
+static func step(state: Dictionary, events: Variant = null) -> bool:
 	var changed := false
 	for actor in state.mine_freight.jobs:
 		var job: Dictionary = state.mine_freight.jobs[actor]
 		if job.status!="transit" or float(job.ready)>float(state.time):continue
 		var chest: Dictionary = state.objects.get(job.target.cell,{})
+		var kind := "hold"
 		if chest.get("type")=="private_chest" and chest.get("owner")==actor and chest.get("freight_id")==job.target.id and can_fit_chest(chest.items,job.items):
 			transfer(chest.items,job.items)
 			record_history(chest,job.items,true,float(state.time))
 			job.status="delivered"
+			kind="arrive"
 		else:job.status="held"
+		if events is Array:events.append({"ev":kind,"actor":actor,"items":job.items.duplicate(),"cell":str(job.target.cell),"ready":float(job.ready),"t":float(state.time)})
 		changed=true
 	return changed
 

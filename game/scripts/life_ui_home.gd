@@ -45,12 +45,18 @@ static func make_menu(app) -> void:
 	masthead.add_theme_constant_override("separation",10)
 	content.add_child(masthead)
 	masthead.add_child(Shell.picture(Shell.icon("home"),48))
-	masthead.add_child(app.label("糰糰島",48))
+	masthead.add_child(app.heading_label("糰糰島",48))
 	content.add_child(app.label("一起種一片田，慢慢蓋一個家。",18))
 	content.add_child(app.label("島民名字",16))
-	app.name_input=field("小糰","島民名字")
+	var identity_row:=HBoxContainer.new()
+	identity_row.add_theme_constant_override("separation",8)
+	content.add_child(identity_row)
+	app.name_input=field(app.avatar_draft_name(),"島民名字")
 	app.name_input.max_length=12
-	content.add_child(app.name_input)
+	identity_row.add_child(app.name_input)
+	var avatar:Button=app.button("外觀",app.open_avatar_setup)
+	avatar.name="TitleAvatar"
+	identity_row.add_child(avatar)
 	var enter:Button=app.button("住進自己的小島",func():app._host(false))
 	enter.name="TitleSolo"
 	enter.custom_minimum_size.y=52

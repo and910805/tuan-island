@@ -94,17 +94,18 @@ func _initialize()->void:
 		var invalid:=held.duplicate(true)
 		invalid.mine_freight.jobs[Actor][bad[0]]=bad[1]
 		expect(not Freight.valid(invalid),"Malformed freight field rejected: " + bad[0])
-	reopened.state.version=6;reopened.state.erase("public_kitchen")
-	# Historical fixture predates the v25 flower chapter.
-	reopened.state.erase("flower_nursery")
-	reopened.state.regions.erase("tianwei")
-	reopened.state.erase("salt_pan")
-	reopened.state.regions.erase("beimen")
-	for region in World.REGIONS.ANGLING_RESERVES:reopened.state.regions.erase(region)
-	for region in World.TRANSIT.LOCAL:reopened.state.regions.erase(region)
-	reopened.state.regions.erase(World.PARTY_CART.REGION)
-	reopened.state.erase("mine_freight")
-	expect(reopened.save() and w.load_world(path) and not w.recovered_from_backup and w.state.version==preload("res://scripts/save_schema.gd").VERSION and w.state.mine_freight==Freight.fresh() and w.state.players[Actor].inventory.copper_ore==10,"V6 main save migration preserves inventory with no fabricated freight")
-	for file in [path,path+".bak"]:DirAccess.remove_absolute(file)
+	# Copy the actual V6 shape so today's region fields never leak into it.
+	var legacy_path:=path+".legacy"
+	var fixture_path:="res://tests/fixtures/legacy_v6_depths_journey.json"
+	var raw:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(fixture_path))
+	var old_inventory:Dictionary=raw.players["chapter-journey"].inventory
+	var legacy:=World.new()
+	expect(raw.version==6 and DirAccess.copy_absolute(fixture_path,legacy_path)==OK and legacy.load_world(legacy_path) and not legacy.recovered_from_backup,"Historical V6 primary save loads")
+	expect(legacy.state.version==preload("res://scripts/save_schema.gd").VERSION and legacy.state.mine_freight==Freight.fresh(),"V6 migration starts with no fabricated freight")
+	var migrated_inventory:Dictionary=legacy.state.players.get("chapter-journey",{}).get("inventory",{})
+	for item:String in old_inventory:
+		expect(int(migrated_inventory.get(item,-1))==int(old_inventory[item]),"V6 migration preserves inventory: "+item)
+	for file in [path,path+".bak",legacy_path,legacy_path+".bak"]:
+		if FileAccess.file_exists(file):DirAccess.remove_absolute(file)
 	print("MINE_FREIGHT_TESTS checks=%d failures=%d"%[checks,failures])
 	quit(int(failures>0))

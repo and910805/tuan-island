@@ -61,6 +61,8 @@ const PLACEMENT_NOTES := {
 	World.INDUSTRY.PAPER_TEA_LAMP:"占一格，可走過。黃昏後亮起穩定的暖光，不閃動。靠近自己的茶燈按互動鍵即可開關。",
 	World.INDUSTRY.SPORE_LAMP:"木底玻璃罩裡養著兩朵星夜菇。入夜後會在腳邊亮起柔和的青綠光。",
 	World.INDUSTRY.LEAF_MAT:"鋪在 2×2 的空地上，可以走過。站在地墊上按互動鍵即可免費換色。",
+	"market_flower_box":"用工作台做好的渡口木花箱放置，占一格、會擋路。拆除退回 1 個，也可帶到渡口市集擺上攤位。",
+	"market_woven_mat":"用工作台做好的海風編織墊放置，占一格、可走過。拆除退回 1 個，也可帶到渡口市集擺上攤位。",
 	World.INDUSTRY.BRAIDED_RUG:"放在 2×2 的空地、木地板或石地板上。可以走過，搬移或收起地墊都會保留底下的地板。",
 	World.INDUSTRY.INDIGO_CUSHION:"一格地面坐墊。靠近即可坐下，其他玩家能走過這一格；再互動或走動能起身。",
 	World.INDUSTRY.MUSHROOM_STOOL:"一格的矮座。靠近即可坐下，再互動或走動能起身。",
@@ -122,6 +124,7 @@ const PLACEMENT_NOTES := {
 	World.WALL_FIXTURES.TOOL_BOARD:"掛在相連的兩段自家木牆上。可挑選兩個工具外觀，背包裡的工具與材料照常使用。",
 	World.WALL_FIXTURES.BAMBOO_CURTAIN:"掛在自己窗戶的南面，窗戶仍保留。人在屋內、屋頂淡化時，竹簾也會跟著更透明。竹簾還掛著時，不能拆窗。",
 	World.WALL_FIXTURES.WATER_LISTENING_CHIME:"掛在自己木牆的南面。靠近就能敲一下，鈴聲隨環境聲音量調整。",
+	World.WALL_FIXTURES.DOOR_PLAQUE:"點自己木門南面掛上彩陶牌。要拆門時，先把牌取下。",
 	"inn_tea_table":"有兩個茶杯展示位，可擺放或收回暖薑茶與霧竹茶飲。",
 	"inn_luggage_rack":"可手動從背包挑選兩件物品展示，只有主人可以取回。",
 	"spring_stone_bench":"占兩格的旅舍長凳，可和另一位島民同坐。",
@@ -162,6 +165,9 @@ const PREVIEW_ZOOM := 3
 const WIDE_OBJECTS := ["waterworks", "mine_drill", "ore_display"]
 const STAGE_W := 132.0
 const DESC_MIN := 40.0
+const TITLE_SIZE := 21
+## Title size for a card that still cannot fit after its materials are compacted.
+const TITLE_TIGHT := 19
 const BODY_GAP := 14
 const FOLIO_GAP := 10
 
@@ -183,7 +189,7 @@ class BuildSlot extends Button:
 		return panel
 
 static func category(kind: String, foundations: Array, furniture: Array) -> int:
-	return 1 if kind in foundations else (2 if kind in furniture else 3)
+	return 1 if kind in foundations else (2 if kind in furniture or kind in [World.DONGSHI_OYSTER.KEEPSAKE,World.PINGXI_WISH.LAMP,World.NANLIAO_KITE_ART.CHARM,World.NANLIAO_TIDE.REWARD,World.WANGAN_STAR_NIGHT.REWARD,World.LANYANG_CANAL_DAY.REWARD,World.QIGU_BIRD_DAY.REWARD,World.XINGANG_TILE_DAY.REWARD,World.WALL_FIXTURES.DOOR_PLAQUE,World.PINGLIN_WINTER_TEA.REWARD] else 3)
 
 static func style_id_for_page(page: int) -> String:
 	var offset:=page-TABS.size()
@@ -414,7 +420,7 @@ static func open(panels, app, data: Dictionary) -> Dictionary:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 6)
 	head.add_child(info)
-	var title: Label = app.label("", 21)
+	var title: Label = app.label("", TITLE_SIZE)
 	title.name = "BuildTitle"
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(title)
@@ -440,15 +446,20 @@ static func open(panels, app, data: Dictionary) -> Dictionary:
 		var picture: TextureRect = panels.item_picture(null, 32)
 		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		row.add_child(picture)
-		var words := VBoxContainer.new()
+		# A plain BoxContainer (stacked by default) so a card that cannot fit its
+		# viewport can lay the name and the count on one line; see `fit`.
+		var words := BoxContainer.new()
+		words.vertical = true
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.add_theme_constant_override("separation", 0)
 		row.add_child(words)
 		var item_name: Label = app.label("", 13)
 		item_name.add_theme_color_override("font_color", INK_SOFT)
+		item_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		words.add_child(item_name)
 		var count: Label = app.label("", 16)
 		count.autowrap_mode = TextServer.AUTOWRAP_OFF
+		count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		words.add_child(count)
 		rows.append([row, picture, item_name, count])
 	var desc_scroll := ScrollContainer.new()
@@ -577,27 +588,68 @@ static func open(panels, app, data: Dictionary) -> Dictionary:
 	style_bar.add_child(book)
 
 	# --- fit: body height follows the modal; recipe width follows the viewport --
+	# Tight card: only when the recipe card is taller than the folio can show
+	# (large text on the small window with three materials). Step 1 puts each
+	# material's name and count on one line; step 2 sets a wrapped title in the
+	# smaller size. The stage and its art are never touched.
+	var tight := {"level": 0, "signature": ""}
+	var set_tight := func(level: int):
+		tight.level = level
+		for row: Array in rows:
+			var words: BoxContainer = row[2].get_parent()
+			words.vertical = level < 1
+			words.add_theme_constant_override("separation", 6 if level >= 1 else 0)
+			row[3].size_flags_horizontal = Control.SIZE_SHRINK_END if level >= 1 else Control.SIZE_EXPAND_FILL
+		var title_size := TITLE_TIGHT if level >= 2 and title.get_line_count() > 1 else TITLE_SIZE
+		if int(title.get_meta("font_scale_base", TITLE_SIZE)) != title_size:
+			var applied: int = app.scaled_font_size(title_size)
+			title.set_meta("font_scale_base", title_size)
+			title.set_meta("font_scale_applied", applied)
+			title.add_theme_font_size_override("font_size", applied)
 	var fit := func():
-		if not is_instance_valid(body) or not is_instance_valid(outer):return
+		if not catalog.has("fit") or not is_instance_valid(body) or not is_instance_valid(outer):return
 		var view: Vector2 = folio.get_viewport_rect().size if folio.is_inside_tree() else Vector2(1280, 800)
 		var wide := RECIPE_WIDE if view.x < NARROW_VIEW or app.font_scale_factor() >= 1.2 else RECIPE_BASE
 		if absf(recipe_card.custom_minimum_size.x - wide) > 0.5:recipe_card.custom_minimum_size.x = wide
+		var room := floorf(outer.size.y - body.position.y - 2.0)
+		var shown := 0
+		for row: Array in rows:
+			if row[0].visible:shown += 1
+		# Anything that changes what the card must hold, or the room it has, starts
+		# again from the ordinary layout; within one key the level only tightens.
+		var signature: String = "%s|%d|%s|%d|%d|%d" % [str(catalog.selected), shown, title.text, int(room), int(wide), int(app.scaled_font_size(100))]
+		if signature != str(tight.signature):
+			tight.signature = signature
+			if int(tight.level) != 0:
+				set_tight.call(0)
+				(catalog.fit as Callable).call_deferred()
+				return
 		var floor_height := recipe_card.get_combined_minimum_size().y
-		var available := maxf(floor_height, floorf(outer.size.y - body.position.y - 2.0))
+		# Before the card has its width, wrapped labels report tall minimums: wait.
+		var settled := folio.is_inside_tree() and room > 0.0 and recipe_card.size.x >= wide - 1.0 and title.size.x >= 48.0
+		if settled and floor_height > room + 0.5 and int(tight.level) < 2:
+			set_tight.call(int(tight.level) + 1)
+			(catalog.fit as Callable).call_deferred()
+			return
+		var available := maxf(floor_height, room)
 		if absf(body.custom_minimum_size.y - available) > 1.0:
 			body.custom_minimum_size.y = available
 	catalog["fit"] = fit
 	if outer != null:
 		outer.resized.connect(fit)
+		# Wrapped labels settle their height a layout pass later; measure again then.
+		recipe_card.minimum_size_changed.connect(func():fit.call_deferred())
 		bar.resized.connect(func():fit.call_deferred())
 		style_bar.resized.connect(func():fit.call_deferred())
 	var viewport:Viewport = app.get_viewport()
 	if viewport != null:
 		viewport.size_changed.connect(fit)
-		folio.tree_exiting.connect(func():
-			if is_instance_valid(viewport) and viewport.size_changed.is_connected(fit):
-				viewport.size_changed.disconnect(fit)
-		)
+	folio.tree_exiting.connect(func():
+		# The resize callback captures the catalog that owns it.
+		catalog.erase("fit")
+		if is_instance_valid(viewport) and viewport.size_changed.is_connected(fit):
+			viewport.size_changed.disconnect(fit)
+	)
 	fit.call_deferred()
 
 	var columns := func():
@@ -758,14 +810,18 @@ static func open(panels, app, data: Dictionary) -> Dictionary:
 		var recipe: Dictionary = World.LEGACY_MILL_COST if uses_legacy_kit else recipe_cost(id,bag)
 		var enough := true
 		var preview_facing := -1 if uses_legacy_kit else mill_picker.selected
+		var own_plaque_design: String = person.get(World.XINGANG_PLAQUE.FIELD,"00")
 		large.visible=not tabletop
 		tabletop_art.visible=tabletop
 		if tabletop:
 			tabletop_art.texture=ItemArt.icon(id)
-		elif sprite.kind != id or (is_mill and sprite.mill_preview_facing != preview_facing):
+		else:
+			var design := own_plaque_design if id == World.WALL_FIXTURES.DOOR_PLAQUE else "00"
+			var changed:bool = sprite.kind != id or sprite.plaque_design != design or (is_mill and sprite.mill_preview_facing != preview_facing)
 			sprite.kind = id
 			sprite.mill_preview_facing = preview_facing
-			sprite.queue_redraw()
+			sprite.plaque_design = design
+			if changed:sprite.queue_redraw()
 		# Whole-number scale with the complete art inside the stage: oversized art
 		# (48px machines, the two-seat bench, tall furniture) is refitted and centred.
 		# Both helpers are static on the thumbnail script, reached through the stage's own sprite.
@@ -782,7 +838,7 @@ static func open(panels, app, data: Dictionary) -> Dictionary:
 			var item: String = needed[index]
 			var need: int = recipe[item]
 			var held: int = bag.get(item, 0)
-			row[1].texture = ItemArt.icon(item)
+			row[1].texture = World.XINGANG_PLAQUE.icon(own_plaque_design) if item == World.XINGANG_TILE_DAY.REWARD else ItemArt.icon(item)
 			row[2].text = World.NAMES.get(item, item)
 			row[3].text = "%d／%d" % [held, need]
 			row[3].add_theme_color_override("font_color", READY if held >= need else SHORT)
@@ -830,9 +886,16 @@ static func open(panels, app, data: Dictionary) -> Dictionary:
 			catalog.description.text += "\n%s · %s（搭配建議）" % [style.style_name,style.note]
 		for slot in slots:
 			var slot_kind: String = slot[2]
+			if slot_kind == World.WALL_FIXTURES.DOOR_PLAQUE:
+				var plaque_thumb = slot[1].get_child(0)
+				if plaque_thumb.plaque_design != own_plaque_design:
+					plaque_thumb.plaque_design = own_plaque_design
+					plaque_thumb.queue_redraw()
 			var gated := slot_kind not in TABLETOP_RECIPES and not unlocked(app, person, slot_kind)
 			slot[1].modulate = Color(0.66, 0.68, 0.64) if gated else Color.WHITE
 			slot[0].set("accessibility_description", ("尚未解鎖 · " if gated else "") + cost_line.call(slot_kind, person))
+		# The selection decides how tall the card is; let `fit` re-check it.
+		fit.call_deferred()
 	)
 	panels.select_entry(app, catalog, 0, "floor")
 	app._layout_preview.call_deferred()
@@ -870,9 +933,11 @@ static func _hover_lift(app, entry: Button, frame: Control) -> void:
 		var tween := entry.create_tween()
 		tween.tween_method(place, frame.offset_top, target, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		entry.set_meta("lift_tween", tween)
+	var entry_ref:WeakRef = weakref(entry)
 	var settle := func():
-		if is_instance_valid(entry) and entry.is_inside_tree():
-			move.call(entry.is_hovered() or entry.has_focus())
+		var slot := entry_ref.get_ref() as Button
+		if slot != null and slot.is_inside_tree():
+			move.call(slot.is_hovered() or slot.has_focus())
 	entry.mouse_entered.connect(func(): move.call(true))
 	entry.focus_entered.connect(func(): move.call(true))
 	entry.mouse_exited.connect(func(): settle.call_deferred())

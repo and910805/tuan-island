@@ -33,13 +33,13 @@ func give_letter(w:World,token:String)->void:
 
 func _initialize()->void:
 	# 圖與常數：只能附加在尾端，舊順序不變。
-	check(Transit.ROUTE==["home","toucheng","ruifang","jiufen","jinguashi","maokong","yingge","tianwei","beimen","jiaoxi","bamboo_grove","star_garden"],"ROUTE appends tianwei (then chapter-4 beimen) before the fishing branches")
+	check(Transit.ROUTE.slice(0,16)==["home","toucheng","ruifang","jiufen","jinguashi","maokong","yingge","tianwei","beimen","jiaoxi","bamboo_grove","star_garden","jibei","dadaocheng","dongshi","xinshe"],"Tianwei follows Yingge and Beimen follows Tianwei, before the later destinations")
 	var original_regions:=["home","lanyang","jinguashi","toucheng","ruifang","jiufen","mine_1","mine_2","mine_3","mine_4","mine_5","maokong","yingge","tianwei","beimen","jiaoxi","bamboo_grove","star_garden"]+Regions.DEEP_MINES
 	check(Regions.ALL.slice(0,original_regions.size())==original_regions,"Tianwei, other stops and mine floors retain their original order")
-	check(Transit.CONNECTIONS.yingge==["maokong","tianwei"] and Transit.CONNECTIONS.tianwei==["yingge","beimen","star_garden"],"yingge<->tianwei connection (tianwei also links chapter-4 beimen)")
+	check(Transit.CONNECTIONS.yingge==["maokong","tianwei","nanliao"] and Transit.CONNECTIONS.tianwei==["yingge","beimen","star_garden","xinshe","lukang"],"The Tianwei corridor coexists with the Nanliao branch")
 	check(Transit.STATIONS.tianwei=={"name":"田尾合作花圃","cell":Vector2i(12,25),"arrival":Vector2(13.5,25.5),"size":Vector2i(80,60)},"Tianwei station exact")
-	check(Transit.POINTS.yingge.transfer.links==["maokong","tianwei"],"Yingge transfer links tianwei")
-	check(Transit.POINTS.tianwei=={"transfer":{"cell":Vector2i(12,25),"label":"花圃接駁點","mode":"地方接駁","links":["yingge","beimen","star_garden"]}},"Tianwei shuttle point exact (links chapter-4 beimen)")
+	check(Transit.POINTS.yingge.transfer.links==["maokong","tianwei","nanliao"],"Yingge links the flower corridor and the Nanliao branch")
+	check(Transit.POINTS.tianwei=={"transfer":{"cell":Vector2i(12,25),"label":"花圃接駁點","mode":"地方接駁","links":["yingge","beimen","star_garden","xinshe","lukang"]}},"Tianwei shuttle point exact (links chapter-4 beimen)")
 	check("tianwei" not in Transit.TEA_STOPS and "tianwei" not in Transit.LOCAL,"Tianwei is neither tea stop nor local plaza")
 	check(Transit.point_at("tianwei",Vector2i(12,25))=="transfer","Shuttle point found by cell")
 	check(Transit.arrival("yingge","tianwei")==Vector2(13.5,25.5) and Transit.arrival("tianwei","yingge")==Vector2(13.5,25.5),"Arrival uses station arrival")
@@ -59,9 +59,9 @@ func _initialize()->void:
 	var north:=find(north_options,"yingge")
 	check(not north.is_empty() and north.direct and north.mode==SOUTH and not str(north.mode).contains("經臺北"),"Tianwei->Yingge uses the same corridor wording, not via Taipei")
 	for option in north_options:
-		if option.region!="yingge":check(not option.direct and option.mode=="合併轉乘","Other stations from Tianwei are combined transfer "+str(option.region))
+		if option.region not in ["yingge","xinshe","lukang"]:check(not option.direct and option.mode=="合併轉乘","Other stations from Tianwei are combined transfer "+str(option.region))
 	check(find(north_options,"home").mode=="合併轉乘","Home reachable from Tianwei")
-	check(regions_of(north_options)==["home","ruifang","maokong","yingge"],"Tianwei offers only known stations and home")
+	check(regions_of(north_options)==["home","ruifang","maokong","yingge","xinshe","lukang"],"Tianwei offers Xinshe and the familiar northbound destinations")
 	var fresh_book:=Transit.fresh()
 	check(find(Transit.options("tianwei",fresh_book,true,"transfer",true,true),"home").region=="home","Home always selectable even with fresh book")
 	check(find(Transit.options("tianwei",fresh_book,true,"transfer",false,true),"home").region=="home","Home selectable even if tea flag missing")
@@ -133,14 +133,14 @@ func _initialize()->void:
 	var old_book:={"visited":{"home":true,"ruifang":true},"legacy_pass":false}
 	for flowers in [false,true]:
 		var ruifang:=Transit.options("ruifang",old_book,true,"rail",true,flowers)
-		check(regions_of(ruifang)==["home","toucheng","maokong"],"Ruifang rail options unchanged")
+		check(regions_of(ruifang)==["home","toucheng","maokong","dadaocheng","pingxi"],"The flower route leaves the Ruifang rail options intact")
 		check(find(ruifang,"home").mode=="合併轉乘" and find(ruifang,"home").via==["toucheng"],"Ruifang->home unchanged")
 		check(find(ruifang,"toucheng").mode=="火車" and find(ruifang,"maokong").mode=="經臺北・鐵路與市區轉乘","Ruifang rail modes unchanged")
 		var yingge:=Transit.options("yingge",tea_book,true,"transfer",true,flowers)
-		check(regions_of(yingge)==(["home","ruifang","maokong","tianwei"] if flowers else ["home","ruifang","maokong"]),"Yingge order unchanged apart from appended tianwei")
+		check(regions_of(yingge)==(["home","ruifang","maokong","tianwei","nanliao"] if flowers else ["home","ruifang","maokong","nanliao"]),"Opening the Tianwei branch preserves the order of Yingge's other routes")
 		check(find(yingge,"home").via==["maokong","ruifang","toucheng"] and find(yingge,"ruifang").mode=="合併轉乘","Yingge->home/ruifang unchanged")
 		var ferry:=Transit.options("home",Transit.fresh(),true,"ferry",true,flowers)
-		check(ferry.size()==1 and ferry[0].region=="toucheng" and ferry[0].mode==Transit.HOME_FERRY_MODE,"Home ferry unchanged (boat transfer from 澎湖・望安)")
+		check(regions_of(ferry)==["toucheng","magong"] and find(ferry,"toucheng").mode==Transit.HOME_FERRY_MODE and find(ferry,"magong").mode==Transit.MAGONG_MODE,"Wangan keeps the Toucheng transfer and offers the Magong ferry")
 		var legacy:=Transit.options("jiufen",{"visited":{"home":true},"legacy_pass":true},true,"bus",false,flowers)
 		check(regions_of(legacy)==["home","ruifang","jinguashi"] and find(legacy,"jinguashi").mode=="既有通行" and find(legacy,"ruifang").mode=="公車","Legacy pass unchanged")
 	check(Transit.options("yingge",tea_book,false,"transfer",true,true).is_empty(),"Locked travel still offers nothing")

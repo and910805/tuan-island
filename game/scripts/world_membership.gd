@@ -4,7 +4,7 @@ const LIMIT := 8
 const VERSION := 2
 const AUDIT_LIMIT := 100
 const INVITE_AUDIT := ["invite_rotate", "invite_revoke"]
-const MEMBER_AUDIT := ["admin_grant", "admin_revoke", "block", "unblock", "kick", "public_build_grant", "public_build_revoke"]
+const MEMBER_AUDIT := ["admin_grant", "admin_revoke", "block", "unblock", "kick", "public_build_grant", "public_build_revoke", "owner_transfer", "guest_promote"]
 var path: String
 var _state: Dictionary = {}
 
@@ -48,8 +48,10 @@ func read(account: String) -> Dictionary:
 			row["public_builder"] = entry.get("public_builder", false)
 		roster.append(row)
 	var info := {"world_name": _state.world_name, "members": roster, "capacity": LIMIT,
-		"character": _state.members[account].character, "can_manage": account == _state.owner}
+		"character": _state.members[account].character, "can_manage": account == _state.owner, "role": role(account)}
 	if is_owner(account):
+		info["can_transfer_owner"] = true
+		info["can_invite_visitors"] = true
 		var history: Array[Dictionary] = []
 		for event in _state.get("audit", []):
 			var target: String = event.target
@@ -58,15 +60,18 @@ func read(account: String) -> Dictionary:
 		info["management_history"] = history
 	return info
 
-func rotate(account: String, ttl: int = 3600) -> Dictionary:
+func rotate(account: String, ttl: int = 3600, guest: bool = false) -> Dictionary:
 	if not is_owner(account) or ttl < 1 or ttl > 604800:
 		return {"ok": false}
 	var code := Crypto.new().generate_random_bytes(32).hex_encode()
 	if code.length() != 64:
 		return {"ok": false}
 	var candidate := _state.duplicate(true)
-	candidate.invite = {"digest": code.sha256_text(), "generation": int(_state.invite.generation) + 1,
+	var invite_data := {"digest": code.sha256_text(), "generation": int(_state.invite.generation) + 1,
 		"expires": now() + ttl}
+	if guest:
+		invite_data["guest"] = true
+	candidate.invite = invite_data
 	_append_audit(candidate, "invite_rotate", account)
 	if not _commit(candidate):
 		return {"ok": false}
@@ -88,7 +93,7 @@ func admit(account: String, display_name: String = "", code: String = "") -> boo
 	var invite: Dictionary = _state.invite
 	if not valid_text(display_name, 24) or not is_digest(code) or invite.expires <= now() or code.sha256_text() != invite.digest:
 		return false
-	return _add_member(account, display_name, new_character())
+	return _add_member(account, display_name, new_character(), invite.get("guest", false))
 
 # Build the complete candidate without occupying a durable seat. Session commits
 # this image together with the world before adopting it or welcoming the peer.
@@ -106,7 +111,10 @@ func plan_admission(account: String, display_name: String, code: String = "") ->
 			return {"ok": false, "code": "INVITE_INVALID"}
 		if candidate.members.size() >= LIMIT:
 			return {"ok": false, "code": "WORLD_FULL"}
-		candidate.members[account] = member(display_name, new_character())
+		var entry := member(display_name, new_character())
+		if candidate.invite.get("guest", false):
+			entry["guest"] = true
+		candidate.members[account] = entry
 	if not valid(candidate):
 		return {"ok": false, "code": "INVALID_ACCOUNT"}
 	return {"ok": true, "state": candidate, "character": candidate.members[account].character}
@@ -135,11 +143,14 @@ func touch(account: String) -> bool:
 	candidate.members[account].last_activity = now()
 	return _commit(candidate)
 
-func _add_member(account: String, display_name: String, character: String) -> bool:
+func _add_member(account: String, display_name: String, character: String, guest: bool = false) -> bool:
 	if has_member(account) or _state.members.size() >= LIMIT:
 		return false
 	var candidate := _state.duplicate(true)
-	candidate.members[account] = member(display_name, character)
+	var entry := member(display_name, character)
+	if guest:
+		entry["guest"] = true
+	candidate.members[account] = entry
 	return _commit(candidate)
 
 func has_member(account: String) -> bool:
@@ -154,7 +165,10 @@ func is_blocked(account: String) -> bool:
 func role(account: String) -> String:
 	if not has_member(account): return ""
 	if is_owner(account): return "owner"
-	return "admin" if _state.members[account].get("admin", false) else "member"
+	var entry: Dictionary = _state.members[account]
+	if entry.get("admin", false): return "admin"
+	if entry.get("guest", false): return "guest"
+	return "member"
 
 static func management_id(character: String) -> String:
 	return ("membership-management:" + character).sha256_text()
@@ -164,6 +178,7 @@ func set_admin(actor: String, target_id: String, enabled: bool) -> bool:
 		return false
 	var account := managed_account(actor, target_id)
 	if account.is_empty(): return false
+	if role(account) == "guest": return false
 	if _state.members[account].get("admin", false) == enabled: return true
 	var candidate := _state.duplicate(true)
 	if enabled:
@@ -184,7 +199,18 @@ func managed_account(actor: String, target_id: String) -> String:
 func can_moderate(actor: String, target: String) -> bool:
 	if actor == target or is_blocked(actor): return false
 	var target_role := role(target)
-	return (role(actor) == "owner" and target_role in ["admin", "member"]) or (role(actor) == "admin" and target_role == "member")
+	return (role(actor) == "owner" and target_role in ["admin", "member", "guest"]) or (role(actor) == "admin" and target_role in ["member", "guest"])
+
+func promote_guest(actor: String, target_id: String) -> bool:
+	if not is_owner(actor):
+		return false
+	var account := managed_account(actor, target_id)
+	if account.is_empty() or is_blocked(account) or role(account) != "guest":
+		return false
+	var candidate := _state.duplicate(true)
+	candidate.members[account].erase("guest")
+	_append_audit(candidate, "guest_promote", actor, account)
+	return _commit(candidate)
 
 func set_blocked(actor: String, target_id: String, enabled: bool) -> String:
 	var account := managed_account(actor, target_id)
@@ -216,6 +242,25 @@ func set_public_builder(actor: String, target_id: String, enabled: bool) -> bool
 		candidate.members[account].erase("public_builder")
 	_append_audit(candidate, "public_build_grant" if enabled else "public_build_revoke", actor, account)
 	return _commit(candidate)
+
+func transfer_owner(actor: String, target_id: String) -> bool:
+	if not is_owner(actor):
+		return false
+	var account := managed_account(actor, target_id)
+	if account.is_empty() or is_blocked(account) or role(account) == "guest":
+		return false
+	var candidate := _state.duplicate(true)
+	candidate.owner = account
+	for flag in ["admin", "blocked", "public_builder", "guest"]:
+		candidate.members[account].erase(flag)
+	if not candidate.has("bootstrap_owner"):
+		candidate["bootstrap_owner"] = actor
+	candidate.invite = {"digest": "", "generation": int(_state.invite.generation) + 1, "expires": 0}
+	_append_audit(candidate, "owner_transfer", actor, account)
+	return _commit(candidate)
+
+func matches_bootstrap_owner(owner_account: String) -> bool:
+	return not _state.is_empty() and _state.get("bootstrap_owner", _state.owner) == owner_account
 
 func record_kick(actor: String, target: String) -> bool:
 	if not can_moderate(actor, target): return false
@@ -271,11 +316,18 @@ static func is_digest(value: Variant) -> bool:
 	return value is String and value.length() == 64 and value.is_valid_hex_number(false)
 
 static func valid(data: Variant) -> bool:
-	if not data is Dictionary or data.size() != (7 if data.has("audit") else 6) or data.get("version") != VERSION or not whole(data.get("revision")) or not valid_text(data.get("world_name"), 64):
+	if not data is Dictionary:
+		return false
+	var expected_size := 6 + (1 if data.has("audit") else 0) + (1 if data.has("bootstrap_owner") else 0)
+	if data.size() != expected_size or data.get("version") != VERSION or not whole(data.get("revision")) or not valid_text(data.get("world_name"), 64):
+		return false
+	if data.has("bootstrap_owner") and not valid_text(data.get("bootstrap_owner"), 128):
 		return false
 	var owner = data.get("owner")
 	var roster = data.get("members")
 	if not valid_text(owner, 128) or not roster is Dictionary or roster.is_empty() or roster.size() > LIMIT or not roster.has(owner):
+		return false
+	if data.has("bootstrap_owner") and not roster.has(data.bootstrap_owner):
 		return false
 	var seen := {}
 	for account in roster:
@@ -283,17 +335,22 @@ static func valid(data: Variant) -> bool:
 		if not valid_text(account, 128) or not entry is Dictionary or not valid_text(entry.get("name"), 24):
 			return false
 		var fields := 3
-		for flag in ["admin", "blocked", "public_builder"]:
+		for flag in ["admin", "blocked", "public_builder", "guest"]:
 			if not entry.has(flag): continue
-			if account == owner or not entry[flag] is bool or not entry[flag]: return false
+			if not entry[flag] is bool or not entry[flag]: return false
+			if account == owner: return false
 			fields += 1
 		if entry.size() != fields: return false
+		var entry_guest:bool = entry.get("guest", false)
+		if entry_guest and (entry.has("admin") or entry.has("public_builder")): return false
 		var character = entry.get("character")
 		if not valid_text(character, 64) or seen.has(character) or not whole(entry.get("last_activity")):
 			return false
 		seen[character] = true
 	var invite = data.get("invite")
-	if not invite is Dictionary or invite.size() != 3 or not whole(invite.get("generation")) or not whole(invite.get("expires")):
+	if not invite is Dictionary or (invite.size() != 3 and invite.size() != 4) or not whole(invite.get("generation")) or not whole(invite.get("expires")):
+		return false
+	if invite.size() == 4 and (invite.get("guest") != true or invite.get("digest") == ""):
 		return false
 	if not ((invite.get("digest") == "" and invite.expires == 0) or (is_digest(invite.get("digest")) and invite.expires > 0 and invite.generation > 0)):
 		return false
@@ -333,6 +390,9 @@ func publish_snapshot(online: Array) -> Dictionary:
 		members.append({"account_id": account, "name": entry.name, "role": role(account), "last_activity": int(entry.last_activity)})
 	# JSON save loading yields numeric floats; the directory requires integers.
 	var invite: Dictionary = candidate.invite
+	var invite_out := {"digest": invite.digest, "generation": int(invite.generation), "expires": int(invite.expires)}
+	if invite.get("guest", false):
+		invite_out["guest"] = true
 	return {"revision": candidate.revision, "name": candidate.world_name, "members": members,
 		"online": online.filter(func(account): return candidate.members.has(account)),
-		"invite": {"digest": invite.digest, "generation": int(invite.generation), "expires": int(invite.expires)}}
+		"invite": invite_out}

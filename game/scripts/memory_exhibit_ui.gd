@@ -30,6 +30,7 @@ const Art=preload("res://scripts/memory_exhibit_art.gd")
 const Pixel=preload("res://scripts/inventory_pixel_theme.gd")
 
 const LAYOUT:="memory_exhibit"
+const JointUI=preload("res://scripts/joint_exhibit_ui.gd")
 const POINT:="memory_exhibit:stand"
 const TITLE:=Exhibit.TITLE
 const NO_CELL:=Exhibit.NO_CELL
@@ -89,7 +90,8 @@ static func near_stand(s:Dictionary,own_id:String) -> bool:
 ## World label: short name, "・新" with unread exhibits, what the interact key does when focused.
 static func stand_title(s:Dictionary,focused:bool) -> String:
 	if focused:return "看"+TITLE  # short: the prompt + key badge stays off the 紀念品交換攤 awning
-	return TITLE+"・新" if Exhibit.unread_count(s)>0 else TITLE
+	if Exhibit.unread_count(s)>0:return TITLE+"・新"
+	return TITLE+"・聯展" if int(s.get(JointUI.Model.KEY,{}).get("opened_day",0))>0 else TITLE
 
 static func entry_caption(s:Dictionary) -> String:
 	return ENTRY_OPEN if Exhibit.unlocked(s) else ENTRY_LOCKED
@@ -180,7 +182,8 @@ static func default_selection(s:Dictionary) -> String:
 ## edge so switching between the exhibit text and the recap pages never moves the cards.
 static func layout(app,bounds:Vector2) -> void:
 	var modal:Control=app.modal
-	var width:=minf(860,bounds.x-48)
+	var joint:=JointUI.is_open(app)
+	var width:=minf(720 if joint else 860,bounds.x-48)
 	var top:=floorf(maxf(12.0,(bounds.y-600.0)/2.0))
 	var cap:=bounds.y-top-12.0
 	var height:=minf(cap,600)
@@ -191,7 +194,7 @@ static func layout(app,bounds:Vector2) -> void:
 		var chrome:float=modal.get_combined_minimum_size().y-outer.get_combined_minimum_size().y
 		height=minf(cap,chrome+content.get_combined_minimum_size().y+2)
 	modal.size=Vector2(width,height)
-	modal.position=Vector2(floorf((bounds.x-width)/2),top)
+	modal.position=Vector2(floorf((bounds.x-width)/2),floorf((bounds.y-height)/2) if joint else top)
 
 static func _text(app,parent:Node,id:String,size:int,color:Color=INK) -> Label:
 	var l:Label=app.label("",size)
@@ -300,6 +303,7 @@ static func build(app,body:VBoxContainer) -> void:
 	_button(app,actions,"MemoryPrev",PREV,func():_turn(app,-1))
 	_button(app,actions,"MemoryNext",NEXT,func():_turn(app,1))
 	_button(app,actions,"MemoryBack",BACK,func():_close_recap(app))
+	_button(app,actions,"MemoryJoint","跨地區聯展",JointUI.open.bind(app,open.bind(app)))
 	# Personal progress.
 	var mine:=_paper(lower,"MemoryPersonal")
 	_text(app,mine,"MemoryPersonalTitle",16).text="你的進度"
@@ -435,10 +439,12 @@ static func _show(app,id:String,on:bool) -> void:
 
 static func refresh(app,force:=false) -> void:
 	refresh_entries(app)
+	JointUI.refresh(app)
 	if not is_open(app):return
 	var s:Dictionary=app.session.snapshot
 	var own_id:=str(app.session.own_id)
 	var unlocked:=Exhibit.unlocked(s)
+	_show(app,"MemoryJoint",s.has(JointUI.Model.KEY))
 	var id:=selected(app)
 	var rows:=Exhibit.exhibits(s)
 	var row:=Exhibit.exhibit(s,id)
@@ -586,7 +592,7 @@ static func cards(app) -> Array[Button]:
 
 static func action_row(app) -> Array[Button]:
 	var out:Array[Button]=[]
-	for id:String in ["MemoryRecap","MemoryPrev","MemoryNext","MemoryBack"]:
+	for id:String in ["MemoryRecap","MemoryPrev","MemoryNext","MemoryBack","MemoryJoint"]:
 		var b:=_node(app,id) as Button
 		if b!=null and _shown(b):out.append(b)
 	return out

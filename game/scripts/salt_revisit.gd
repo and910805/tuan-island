@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## 回訪情節與訂單數字為原創（DISCLAIMER），非史料；沒有新增任何北門、井仔腳的史實敘述。
 ## 三個地點都是遊戲裡既有的北門點位（阿曬 SALT_WORKER、合作社收鹽箱 APPRENTICE_CHEST、
-## 海邊公車站 TRANSFER）。規劃書提到的儲滷槽沒有做成獨立的裝置：一「批」就是入倉的 3 份海鹽；
-## 海鹽本身來自手收或水車＋收鹽台（salt_pan.gd，行為不變）。
+## 海邊公車站 TRANSFER）。一「批」是入倉的 3 份海鹽。海鹽可由手收或水車加收鹽台取得；
+## 工寮的儲滷槽（salt_brine.gd）保留日曬進度，訂單頁共用鹽田規則預估何時可收。
 ##
 ## 純規則：不讀檔、不看現實時鐘、不用亂數；只看 state.time（WEATHER 曆法；北門是戶外，用
 ## WEATHER.rains(day,"beimen")）。失敗時 state 完全不變（先檢查完全部條件，最後才寫入）。
@@ -150,6 +150,8 @@ const NO_PLAYER:="請重新加入世界再處理鹽籃批次。"
 const WRONG_REGION:="鹽籃批次在北門合作鹽田：入倉和領鹽籃找阿曬，裝籃在合作社收鹽箱旁，出貨在海邊公車站。"
 const LOCKED:="北門合作鹽田的三道閘門修好之後，阿曬才會安排鹽籃批次。"
 const NOT_READY:="先在北門的保留手作池親手收一次鹽（引海水、等鹽結成、再收起來），再來幫忙鹽籃批次。"
+const RETURN_TOMORROW:="今晚先整理倉棚。明天起，就能帶海鹽到工寮入倉。"
+const RETURN_WELCOME:="你回來啦。倉棚的架子已經騰好了，你帶來的鹽有地方放。"
 const WRONG_STOCK_CELL:="請到合作社工寮前找阿曬入倉。"
 const WRONG_PACK_CELL:="請到合作社收鹽箱旁裝籃。"
 const WRONG_SEND_CELL:="請到海邊公車站送出鹽籃。"
@@ -191,9 +193,9 @@ static func unlocked(snapshot:Dictionary) -> bool:
 		return _number(at) and float(at)>=0.0
 	return salt.get("repaired")==true
 
-static func player_ready(snapshot:Dictionary,token:String="") -> bool:
+static func _rake_record(snapshot:Dictionary,token:String) -> Dictionary:
 	var salt:Variant=snapshot.get("salt_pan")
-	if not salt is Dictionary:return false
+	if not salt is Dictionary:return {}
 	var rec:Variant
 	if not token.is_empty():
 		var players:Variant=salt.get("players")
@@ -201,9 +203,17 @@ static func player_ready(snapshot:Dictionary,token:String="") -> bool:
 	else:
 		var own:Variant=salt.get("own")
 		rec=own.get("record") if own is Dictionary else null
-	if not rec is Dictionary:return false
-	var raked:Variant=rec.get("raked")
+	return rec if rec is Dictionary else {}
+
+static func player_ready(snapshot:Dictionary,token:String="") -> bool:
+	var raked:Variant=_rake_record(snapshot,token).get("raked")
 	return _number(raked) and float(raked)>=1.0
+
+static func waiting_for_return(snapshot:Dictionary,token:String="") -> bool:
+	return not completed(snapshot) and int(_rake_record(snapshot,token).get("first_rake_day",-1))==today(snapshot)-1
+
+static func has_return_story(snapshot:Dictionary) -> bool:
+	return _rake_record(snapshot,"").has("first_rake_day")
 
 static func record(snapshot:Dictionary) -> Dictionary:
 	var found:Variant=snapshot.get(STATE_KEY)
@@ -314,6 +324,7 @@ static func _common_block(snapshot:Dictionary,token:String) -> String:
 static func stock_block(snapshot:Dictionary,inventory:Variant,token:String="") -> String:
 	var common:=_common_block(snapshot,token)
 	if not common.is_empty():return common
+	if waiting_for_return(snapshot,token):return RETURN_TOMORROW
 	return _stock_problem(snapshot,inventory)
 
 static func _stock_problem(snapshot:Dictionary,inventory:Variant) -> String:
@@ -327,6 +338,7 @@ static func _stock_problem(snapshot:Dictionary,inventory:Variant) -> String:
 static func pack_block(snapshot:Dictionary,kind:String,inventory:Variant,token:String="") -> String:
 	var common:=_common_block(snapshot,token)
 	if not common.is_empty():return common
+	if waiting_for_return(snapshot,token):return RETURN_TOMORROW
 	return _pack_problem(snapshot,kind,inventory)
 
 static func _pack_problem(snapshot:Dictionary,kind:String,inventory:Variant) -> String:
@@ -346,6 +358,7 @@ static func _pack_problem(snapshot:Dictionary,kind:String,inventory:Variant) -> 
 static func send_block(snapshot:Dictionary,token:String="") -> String:
 	var common:=_common_block(snapshot,token)
 	if not common.is_empty():return common
+	if waiting_for_return(snapshot,token):return RETURN_TOMORROW
 	return _send_problem(snapshot)
 
 static func _send_problem(snapshot:Dictionary) -> String:
@@ -418,6 +431,7 @@ static func apply(state:Dictionary,token:String,action:String,p:Vector2i,extra:S
 		return _fail(WRONG_CLAIM_CELL)
 	if _distance(person,target)>REACH:return _fail(TOO_FAR)
 	if not person.get("inventory") is Dictionary:return _fail(NO_PLAYER)
+	if action!=CLAIM_ACTION and waiting_for_return(state,token):return _fail(RETURN_TOMORROW)
 	var inv:Dictionary=person.inventory
 	if action==PACK_ACTION:return _pack(state,extra,inv)
 	if not extra.is_empty():return _fail(BAD_EXTRA)

@@ -81,5 +81,20 @@ func _initialize() -> void:
 	var overlap:=patched.duplicate(true)
 	overlap[Wire.SET]["crops"]={}
 	expect(Wire.restore(overlap,base,1).is_empty(),"A cell patch cannot overlap a full replacement")
+	# T090 opt-in telemetry helpers (pure accounting, fake timestamps).
+	var probe=load("res://scripts/session.gd").new()
+	expect(not probe.t090_enabled or OS.get_environment("T090_PROFILE")=="1","T090 telemetry is off unless T090_PROFILE=1")
+	probe.t090_enabled=false
+	expect(not probe._t090_note_gap(5000000,1000) and probe.t090_gap_count==0 and probe.t090_gap_max_usec==0,"T090 gap is not recorded when disabled")
+	probe.t090_enabled=true
+	expect(not probe._t090_note_gap(1999999,1000000) and probe.t090_gap_count==0,"A gap under 1000 ms is not recorded")
+	expect(not probe._t090_note_gap(5000000,0) and probe.t090_gap_count==0,"No gap before the first tick finishes")
+	expect(probe._t090_note_gap(2000000,1000000) and probe.t090_gap_count==1 and probe.t090_gap_max_usec==1000000,"A gap of exactly 1000 ms is recorded")
+	expect(probe._t090_note_gap(4500000,1000000) and probe.t090_gap_count==2 and probe.t090_gap_max_usec==3500000,"The largest gap is retained")
+	expect(probe._t090_begin()==-1,"Phase timing is inactive outside a tick")
+	probe.t090_in_tick=true
+	probe._t090_end("rpoll",probe._t090_begin())
+	expect(int(probe.t090_stats.get("rpoll",[0])[0])==1 and probe._t090_text("rpoll").begins_with("rpoll=1/"),"Recovery poll phase is recorded inside a tick")
+	probe.free()
 	print("SNAPSHOT_WIRE_TEST checks=%d failures=%d"%[checks,failures])
 	quit(0 if failures==0 else 1)

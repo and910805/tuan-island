@@ -13,7 +13,8 @@ extends RefCounted
 ##
 ## 公開 API（伺服器與介面共用；`prices` 省略時用 sale_prices()）：
 ##   static func sale_prices() -> Dictionary                      # SHIPPING.prices(CROPS,FISH,OTHER_SALES)
-##   static func category_of(item:String,prices:Dictionary={}) -> String   # "produce"/"dish"/"flower"/""
+##   static func category_of(item:String,prices:Dictionary={}) -> String   # "produce"/"dish"/"flower"/"decor"/""
+##   static func merchandise(item:String) -> bool                 # 市集專賣品（花束、花箱、編織墊）
 ##   static func sellable(item:String,prices:Dictionary={}) -> bool
 ##   static func sellable_items(prices:Dictionary={}) -> Array    # 已排序
 ##   static func day(now:float) -> int
@@ -54,7 +55,9 @@ const WRONG_CELL:="請走到廣場西側的市集攤位前再整理攤位。"
 const TOO_FAR:="再靠近市集攤位一點，才能整理攤位。"
 const NO_STALL:="攤位的位置被占住了，先把廣場西側的空地整理出來。"
 
-const CATEGORY_NAMES:={"produce":"農漁產","dish":"料理","flower":"花"}
+const MERCH=preload("res://scripts/market_merchandise.gd")
+## decor（家具）只在市集專賣品出現，不屬於 THEMES：每天都是一般價（×1.1），沒有主題加成。
+const CATEGORY_NAMES:={"produce":"農漁產","dish":"料理","flower":"花","decor":"家具"}
 const THEMES:=["produce","dish","flower"]
 const FLOWERS:=["bluebell","orange_blossom","chime_herb"]
 ## 有出貨價、但不屬於作物或魚的農牧產品。
@@ -77,14 +80,44 @@ static func sale_prices() -> Dictionary:
 		_prices_cache=SHIPPING.prices(world_script.CROPS,world_script.FISH,world_script.OTHER_SALES,true)
 	return _prices_cache
 
-static func _table(prices:Dictionary) -> Dictionary:
-	return prices if not prices.is_empty() else sale_prices()
+## 市集專賣品（風鈴花束、渡口木花箱、海風編織墊）：只有市集收，出貨箱與出貨價表
+## 不含它們。任何價目表（含呼叫端明確傳入的）進到市集規則前，都會補上這三項的
+## 市集基準價（固定，覆蓋傳入表裡同名的值）；Shipping 的表與演算法不受影響。
+static func merchandise(item:String) -> bool:
+	return MERCH.BASE_PRICES.has(item)
 
-## "produce"、"dish"、"flower"；不能擺攤的東西回傳空字串（種子、原料、套件、
-## 沒有出貨價的物品）。
+static func _has_merch(table:Dictionary) -> bool:
+	for item in MERCH.BASE_PRICES:
+		if not table.has(item) or int(table[item])!=int(MERCH.BASE_PRICES[item]):return false
+	return true
+
+static var _merch_cache:Dictionary={}
+static var _merch_source:Dictionary={}
+
+static func _with_merch(table:Dictionary) -> Dictionary:
+	if _has_merch(table):return table
+	var merged:=table.duplicate()
+	for item in MERCH.BASE_PRICES:merged[item]=int(MERCH.BASE_PRICES[item])
+	return merged
+
+static func _table(prices:Dictionary) -> Dictionary:
+	if not prices.is_empty():return _with_merch(prices)
+	var base:=sale_prices()
+	if _merch_source!=base or _merch_cache.is_empty():
+		_merch_source=base.duplicate()
+		# Keep the merged table detached even when the public list already has all
+		# merchandise, so this is the only rebuild point for the derived price views.
+		_merch_cache=_with_merch(_merch_source.duplicate())
+		_price_view_cache.clear()
+	return _merch_cache
+
+## "produce"、"dish"、"flower"、"decor"；不能擺攤的東西回傳空字串（種子、原料、套件、
+## 沒有出貨價的物品）。市集專賣品的類別由 market_merchandise.gd 決定。
 static func category_of(item:String,prices:Dictionary={}) -> String:
+	if MERCH.BASE_PRICES.has(item):return str(MERCH.CATEGORIES.get(item,""))
 	if item.is_empty() or item.ends_with("_seed") or item in RAW:return ""
-	if not SHIPPING.integer_in(_table(prices).get(item),1,SHIPPING.MAX_COINS):return ""
+	var base_prices:=prices if not prices.is_empty() else sale_prices()
+	if not SHIPPING.integer_in(base_prices.get(item),1,SHIPPING.MAX_COINS):return ""
 	var base_item:=CropCatalog.base_kind(item)
 	if base_item in FLOWERS:return "flower"
 	if CROPS.has(base_item) or FISH.has(item) or base_item in PRODUCE_EXTRA:return "produce"
@@ -186,19 +219,18 @@ static func _build_price_view(table:Dictionary,today:int) -> Dictionary:
 	var price_view:={}
 	for item:String in sellable_items(table):
 		var category:=category_of(item,table)
-		price_view[item]={"base":int(table[item]),"price":price_for(int(table[item]),category,today),"category":category,"themed":category==theme_of(today)}
+		var base:=int(table[item])
+		var entry:Dictionary={"base":base,"price":price_for(base,category,today),"category":category,"themed":category==theme_of(today)}
+		if merchandise(item):entry["market_only"]=true
+		price_view[item]=entry
 	return price_view
 
 ## 預設價目表的價格視圖只隨主題（三種）變動；快取一份，每次回傳深拷貝，
 ## 呼叫端改動結果不會影響快取。自訂價目表一律重新計算。
-## sale_prices() 的呼叫端原本可改價目表。用獨立副本偵測價格或品項變更。
+## _table() 在偵測到預設出貨價或品項變更時一起清除快取。
 static var _price_view_cache:Dictionary={}
-static var _price_view_source:Dictionary={}
 
 static func _default_price_view(table:Dictionary,today:int) -> Dictionary:
-	if _price_view_source!=table:
-		_price_view_cache.clear()
-		_price_view_source=table.duplicate(true)
 	var theme:=theme_of(today)
 	if not _price_view_cache.has(theme):
 		_price_view_cache[theme]=_build_price_view(table,today)
@@ -240,7 +272,7 @@ static func apply(state:Dictionary,token:String,action:String,extra:String,names
 		var count:int=parsed.count
 		var label:=str(names.get(item,item))
 		if action=="market_stock":
-			if not sellable(item):return _fail("%s不能擺上市集攤位；攤位只收農漁產、料理和花。"%label)
+			if not sellable(item):return _fail("%s不能擺上市集攤位；攤位只收農漁產、料理、花和市集專賣的花束與家具。"%label)
 			if int(inv.get(item,0))<count:return _fail("背包裡的%s不夠，先去收成或料理再來上架。"%label)
 			if not stock.has(item) and stock.size()>=MAX_KINDS:return _fail("攤位最多擺 %d 種東西，先收回一種再上架。"%MAX_KINDS)
 			var room:=MAX_STOCK-stock_count(stock)

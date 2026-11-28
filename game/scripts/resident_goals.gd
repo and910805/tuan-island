@@ -69,6 +69,8 @@ const MURAL_HANG_ACTION:="diandian_mural_hang"
 const MURAL_SIGN_ACTION:="diandian_mural_sign"
 const MURAL_KEY:="diandian_mural"
 const MURAL_SITE:=Vector2i(40,29)
+const MURAL_POINT:="public_mural"
+const MURAL_DISPLAY:=Vector2(41.8,30.8)
 const PAINT_INVITE_ACTION:="diandian_paint_invite"
 const PAINT_INVITES_KEY:="diandian_paint_invites"
 const DIANDIAN_SEAT_ACTION:="diandian_sit"
@@ -513,7 +515,7 @@ const KEEPSAKES:={
 	"keepsake_luoluo":{"resident":"luoluo","stage":4,"name":"寫給以後的信封","blurb":"洛洛寫給以後的自己的信，收在一只小信箱裡，露出信封的一角。"},
 	"keepsake_diandian":{"resident":"diandian","stage":2,"name":"畫著放鬆的手的速寫","blurb":"點點在池邊畫的速寫，夾在小畫架上，畫的是一雙放鬆的手。"},
 	"keepsake_nuannuan":{"resident":"nuannuan","stage":1,"name":"亮起來的門牌","blurb":"暖暖門口那塊門牌的複製品，立在短柱上，旁邊點著一盞小燈。只是裝飾，不會照明。"},
-	"keepsake_nuannuan_room":{"resident":"nuannuan","stage":4,"name":"暖暖的房間名牌","blurb":"暖暖替自己寫的第一塊房間名牌。陶牌上的兩縷白線像剛升起的泉霧。"},
+	"keepsake_nuannuan_room":{"resident":"nuannuan","stage":4,"name":"暖暖的房間名牌","blurb":"暖暖替自己寫的第一塊房間名牌。陶牌上的兩縷白線像剛升起的泉霧。把它放進布置好的客房，來訪的朋友就能查看房間和座位。"},
 	"keepsake_bobo_cart":{"resident":"bobo","stage":4,"name":"祖父的礦車","blurb":"波波祖父那台礦車的小小展示品，車斗是空的，車邊掛著刻了字的紀念牌。只是裝飾，不能載運。"},
 }
 const KEEPSAKE_ORDER:=["keepsake_aru","keepsake_milu","keepsake_bobo","keepsake_chacha","keepsake_achao","keepsake_mianmian","keepsake_xinghe","keepsake_lingpopo","keepsake_xiaoli","keepsake_luoluo","keepsake_diandian","keepsake_nuannuan","keepsake_aru_bird","keepsake_achao_oar","keepsake_xinghe_sign","keepsake_lingpopo_memorial","keepsake_nuannuan_room","keepsake_bobo_cart"]
@@ -662,10 +664,15 @@ static func growth_phase(crop:Dictionary,duration:float) -> String:
 	if duration>0.0 and progress<=duration*GROWTH_EARLY_FRACTION:return "early"
 	return "growing"
 
-static func need_met(id:String,state:Dictionary,token:String) -> bool:
+static func _need_person(state:Dictionary,token:String) -> Dictionary:
 	var players:Variant=state.get("players")
 	var found:Variant=players.get(token) if players is Dictionary else null
-	var person:Dictionary=found if found is Dictionary else {}
+	return found if found is Dictionary else {}
+
+static func need_met(id:String,state:Dictionary,token:String) -> bool:
+	return _need_met(id,state,token,_need_person(state,token))
+
+static func _need_met(id:String,state:Dictionary,token:String,person:Dictionary) -> bool:
 	match id:
 		"shared_garden":return state.get(GARDEN_KEY,[]).size()==GARDEN_POTS.size()
 		"achao_photo":return person.get(VOYAGE_PHOTO,false)==true
@@ -736,20 +743,28 @@ static func need_met(id:String,state:Dictionary,token:String) -> bool:
 
 ## 介面用的說明文字；known_three 附上目前人數。
 static func need_label(id:String,state:Dictionary,token:String) -> String:
-	if id in ["known_three","postcard_clues"]:
-		var players:Variant=state.get("players")
-		var found:Variant=players.get(token) if players is Dictionary else null
-		var person:Dictionary=found if found is Dictionary else {}
-		if id=="postcard_clues":return "%s（目前 %d／%d 位）"%[str(NEEDS[id]),postcard_clues(person).size(),KNOWN_NEEDED]
-		return "%s（目前 %d 位）"%[str(NEEDS[id]),mini(KNOWN_NEEDED,known_count(person,"luoluo"))]
+	match id:
+		"known_three":return _need_count_label(id,known_count(_need_person(state,token),"luoluo"))
+		"postcard_clues":return _need_count_label(id,postcard_clues(_need_person(state,token)).size())
 	return str(NEEDS.get(id,id))
+
+static func _need_count_label(id:String,count:int) -> String:
+	if id=="postcard_clues":return "%s（目前 %d／%d 位）"%[str(NEEDS[id]),count,KNOWN_NEEDED]
+	return "%s（目前 %d 位）"%[str(NEEDS[id]),mini(KNOWN_NEEDED,count)]
 
 ## 這項行動的前提一覽：[{"id","label","met"}]；沒有前提時為空陣列。
 static func needs_view(entry:Dictionary,state:Dictionary,token:String,own_bed:Variant=null) -> Array:
+	return _needs_view(entry,state,token,own_bed,_need_person(state,token))
+
+static func _needs_view(entry:Dictionary,state:Dictionary,token:String,own_bed:Variant,person:Dictionary) -> Array:
 	var result:=[]
 	for id:String in entry.get("needs",[]):
-		var met:bool=own_bed if id=="own_bed" and own_bed is bool else need_met(id,state,token)
-		result.append({"id":id,"label":need_label(id,state,token),"met":met})
+		if id=="known_three" or id=="postcard_clues":
+			var count:=known_count(person,"luoluo") if id=="known_three" else postcard_clues(person).size()
+			result.append({"id":id,"label":_need_count_label(id,count),"met":count>=KNOWN_NEEDED})
+		else:
+			var met:bool=own_bed if id=="own_bed" and own_bed is bool else _need_met(id,state,token,person)
+			result.append({"id":id,"label":str(NEEDS.get(id,id)),"met":met})
 	return result
 
 static func has_goal(resident:String,stage:int) -> bool:
@@ -819,8 +834,11 @@ static func address_progress(person:Dictionary) -> int:
 	return ADDRESS_DELIVERED if done(person,"luoluo").has(1) else int(person.get(ADDRESS_KEY,0))
 
 static func done(person:Dictionary,resident:String) -> Dictionary:
+	return _done_in(person.get(RECORD_KEY),resident)
+
+## done() with person[RECORD_KEY] already read.
+static func _done_in(all:Variant,resident:String) -> Dictionary:
 	var result:={}
-	var all:Variant=person.get(RECORD_KEY)
 	var own:Variant=all.get(resident) if all is Dictionary else null
 	if not own is Dictionary:return result
 	for key in own:
@@ -894,19 +912,32 @@ static func valid_tea_topics(value:Variant,person:Dictionary) -> bool:
 ## 需要傳入伺服器的 state 與本人的 token；沒有前提的行動不多這個鍵。
 static func view(person:Dictionary,state:Dictionary={},token:String="",bond_view:Dictionary={},own_bed:Variant=null) -> Dictionary:
 	var result:={}
+	var need_person:=_need_person(state,token)
+	var records:Variant=person.get(RECORD_KEY)
+	var claims:Variant=person.get(KEEPSAKE_KEY)
+	var claims_ok:=claims is Dictionary
+	var kinds:=_keepsake_index()
 	for resident:String in GOALS:
 		var reached:=int(bond_view[resident].stage) if bond_view.has(resident) else Bond.stage(person,resident)
-		var finished:=done(person,resident)
+		var finished:=_done_in(records,resident)
+		var by_stage:Variant=kinds.get(resident)
+		var stages:Dictionary=GOALS[resident]
 		var own:={}
-		for stage:int in GOALS[resident]:
+		for stage:int in stages:
+			var row:Dictionary
 			if finished.has(stage):
-				own[str(stage)]={"state":"done","choice":str(finished[stage])}
-				if resident=="chacha" and stage==3 and not tea_topic_order(person).is_empty():own[str(stage)]["topics"]=str(person[TEA_TOPICS_KEY])
+				row={"state":"done","choice":str(finished[stage])}
+				if resident=="chacha" and stage==3:
+					var topics:Variant=person.get(TEA_TOPICS_KEY)
+					if topics is String and not sequence(topics).is_empty():row["topics"]=str(topics)
 			else:
-				own[str(stage)]={"state":"open" if reached>=stage else "locked","choice":""}
-				if GOALS[resident][stage].has("needs"):own[str(stage)]["needs"]=needs_view(GOALS[resident][stage],state,token,own_bed)
-			var kind:=keepsake_kind(resident,stage)
-			if not kind.is_empty():own[str(stage)]["keepsake"]=keepsake_view(person,kind)
+				row={"state":"open" if reached>=stage else "locked","choice":""}
+				var entry:Dictionary=stages[stage]
+				if entry.has("needs"):row["needs"]=_needs_view(entry,state,token,own_bed,need_person)
+			var kind:=str(by_stage.get(stage,"")) if by_stage is Dictionary else ""
+			if not kind.is_empty():
+				row["keepsake"]={"kind":kind,"item":kind+KIT_SUFFIX,"name":str(KEEPSAKES[kind].name),"claimed":claims_ok and claims.get(kind)==true}
+			own[str(stage)]=row
 		result[resident]=own
 	return result
 

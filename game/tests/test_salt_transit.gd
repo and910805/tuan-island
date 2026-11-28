@@ -54,15 +54,17 @@ func give_salt_letter(w:World,token:String)->void:
 
 func _initialize()->void:
 	# 圖與常數：beimen 只附加在尾端，舊順序完全保留。
-	check(Transit.ROUTE==OLD_ROUTE+["beimen","jiaoxi","bamboo_grove","star_garden"],"Existing route order is preserved before the Jiaoxi branch")
+	var coast_order:=OLD_ROUTE+["beimen","jiaoxi","bamboo_grove","star_garden","jibei","dadaocheng","dongshi","xinshe"]
+	check(Transit.ROUTE.slice(0,coast_order.size())==coast_order,"The original coast routes stay in order as destinations are appended")
 	var original_regions:=OLD_ALL+["beimen","jiaoxi","bamboo_grove","star_garden"]+Regions.DEEP_MINES
 	check(Regions.ALL.slice(0,original_regions.size())==original_regions,"The original region and mine order survives later activity areas")
 	check(Regions.BEIMEN=="beimen" and Transit.SALT_STOP=="beimen" and SaltPan.REGION=="beimen","Region id agrees with SaltPan.REGION")
-	check(Transit.CONNECTIONS.tianwei==["yingge","beimen","star_garden"] and Transit.CONNECTIONS.beimen==["tianwei"] and Transit.CONNECTIONS.yingge==["maokong","tianwei"],"tianwei<->beimen connection, yingge unchanged")
-	check(Transit.STATIONS.beimen=={"name":"北門・鹽風合作鹽田","cell":Vector2i(48,25),"arrival":Vector2(47.5,25.5),"size":Vector2i(80,60)},"Beimen station exact")
+	check(Transit.CONNECTIONS.tianwei==["yingge","beimen","star_garden","xinshe","lukang"] and Transit.CONNECTIONS.beimen==["tianwei","dongshi","meinong","madou","qigu"] and Transit.CONNECTIONS.yingge==["maokong","tianwei","nanliao"],"The salt road and later coastal branches share the Beimen stop")
+	var salt_station:Dictionary=Transit.STATIONS.beimen
+	check(salt_station.get("name")=="北門・鹽風合作鹽田" and salt_station.get("size")==Vector2i(80,60),"Beimen station name and size")
 	check(Transit.STATIONS.beimen.cell==SaltPan.TRANSFER and Transit.STATIONS.beimen.arrival==SaltPan.ARRIVAL,"Station agrees with SaltPan transfer/arrival")
-	check(Transit.POINTS.tianwei.transfer.links==["yingge","beimen","star_garden"] and Transit.POINTS.tianwei.transfer.cell==Vector2i(12,25) and Transit.POINTS.tianwei.transfer.mode=="地方接駁","Tianwei shuttle links beimen, and the garden branch")
-	check(Transit.POINTS.beimen=={"bus":{"cell":Vector2i(48,25),"label":"鹽田站牌","mode":"沿海公車","links":["tianwei"]}},"Beimen bus point exact")
+	check(Transit.POINTS.tianwei.transfer.links==["yingge","beimen","star_garden","xinshe","lukang"] and Transit.POINTS.tianwei.transfer.cell==Vector2i(12,25) and Transit.POINTS.tianwei.transfer.mode=="地方接駁","Tianwei shuttle links beimen, and the garden branch")
+	check(Transit.POINTS.beimen=={"bus":{"cell":Vector2i(48,25),"label":"鹽田站牌","mode":"沿海公車","links":["tianwei","dongshi","meinong","madou","qigu"]}},"The Beimen bus stop lists the coast and farming connections")
 	check("beimen" not in Transit.TEA_STOPS and "beimen" not in Transit.LOCAL,"Beimen is neither tea stop nor local plaza")
 	check(Transit.point_at("beimen",Vector2i(48,25))=="bus" and Transit.point_at("beimen",Vector2i(12,25))=="","Bus point found by cell only")
 	check(Transit.arrival("tianwei","beimen")==Vector2(47.5,25.5) and Transit.arrival("beimen","tianwei")==Vector2(13.5,25.5),"Arrival uses station arrival both ways")
@@ -82,14 +84,17 @@ func _initialize()->void:
 	check(not str(south.get("mode","")).contains("經臺北"),"Southbound to Beimen never says via Taipei")
 	var tianwei_after:=Transit.options("tianwei",flower_book,true,"transfer",true,true,true)
 	check(find(tianwei_after,"yingge").mode==Transit.FLOWER_MODE,"Tianwei->Yingge keeps flower corridor wording")
-	check(regions_of(tianwei_after)==["home","ruifang","maokong","yingge","beimen"],"Tianwei order unchanged apart from appended beimen")
+	check(regions_of(tianwei_after)==["home","ruifang","maokong","yingge","beimen","xinshe","lukang"],"Tianwei offers the existing stops and appends the Xinshe connection")
 	var from_beimen:=Transit.options("beimen",salt_book,true,"bus",true,true,true)
 	var north:=find(from_beimen,"tianwei")
 	check(not north.is_empty() and north.direct and north.mode==SALT and north.via==[],"Beimen->Tianwei uses the merged corridor wording")
 	for option in from_beimen:
 		check(not str(option.mode).contains("經臺北") or not option.direct,"No direct option from Beimen claims via Taipei "+str(option.region))
-		if option.region!="tianwei":check(not option.direct and option.mode=="合併轉乘","Other stations from Beimen are merged transfers "+str(option.region))
-	check(regions_of(from_beimen)==["home","ruifang","maokong","yingge","tianwei"],"Beimen offers only known stations and home")
+		if option.region not in ["tianwei","dongshi","meinong","madou","qigu"]:check(not option.direct and option.mode=="合併轉乘","Other stations from Beimen are merged transfers "+str(option.region))
+	var coast:=find(from_beimen,"dongshi")
+	check(not coast.is_empty() and coast.direct and coast.mode=="沿海公車","Beimen offers the coastal bus to Dongshi")
+	check(regions_of(from_beimen)==["home","ruifang","maokong","yingge","tianwei","dongshi","meinong","madou","qigu"],"Beimen offers visited stations, home and its newer bus destinations")
+	check(find(Transit.options("beimen",salt_book,true,"bus",true,true,false),"dongshi").is_empty(),"The harbor stays behind Beimen's salt-letter unlock")
 	var maokong_to_beimen:=find(Transit.options("maokong",salt_book,true,"transfer",true,true,true),"beimen")
 	check(not maokong_to_beimen.direct and maokong_to_beimen.mode=="合併轉乘" and maokong_to_beimen.via==["yingge","tianwei"],"Maokong->Beimen merged via Yingge and Tianwei")
 	check(find(Transit.options("yingge",flower_book,true,"transfer",true,true,true),"beimen").is_empty(),"Unvisited beimen not offered as a shortcut from Yingge")
@@ -146,16 +151,16 @@ func _initialize()->void:
 	var tea_book:={"visited":{"home":true,"ruifang":true,"maokong":true,"yingge":true},"legacy_pass":false}
 	for salt in [false,true]:
 		var ruifang:=Transit.options("ruifang",old_book,true,"rail",true,true,salt)
-		check(regions_of(ruifang)==["home","toucheng","maokong"] and find(ruifang,"home").via==["toucheng"],"Ruifang rail options unchanged")
+		check(regions_of(ruifang)==["home","toucheng","maokong","dadaocheng","pingxi"] and find(ruifang,"home").via==["toucheng"],"The harbor leaves the Ruifang rail options and return intact")
 		check(find(ruifang,"toucheng").mode=="火車" and find(ruifang,"maokong").mode=="經臺北・鐵路與市區轉乘","Ruifang modes unchanged")
 		var yingge:=Transit.options("yingge",tea_book,true,"transfer",true,true,salt)
-		check(regions_of(yingge)==["home","ruifang","maokong","tianwei"] and find(yingge,"tianwei").mode==Transit.FLOWER_MODE and find(yingge,"maokong").mode=="經臺北・鐵路與市區轉乘","Yingge options unchanged")
+		check(regions_of(yingge)==["home","ruifang","maokong","tianwei","nanliao"] and find(yingge,"tianwei").mode==Transit.FLOWER_MODE and find(yingge,"maokong").mode=="經臺北・鐵路與市區轉乘","The salt route preserves Yingge's transfer options")
 		var ferry:=Transit.options("home",Transit.fresh(),true,"ferry",true,true,salt)
-		check(ferry.size()==1 and ferry[0].region=="toucheng" and ferry[0].mode==Transit.HOME_FERRY_MODE,"Home ferry unchanged (boat transfer from 澎湖・望安)")
+		check(regions_of(ferry)==["toucheng","magong"] and find(ferry,"toucheng").mode==Transit.HOME_FERRY_MODE and find(ferry,"magong").mode==Transit.MAGONG_MODE,"Wangan keeps the Toucheng transfer and offers the Magong ferry")
 		var legacy:=Transit.options("jiufen",{"visited":{"home":true},"legacy_pass":true},true,"bus",false,false,salt)
 		check(regions_of(legacy)==["home","ruifang","jinguashi"] and find(legacy,"jinguashi").mode=="既有通行","Legacy pass unchanged")
 		var tianwei:=Transit.options("tianwei",tea_book,true,"transfer",true,true,salt)
-		check(regions_of(tianwei)==(["home","ruifang","maokong","yingge","beimen"] if salt else ["home","ruifang","maokong","yingge"]),"Tianwei lists beimen only as its open direct neighbour")
+		check(regions_of(tianwei)==(["home","ruifang","maokong","yingge","beimen","xinshe","lukang"] if salt else ["home","ruifang","maokong","yingge","xinshe","lukang"]),"Tianwei always offers Xinshe once the flower route opens, and requires the salt letter for Beimen")
 	check(Transit.intermediate("home","tianwei")==["toucheng","ruifang","maokong","yingge"] and Transit.intermediate("jinguashi","yingge")==["jiufen","ruifang","maokong"],"Old intermediates unchanged")
 
 	# route_options：要自己的鹽田來信才看得到北門。

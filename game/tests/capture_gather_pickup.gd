@@ -30,7 +30,7 @@ func run()->void:
 	for y in range(35,43):
 		for x in range(35,48):
 			var candidate:=Vector2i(x,y)
-			var at:=Vector2(candidate)+Vector2(1.8,0.6)
+			var at:=Vector2(candidate)+Vector2(2.8,0.6)
 			if tile.x<0 and world.resource(candidate)=="rock" and not world.protected(candidate) and world.can_stand(at) and world.can_stand(at-Vector2(0.5,0.0)):
 				tile=candidate
 				spot=at
@@ -68,6 +68,7 @@ func run()->void:
 	var other_gatherer:="pickup-preview-other"
 	world.add_player(other_gatherer,"另一位採集者")
 	drop.reserved_for=other_gatherer
+	person.x=spot.x-0.5
 	app.session._send_snapshot(1)
 	await create_timer(0.15).timeout
 	await capture("stone-reserved")
@@ -76,6 +77,8 @@ func run()->void:
 	app.session._send_snapshot(1)
 	await capture("stone-owner-view")
 	assert(not app.view.world_labels.any(func(label):return label.id.begins_with("gather-reservation:")))
+	person.x=spot.x
+	app.session._send_snapshot(1)
 	app.session.set_physics_process(true)
 	var direction:Vector2=spot.direction_to(drop_position)
 	for frame in range(10):
@@ -83,6 +86,8 @@ func run()->void:
 		await physics_frame
 	app.session.input_direction(Vector2.ZERO)
 	assert(int(person.inventory.stone)==before+5)
+	var pickup_distance:=Vector2(person.x,person.y).distance_to(drop_position)
+	assert(pickup_distance>1.05 and pickup_distance<=World.GATHER_PICKUP_RADIUS)
 	await create_timer(0.12).timeout
 	assert(app.session.snapshot.gather_drops.is_empty())
 	assert(app.view.tool_feedback.pickups.values().any(func(event):return event.get("collected",false)))
@@ -90,7 +95,7 @@ func run()->void:
 	await create_timer(0.35).timeout
 	assert(int(person.inventory.stone)==before+5)
 	assert(reloaded.load_world(path) and reloaded.region_snapshot("home").gather_drops.is_empty())
-	print("GATHER_PICKUP_CAPTURE_PASS stone_delta=5")
+	print("GATHER_PICKUP_CAPTURE_PASS stone_delta=5 distance=%.2f"%pickup_distance)
 	app.session.set_physics_process(false)
 	person.x=spot.x
 	person.y=spot.y

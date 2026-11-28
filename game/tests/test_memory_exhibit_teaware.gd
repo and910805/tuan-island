@@ -185,6 +185,8 @@ func earn_comparison(w:World,token:String) -> bool:
 	if not w.step(Tea.SHIPPING_SECONDS,true) or not tea(w,token,"tea_sell","home",Tea.RECEIVER) or not tea(w,token,"tea_discuss",Tea.MAOKONG,Tea.TEA_NPC):return false
 	if not tea(w,token,"tea_pick",Tea.MAOKONG,Tea.TEA_NODES[2]) or not tea(w,token,"tea_roast",Tea.MAOKONG,Tea.ROASTER,"deep"):return false
 	if not w.step(Tea.ROAST_SECONDS.deep,true) or not tea(w,token,"tea_take",Tea.MAOKONG,Tea.ROASTER):return false
+	# This established downstream fixture represents a comparison saved before return dates were tracked.
+	w.state.tea_ceramics.players[token].erase("comparison_day")
 	return Tea.own_record(w.state,token).comparison_complete==true
 
 func hand(w:World,token:String,item:String) -> bool:

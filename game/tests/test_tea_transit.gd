@@ -1,6 +1,7 @@
 extends SceneTree
 const World=preload("res://scripts/world.gd")
 const Transit=World.TRANSIT
+const GARDEN_FIXTURE:="res://tests/fixtures/dock_public_garden_v26.json"
 var checks:=0
 var failures:=0
 func check(value:bool,message:String)->void:
@@ -49,8 +50,11 @@ func _initialize()->void:
 	var board:=Vector2i(40,29)
 	near(w,board)
 	check(not w.act("alpha","dock-locked","dock_repair",board,"0").ok,"Dock waits for the public garden")
-	var flower_fixture:=ProjectSettings.globalize_path("res://").path_join("../work/salt/network/runs/20261114T054823Z/world-final.json")
-	check(w.load_world(flower_fixture),"Load the completed public garden fixture")
+	if not FileAccess.file_exists(GARDEN_FIXTURE) or not w.load_world(GARDEN_FIXTURE):
+		push_error("Could not load the completed public garden fixture")
+		quit(1)
+		return
+	check(Transit.star_garden_open(w.state),"Load the completed public garden fixture")
 	w.save_path=path
 	w.add_player("alpha","旅行者")
 	near(w,board)

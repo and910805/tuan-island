@@ -10,8 +10,10 @@ const EdgeGrid = preload("res://scripts/edge_grid.gd")
 const MIN_AREA := Enclosure.MIN_AREA
 const Industry=preload("res://scripts/industry.gd")
 # Matches World.blocked object collisions; checked against every BUILD entry in tests.
-const SOLID_OBJECTS := ["ore_display", "wall", "window", "chest", "private_chest", "supply_box", "bench", Industry.STONE_WORKBENCH, "bed", Industry.CEDAR_BED, Industry.MUSHROOM_STOOL, Industry.MUSHROOM_TABLE, Industry.BAMBOO_TEA_TABLE, Industry.HOLLOW_BED, Industry.ACORN_CABINET, "inn_quilt_bed", "inn_stone_footbath", "table", Industry.ROUNDED_TABLE, Industry.GRID_BOOKCASE, "stove",Industry.KITCHEN_STOVE,"long_bench","master_bench","spring_stone_bench",preload("res://scripts/resident_goals.gd").COTTON_SOFA,preload("res://scripts/resident_goals.gd").BAMBOO_BENCH,"small_smelter","sofa","planter","guest_wardrobe","inn_lattice_wardrobe","coast_changing_booth","forest_wardrobe","inn_fabric_screen","wood_mailbox",Industry.MUSHROOM_POST,Industry.QUIET_BIRDHOUSE,"sketch_easel","rope_rack","sea_breeze_postcard_rack","towel_rack","inn_tea_table","inn_luggage_rack","flower_pot","greenhouse_rack","garden_basin","copper_garden_chair","crop_observation_desk",Industry.LEAF_DESK,Industry.SEED_CABINET,Industry.NURSERY_BOX,Industry.AQUARIUM,Industry.COAST_FISH_COUNTER,Industry.TEA_DISPLAY_CABINET,Industry.TEA_SNACK_SHELF,Industry.COAST_REGISTER,Industry.COAST_CART,Industry.BEACH_CHAIR,Industry.RIVERSIDE_SCREEN,Industry.BAMBOO_LOUNGER,Industry.SHELL_TABLE,Industry.GLASS_FLOWER_TABLE,Industry.VINE_ARCH,Industry.FOREST_ARCH,Industry.POT_RACK,"master_flower_bed","fish_display","author_sign","author_shelf","expedition_tent","sprinkler","medium_sprinkler","large_sprinkler","water_tank","water_tower","water_pump","waterworks","mine_drill","sawmill","charcoal_kiln","forester","mill","seed_maker","loom","glass_furnace","jam_pot","clay_kiln","dye_table","assembly_table","animal_collector"]
+const SOLID_OBJECTS := ["ore_display", "wall", "window", "chest", "private_chest", "supply_box", "bench", Industry.STONE_WORKBENCH, "bed", Industry.CEDAR_BED, Industry.MUSHROOM_STOOL, Industry.MUSHROOM_TABLE, Industry.BAMBOO_TEA_TABLE, Industry.HOLLOW_BED, Industry.ACORN_CABINET, "inn_quilt_bed", "inn_stone_footbath", "table", Industry.ROUNDED_TABLE, Industry.GRID_BOOKCASE, "stove",Industry.KITCHEN_STOVE,"long_bench","master_bench","spring_stone_bench",preload("res://scripts/resident_goals.gd").COTTON_SOFA,preload("res://scripts/resident_goals.gd").BAMBOO_BENCH,"small_smelter","sofa","planter","guest_wardrobe","inn_lattice_wardrobe","coast_changing_booth","forest_wardrobe","inn_fabric_screen","wood_mailbox",Industry.MUSHROOM_POST,Industry.QUIET_BIRDHOUSE,"sketch_easel","rope_rack","sea_breeze_postcard_rack","towel_rack","inn_tea_table","inn_luggage_rack","flower_pot","market_flower_box","greenhouse_rack","garden_basin","copper_garden_chair","crop_observation_desk",Industry.LEAF_DESK,Industry.SEED_CABINET,Industry.NURSERY_BOX,Industry.AQUARIUM,Industry.COAST_FISH_COUNTER,Industry.TEA_DISPLAY_CABINET,Industry.TEA_SNACK_SHELF,Industry.COAST_REGISTER,Industry.COAST_CART,Industry.BEACH_CHAIR,Industry.RIVERSIDE_SCREEN,Industry.BAMBOO_LOUNGER,Industry.SHELL_TABLE,Industry.GLASS_FLOWER_TABLE,Industry.VINE_ARCH,Industry.FOREST_ARCH,Industry.POT_RACK,"master_flower_bed","fish_display","author_sign","author_shelf","expedition_tent","sprinkler","medium_sprinkler","large_sprinkler","water_tank","water_tower","water_pump","waterworks","mine_drill","sawmill","charcoal_kiln","forester","mill","seed_maker","loom","glass_furnace","jam_pot","clay_kiln","dye_table","assembly_table","animal_collector"]
 const Goals=preload("res://scripts/resident_goals.gd")
+const GUEST_PLAQUE:="keepsake_nuannuan_room"
+const WELCOME_SEATS:=[Industry.WOOD_CHAIR,Goals.GARDEN_CHAIR,Industry.MUSHROOM_STOOL,Industry.INDIGO_CUSHION]
 const WallFixtures=preload("res://scripts/wall_fixtures.gd")
 ## Actual placed types. Styles are a field on the same type, so "bed"/"chair" cover styled pieces.
 const BED_KINDS:=["bed",Industry.CEDAR_BED,Industry.INN_BED,Industry.HOLLOW_BED]
@@ -110,7 +112,7 @@ static func inspect(snapshot: Dictionary, at: Vector2i) -> Dictionary:
 
 ## Qualifies a furnished room at its actual interior tile, even if the broader
 ## structure inspection can also be opened from outside.
-static func guest_room(snapshot:Dictionary,room:Dictionary,at:Vector2i,owner:String) -> Dictionary:
+static func guest_room(snapshot:Dictionary,room:Dictionary,at:Vector2i,owner:String,furniture_kinds:Variant=null) -> Dictionary:
 	var furnished:={"bed":false,"lamp":false,"chair":false}
 	var contributed:=false
 	var objects:=_layer(snapshot,"objects")
@@ -126,10 +128,49 @@ static func guest_room(snapshot:Dictionary,room:Dictionary,at:Vector2i,owner:Str
 		# Only whole pieces inside the room count; orphan fillers and cut footprints do not.
 		if _piece_cells(objects,cell_set,cell).is_empty():continue
 		furnished[kind]=true
+		if furniture_kinds is Dictionary and not furniture_kinds.has(kind):furniture_kinds[kind]=type
 		if obj.get("owner","")==owner:contributed=true
 	var inside:bool=at in room_cells
 	return {"furnished":furnished,"inside":inside,"contributed":contributed,
 		"ready":inside and room.get("complete",false) and contributed and furnished.values().all(func(value:bool):return value)}
+
+static func guest_welcome(snapshot:Dictionary,tile:Vector2i,viewer:String)->Dictionary:
+	if not guest_plaque_visible(snapshot,_key(tile),viewer):return {"visible":false}
+	var objects:=_layer(snapshot,"objects")
+	var ground:=_layer(snapshot,"ground")
+	var plaque:Dictionary=objects.get(_key(tile),{})
+	var room:=inspect(snapshot,tile)
+	var cells:Array=room.get("cells",[])
+	var owner:String=plaque.get("owner","")
+	var inside:bool=tile in cells
+	if inside:
+		for room_tile:Vector2i in cells:
+			if not _visitor_floor(ground.get(_key(room_tile),{}),viewer):return {"visible":false}
+	var furniture_kinds:={}
+	var guest:=guest_room(snapshot,room,tile,owner,furniture_kinds)
+	var result:={"visible":true,"ready":guest.ready,"furnished":guest.furnished if inside else {},
+		"furniture_kinds":furniture_kinds if inside else {},"own":owner==viewer,"can_visit":guest.ready,"seat":""}
+	var person:Dictionary=snapshot.get("players",{}).get(viewer,{})
+	if not guest.ready or person.is_empty():return result
+	var position:=Vector2(float(person.x),float(person.y))
+	if Vector2i(position.floor()) not in cells:return result
+	var nearest:=3.2*3.2
+	for room_tile:Vector2i in cells:
+		var key:=_key(room_tile)
+		if objects.get(key,{}).get("type") not in WELCOME_SEATS:continue
+		var gap:=position.distance_squared_to(Vector2(room_tile)+Vector2(0.5,0.5))
+		if gap>=nearest:continue
+		nearest=gap
+		result.seat=key
+	return result
+
+static func guest_plaque_visible(snapshot:Dictionary,key:String,viewer:String)->bool:
+	return snapshot.get("region_id","home")=="home" and not viewer.is_empty() \
+		and _layer(snapshot,"objects").get(key,{}).get("type")==GUEST_PLAQUE \
+		and _visitor_floor(_layer(snapshot,"ground").get(key,{}),viewer)
+
+static func _visitor_floor(floor_piece:Dictionary,viewer:String)->bool:
+	return not floor_piece.get("owner_visit",false) or viewer in [floor_piece.get("owner",""),floor_piece.get("visit_guest","")]
 
 ## Cells of the complete furnishing anchored at `c`, or [] when it is not a whole piece inside
 ## `inside` (a cell set). Multi-cell pieces follow Industry.station_cells/square_part (part i sits at

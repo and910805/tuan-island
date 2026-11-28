@@ -73,18 +73,11 @@ func _initialize() -> void:
 	invalid.lanyang_life.jobs.beta.ready = float(invalid.time)+61
 	expect(not Schema.validate(invalid,World.CROPS,World.BUILD,World.RECIPES,World.SIZE,World.TREE_TIME), "Future ready deadline beyond recipe duration rejected")
 	reopened.state.version = 2;reopened.state.erase("public_kitchen")
-	# Historical fixture predates the v25 flower chapter.
+	# At this version the regional table only contained Lanyang.
+	reopened.state.regions = {World.REGIONS.LANYANG:reopened.state.regions[World.REGIONS.LANYANG]}
 	reopened.state.erase("flower_nursery")
-	reopened.state.regions.erase("tianwei")
 	reopened.state.erase("salt_pan")
-	reopened.state.regions.erase("beimen")
-	reopened.state.regions.erase(World.REGIONS.Cart.REGION)
-	for region in World.REGIONS.ANGLING_RESERVES:reopened.state.regions.erase(region)
-	for region in World.TRANSIT.TEA_STOPS:reopened.state.regions.erase(region)
-	for region in World.TRANSIT.LOCAL:reopened.state.regions.erase(region)
-	reopened.state.regions.erase("jinguashi")
 	reopened.state.erase("jinguashi")
-	for region in World.MINES.IDS:reopened.state.regions.erase(region)
 	reopened.state.erase("mine_depths")
 	reopened.state.erase("lanyang_life")
 	expect(reopened.save() and reopened.load_world(path) and not reopened.recovered_from_backup and reopened.state.version == Schema.VERSION and reopened.state.lanyang_life == Life.fresh(), "Old primary save without progress migrates cleanly")

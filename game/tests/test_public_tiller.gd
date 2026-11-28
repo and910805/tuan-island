@@ -11,8 +11,8 @@ const Schema=preload("res://scripts/save_schema.gd")
 const PT=preload("res://scripts/public_tiller.gd")
 const Tiller=preload("res://scripts/tiller.gd")
 const CENTER:=Vector2i(42,36)
-const NEED_SEEDER:="先在工作台製作手推播種機"
-const NEED_HARVESTER:="先在工作台製作手推收割機"
+const NEED_SEEDER:="先製作手推播種機，或到渡口農機架登記借用"
+const NEED_HARVESTER:="先製作手推收割機，或到渡口農機架登記借用"
 const TOO_FAR:="靠近一點，才能和它互動"
 var checks:=0
 var failures:=0
@@ -68,6 +68,7 @@ func _initialize() -> void:
 	section_two_players()
 	section_occupied()
 	section_save()
+	section_field_machines()
 	cleanup()
 	print("PUBLIC_TILLER_TESTS checks=%d failures=%d"%[checks,failures])
 	quit(int(failures>0))
@@ -498,6 +499,36 @@ func section_save() -> void:
 	broken_stage.players.saver.erase(PT.FIELD)
 	expect(valid(broken_stage),"10 schema accepts a player without the field")
 	expect(PT.valid({},{}) and PT.valid({PT.FIELD:false},{}) and not PT.valid({PT.FIELD:true},{}) and PT.valid({PT.FIELD:true},{"picnic":true}),"10 valid() truth table")
+
+func section_field_machines() -> void:
+	var w:=make(["farmer","friend"],false)
+	var person:=who(w,"farmer")
+	var rack:=PT.SITES[0]
+	stand(w,"farmer",rack)
+	for machine:String in ["seeder","harvester"]:
+		expect(not go(w,"farmer",PT.FIELD_ACTION,rack,machine).ok,"Field loan requires the picnic")
+	w.state.picnic=true
+	var path:="user://public-tiller-field-machines-%d.json"%Time.get_ticks_usec()
+	temp_paths.append(path)
+	w.save_path=path
+	var bag:Dictionary=person.inventory.duplicate(true)
+	expect(not go(w,"farmer",PT.FIELD_ACTION,rack,"copper_axe").ok,"The rack rejects unrelated item IDs")
+	var friend:=who(w,"friend")
+	stand(w,"friend",rack)
+	friend.inventory.seeder=1
+	expect(not go(w,"friend",PT.FIELD_ACTION,rack,"seeder").ok,"Owning a machine prevents duplicate registration")
+	expect(not go(w,"farmer",PT.FIELD_ACTION,rack,"").ok and not PT.borrowed(person),"A missing field tool ID doesn't lend a tiller")
+	expect(go(w,"friend",PT.ACTION,rack,"seeder").ok and PT.borrowed(friend) and not PT.borrowed(friend,"seeder"),"The legacy request still lends only the tiller")
+	for machine:String in ["seeder","harvester"]:
+		expect(go(w,"farmer",PT.FIELD_ACTION,rack,machine).ok and PT.borrowed(person,machine),"The rack registers "+machine)
+		expect(not go(w,"farmer",PT.FIELD_ACTION,rack,machine).ok and not PT.borrowed(friend,machine),"Registration is personal and cannot repeat")
+	expect(person.inventory==bag and not PT.borrowed(person),"New loans preserve the bag and don't grant the tiller")
+	var loaded:=World.new()
+	expect(loaded.load_world(path) and PT.borrowed(who(loaded,"farmer"),"seeder") and PT.borrowed(who(loaded,"farmer"),"harvester"),"Both rights survive loading")
+	for machine:String in ["seeder","harvester"]:
+		var malformed:Dictionary=w.state.duplicate(true)
+		malformed.players.farmer[PT.FIELDS[machine]]=1
+		expect(not PT.valid(malformed.players.farmer,malformed),"The save validator rejects numeric machine flags")
 
 func cleanup() -> void:
 	for name:String in DirAccess.get_files_at("user://"):

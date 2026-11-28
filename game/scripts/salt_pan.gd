@@ -779,6 +779,7 @@ static func _rake(data:Dictionary,record:Dictionary,inv:Dictionary,token:String,
 	pan.p=0.0
 	pan.t=now
 	pan.f=""
+	if int(record.raked)==0:record.first_rake_day=int(WEATHER.day_index(now))
 	record.raked=mini(LIMIT,int(record.raked)+1)
 	if by_wheel:record.wheel_raked=mini(LIMIT,int(record.wheel_raked)+1)
 	return ok("收起海鹽 ×%d。"%YIELD)
@@ -1197,7 +1198,7 @@ static func valid(state:Dictionary) -> bool:
 	# records
 	for token in data.players:
 		var record=data.players[token]
-		if not token is String or token=="" or not players.has(token) or not record is Dictionary or record.size()!=RECORD.size():return false
+		if not token is String or token=="" or not players.has(token) or not record is Dictionary or record.size()!=RECORD.size()+int(record.has("first_rake_day")):return false
 		for field:String in RECORD:
 			if not record.has(field):return false
 			if RECORD[field] is bool:
@@ -1207,6 +1208,7 @@ static func valid(state:Dictionary) -> bool:
 		if not yes(FlowerNursery.own_record(state,token).get("complete")):return false
 		if record.intro and not _visited(players[token]):return false
 		if int(record.raked)>0 and not record.intro:return false
+		if record.has("first_rake_day") and (int(record.raked)==0 or not whole(record.first_rake_day,0) or float(record.first_rake_day)>WEATHER.day_index(now)):return false
 		if int(record.wheel_raked)>int(record.raked):return false
 		if int(record.auto_raked)>0 and int(record.raked)<1:return false
 		if record.order and int(record.raked)<1:return false
@@ -1346,6 +1348,7 @@ static func valid(state:Dictionary) -> bool:
 	# normalise JSON numbers once everything is known to be valid
 	for record in data.players.values():
 		for field in ["raked","wheel_raked","auto_raked"]:record[field]=int(record[field])
+		if record.has("first_rake_day"):record.first_rake_day=int(record.first_rake_day)
 	for gate in data.gates:
 		for item:String in GATE_MATERIALS:gate[item]=int(gate[item])
 	data.repaired_at=float(data.repaired_at)

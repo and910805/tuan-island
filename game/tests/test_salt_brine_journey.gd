@@ -273,6 +273,7 @@ func sb_after_rain() -> void:
 	sb_check(p_after>float(alt_now.p),"after the pour pan a holds %.2f, the no-tank alternative %.2f"%[p_after,float(alt_now.p)])
 	var with_tank:=S.advance(p_after,now(),now()+10.0*day)
 	sb_check(with_tank.ok==true and with_tank.salt==true and float(with_tank.at)<float(sb_info.alt_at),"predicted salt with the tank at %.1f, without at %.1f"%[float(with_tank.at),float(sb_info.alt_at)])
+	sb_check(is_equal_approx(SB.harvest_time(world.state,pa),float(with_tank.at)),"The basket forecast predicts the tank-fed harvest time")
 	sb_info.after_rain={"weather":sb_weather(),"pan_a_after_rain":p_a1,"level_before":level0,"poured":poured,"pan_a_after_pour":p_after,"no_tank_progress_now":float(alt_now.p),"predicted_salt_at":float(with_tank.at),"no_tank_salt_at":float(sb_info.alt_at)}
 	var left:=SB.level(world.state)
 	if left>0 and int(floorf((S.NEED-1.0-p_after)/SB.BUCKET))<1:

@@ -32,7 +32,7 @@ const PLACES := {"grow":"小栗種子攤東北邊的田", "ship":"渡口出貨�
 ## 風鈴樹 (41,28)、風鈴節訪客 (43..44,28)、鈴婆婆／洛洛／阿潮／棉棉站位、
 ## 渡口轉乘點 (47,30) 與到站點 (46,30)、出生點 (39,33)、糯米雞 (45,34) 上。
 const STARTER_PLOT: Array[Vector2i] = [Vector2i(45,26),Vector2i(46,26),Vector2i(47,26),Vector2i(45,27),Vector2i(46,27),Vector2i(47,27)]
-const FIRST_CROP_STEPS: Array[String] = ["find","till","buy_seed","sow","water","wait","harvest","ship"]
+const FIRST_CROP_STEPS: Array[String] = ["find","till","fund_seed","buy_seed","sow","water","wait","harvest","ship"]
 const STARTER_CROPS: Dictionary = {"radish":"蘿蔔","lettuce":"萵苣","wheat":"小麥","potato":"馬鈴薯","carrot":"胡蘿蔔","cabbage":"高麗菜"}
 ## 距離田地最近一格中心超過這個距離時，第一步是「去小栗留的田」。
 const FIND_REACH := 3.5
@@ -241,6 +241,10 @@ static func first_crop_step(state: Dictionary, owner: String) -> Dictionary:
 		if usable.is_empty():
 			var stall:Vector2i=preload("res://scripts/village.gd").resident_cell(state,"xiaoli")
 			var recommended:=starter_seed_for_season(now)
+			var price := int(catalog[recommended].seed_price)
+			var shortfall := price - int(person.get("coins", price))
+			if shortfall > 0:
+				return _seed_funding_step(state, bag, recommended, shortfall, world.SHIPPING.prices(catalog, world.FISH, world.OTHER_SALES, true))
 			var line:="種子用完了，找小栗補貨" if seeds==0 else "這季可以種%s，找小栗買種子"%STARTER_CROPS[recommended]
 			return {"id":"buy_seed","text":line,"cell":stall,"seed":recommended}
 		var sow_text:="在翻好的土播下%s種子"%STARTER_CROPS.get(usable,catalog[usable].name)
@@ -257,6 +261,26 @@ static func first_crop_step(state: Dictionary, owner: String) -> Dictionary:
 		return {"id": "find", "text": FIND_FROM_DOCK if at_starting_dock(person) else FIND_FROM_ELSEWHERE, "cell": nearest}
 	var till_text:="原來的作物在休眠，旁邊再開一格" if dormant else "用鋤頭在小栗留的田翻一格土"
 	return {"id":"till","text":till_text,"cell":nearest}
+
+static func _seed_funding_step(state: Dictionary, bag: Dictionary, seed: String, shortfall: int, prices: Dictionary) -> Dictionary:
+	var shipping := preload("res://scripts/shipping.gd")
+	var step := {"id": "fund_seed", "source": "gather", "seed": seed, "shortfall": shortfall,
+		"text": "買%s種子還差 %d 鈴幣" % [STARTER_CROPS[seed], shortfall], "cell": NO_PLOT_CELL}
+	var value := 0
+	for item: String in prices:
+		var count := mini(int(bag.get(item, 0)), shipping.MAX_QUANTITY)
+		if count <= 0:
+			continue
+		var price := int(prices[item])
+		value += count * price
+		if count * price >= shortfall:
+			step["item"] = item
+			step["quantity"] = ceili(float(shortfall) / price)
+			break
+	if value >= shortfall:
+		step.cell = shipping.cell_for(state)
+		step.source = "blocked" if step.cell == NO_PLOT_CELL else "ship"
+	return step
 
 static func starter_seed_for_season(now:float) -> String:
 	var world=load("res://scripts/world.gd")

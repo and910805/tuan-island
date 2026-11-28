@@ -22,7 +22,7 @@ const TransitArt=preload("res://scripts/transit_art.gd")
 const Bamboo=preload("res://scripts/bamboo_grove.gd")
 const Springs=preload("res://scripts/warm_springs.gd")
 const ACTOR:="dock-render-PRIVATE-TOKEN"
-const FIXTURE_REL:="../work/salt/network/runs/20261114T054823Z/world-final.json"
+const GARDEN_FIXTURE:="res://tests/fixtures/dock_public_garden_v26.json"
 const BOARD:=Vector2i(40,29)
 const SIZES:=[Vector2i(1280,800),Vector2i(1024,640)]
 const DOCK_COPY:=["碼頭待修 · 到公告板查看工程","碼頭已修好 · 等待小船完工","小船已就緒 · 可航往霧竹與暖泉"]
@@ -195,7 +195,7 @@ func run()->void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	if not "--village-art-preview" in OS.get_cmdline_user_args():
 		push_warning("DOCK_RENDER: pass -- --village-art-preview so the board uses the life-task layout (forced on anyway)")
-	var fixture:=ProjectSettings.globalize_path("res://").path_join(FIXTURE_REL).simplify_path()
+	var fixture:=ProjectSettings.globalize_path(GARDEN_FIXTURE)
 	temp_dir=OS.get_temp_dir().path_join("dock-expedition-%s"%Crypto.new().generate_random_bytes(8).hex_encode())
 	DirAccess.make_dir_recursive_absolute(temp_dir)
 	var fixture_before:=FileAccess.get_md5(fixture)

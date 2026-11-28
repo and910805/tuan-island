@@ -17,23 +17,42 @@ const BAMBOO_CURTAIN:="bamboo_curtain"
 const WATER_LISTENING_CHIME:="water_listening_chime"
 const WATER_CHIME_RING:="water_chime_ring"
 const WATER_CHIME_REACH:=3.2
-const KINDS:=[CHIME,LIGHT,LIFEBUOY,BARK_FRAME,HOME_SIGN,TOOL_BOARD,BAMBOO_CURTAIN,WATER_LISTENING_CHIME]
+## Chapter 19: the earned New Port Xingang ceramic plaque (inventory item "xingang_ceramic_plaque")
+## can also hang on the front of the owner's own wooden door. This is only a placement kind: building
+## it spends the one ordinary plaque and removing it refunds that same item (no new collectible).
+const DOOR_PLAQUE:="xingang_door_plaque"
+const DOOR_PLAQUE_NAME:="門掛・新港彩陶牌"
+const KINDS:=[CHIME,LIGHT,LIFEBUOY,BARK_FRAME,HOME_SIGN,TOOL_BOARD,BAMBOO_CURTAIN,WATER_LISTENING_CHIME,DOOR_PLAQUE]
 const SUPPORT_MESSAGE:="請放在自己木牆的南面。"
 const REMOVE_MESSAGE:="請先拆下掛在這面牆上的家具。"
 const CURTAIN_SUPPORT_MESSAGE:="請掛在自己窗戶的南面。"
 const CURTAIN_REMOVE_MESSAGE:="請先取下掛在這扇窗上的竹簾。"
-## Fixtures hang on the wall by default; the bamboo curtain hangs on a window instead
-## (the window stays in place, the curtain is its own object on the cell south of it).
-const SUPPORT_TYPES:={BAMBOO_CURTAIN:"window"}
+const DOOR_SUPPORT_MESSAGE:="請掛在自己木門的南面。"
+const DOOR_REMOVE_MESSAGE:="請先取下掛在這扇門上的彩陶牌。"
+## Fixtures hang on the wall by default; the bamboo curtain hangs on a window and the ceramic plaque on a
+## door instead (the window/door stays in place, the prop is its own object on the cell south of it).
+const SUPPORT_TYPES:={BAMBOO_CURTAIN:"window",DOOR_PLAQUE:"door"}
 
 static func support_type(kind:String="") -> String:
 	return str(SUPPORT_TYPES.get(kind,"wall"))
 
 static func support_message(kind:String="") -> String:
+	if kind==DOOR_PLAQUE:return DOOR_SUPPORT_MESSAGE
 	return CURTAIN_SUPPORT_MESSAGE if kind==BAMBOO_CURTAIN else SUPPORT_MESSAGE
 
 static func remove_message(kind:String="") -> String:
+	if kind==DOOR_PLAQUE:return DOOR_REMOVE_MESSAGE
 	return CURTAIN_REMOVE_MESSAGE if kind==BAMBOO_CURTAIN else REMOVE_MESSAGE
+
+## Reason (empty when fine) why removing the legacy tile `obj_type` (wall, window or door) at `cell` would
+## strand a prop on the cell south of it. Deliberately conservative, like the original wall/window rule:
+## any prop of a kind that hangs on that support type blocks the removal.
+static func tile_removal_problem(objects:Dictionary,cell:Vector2i,obj_type:String)->String:
+	var below=objects.get("%d,%d"%[cell.x,cell.y+1])
+	if not below is Dictionary:return ""
+	var kind=below.get("type")
+	if not kind is String or not hangs_on(kind,obj_type):return ""
+	return remove_message(kind)
 
 ## True when `kind` hangs on the support type `support_kind` (wall or window).
 static func hangs_on(kind:String,support_kind:String) -> bool:

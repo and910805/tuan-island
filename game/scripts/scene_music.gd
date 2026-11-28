@@ -8,7 +8,64 @@ const SOUTH_SHORE_TRACK:="home_south_shore"
 const STAR_SHORE_TRACK:="home_star_shore"
 const TEA_HOUSE_TRACK:="maokong_tea_house"
 const SALT_PAN_TRACK:="beimen_salt_pans"
-const ZONE_TRACKS:=["home_forest","home_river","home_coast","home_market",COURTYARD_TRACK,SOUTH_SHORE_TRACK,STAR_SHORE_TRACK,TEA_HOUSE_TRACK,SALT_PAN_TRACK]
+const QIGU_DUSK_TRACK:="qigu_bird_day"
+const XINGANG_KILN_TRACK:="xingang_tile_day"
+const PINGLIN_TEA_TRACK:="pinglin_winter_tea"
+const XinpuDay=preload("res://scripts/xinpu_persimmon_day.gd")
+const YuanliDay=preload("res://scripts/yuanli_weaving_day.gd")
+const HaikouWind=preload("res://scripts/haikou_wind_night.gd")
+const MagongFireworks=preload("res://scripts/magong_fireworks.gd")
+const LukangEggDay=preload("res://scripts/lukang_egg_day.gd")
+const DriftPost=preload("res://scripts/wangan_drift_post.gd")
+const DriftVenue=preload("res://scripts/wangan_drift_post_venue.gd")
+const RepairDay=preload("res://scripts/wangan_repair_day.gd")
+const LateStalls=preload("res://scripts/wangan_late_stalls.gd")
+const ChishangFeast=preload("res://scripts/chishang_rice_feast.gd")
+const SanyiDay=preload("res://scripts/sanyi_wood_grain_day.gd")
+const FuchengQixi=preload("res://scripts/fucheng_qixi_day.gd")
+const Donggang=preload("res://scripts/donggang_shipwright.gd")
+const HUAZHAI_TRACK:="home_huazhai"
+const DRAGON_BOAT_TRACK:="lanyang_dragon_boat"
+const MOON_SUPPER_TRACK:="home_moon_supper"
+const WINTER_SOLSTICE_TRACK:="home_winter_solstice"
+const ChimeFair=preload("res://scripts/wangan_chime_fair.gd")
+const CHIME_FAIR_TRACK:="home_wangan_chime_fair"
+const HarvestShow=preload("res://scripts/wangan_harvest_show.gd")
+const SeedFair=preload("res://scripts/wangan_seed_fair.gd")
+const HARVEST_SHOW_TRACK:="home_wangan_harvest_show"
+const HARVEST_SHOW_RADIUS:=5.0
+const NewYear=preload("res://scripts/dadaocheng_new_year.gd")
+const DongshiOyster=preload("res://scripts/dongshi_oyster_day.gd")
+const BeimenTasting=preload("res://scripts/beimen_tasting.gd")
+const BeimenTastingVenue=preload("res://scripts/beimen_tasting_venue.gd")
+const MeinongDay=preload("res://scripts/meinong_radish_day.gd")
+const NanliaoKite=preload("res://scripts/nanliao_kite_day.gd")
+const NanliaoTide=preload("res://scripts/nanliao_tide_fair.gd")
+const PingxiWish=preload("res://scripts/pingxi_wish_night.gd")
+const XinsheFair=preload("res://scripts/xinshe_flower_market.gd")
+const Lighthouse=preload("res://scripts/wangan_lighthouse.gd")
+const MINE_LANTERN_TRACK:="jinguashi_mine_lantern_night"
+const TEA_EXHIBIT_TRACK:="maokong_tea_travel_exhibit"
+const FLOWER_PARADE_TRACK:="tianwei_flower_parade"
+const FLOWER_PARADE_AREA:=Rect2(15,20,27,9)
+const TEA_EXHIBIT_AREA:=Rect2(16,21,12,7)
+const MINE_LANTERN_RAIL_AREA:=Rect2(12,18,24,9)
+const ZONE_TRACKS:=["home_forest","home_river","home_coast","home_market",COURTYARD_TRACK,SOUTH_SHORE_TRACK,STAR_SHORE_TRACK,TEA_HOUSE_TRACK,SALT_PAN_TRACK,HUAZHAI_TRACK,DRAGON_BOAT_TRACK,MOON_SUPPER_TRACK,WINTER_SOLSTICE_TRACK,MINE_LANTERN_TRACK,TEA_EXHIBIT_TRACK,FLOWER_PARADE_TRACK,CHIME_FAIR_TRACK,HARVEST_SHOW_TRACK,NewYear.KEY,DongshiOyster.KEY,BeimenTasting.KEY,Lighthouse.KEY,XinsheFair.KEY,PingxiWish.KEY,NanliaoKite.KEY,MeinongDay.KEY,QIGU_DUSK_TRACK,XINGANG_KILN_TRACK,PINGLIN_TEA_TRACK,XinpuDay.KEY,DriftPost.KEY,Donggang.KEY,YuanliDay.KEY,HaikouWind.TRACK_FESTIVAL,MagongFireworks.TRACK_FESTIVAL,LukangEggDay.TRACK_FESTIVAL,RepairDay.TRACK,LateStalls.KEY,ChishangFeast.KEY]
+const Community=preload("res://scripts/community.gd")
+# Hearing range around the community table on the Mid-Autumn pomelo supper days (chapter 19).
+const MOON_SUPPER_RADIUS:=5.0
+# Snapshot key of moon_supper.gd VIEW_KEY; a literal so this script needs no other chapter script.
+const MOON_SUPPER_VIEW:="own_moon_supper"
+# Hearing range around the community table for the winter-solstice tangyuan kitchen (chapter 19).
+const WINTER_SOLSTICE_RADIUS:=5.0
+# Literal snapshot key of the winter-solstice summary, so no other chapter script is preloaded here.
+const WINTER_SOLSTICE_VIEW:="own_winter_solstice"
+const DragonBoat=preload("res://scripts/dragon_boat_festival.gd")
+# Hearing range around the Yilan riverside notice board (the race and tours are run from it).
+const DRAGON_BOAT_RADIUS:=6.0
+const Huazhai=preload("res://scripts/huazhai_lantern_festival.gd")
+# Public festival venue (望安花宅 lantern lane); the track is heard only inside it.
+const HUAZHAI_VENUE:=Rect2(32.0,25.0,20.0,13.0)
 const SaltPan=preload("res://scripts/salt_pan.gd")
 # Keep the connecting paths in the same music zone as the working pools.
 const SALT_WORK_AREA:=Rect2(11.0,12.0,30.0,21.0)
@@ -90,16 +147,214 @@ static func indoor_track(snapshot:Dictionary,region:String,person:Dictionary) ->
 			if preload("res://scripts/greenhouse_glass.gd").covered(snapshot,tile):return "greenhouse_interior"
 	return ""
 
+# True while this player's venue is open: the public festival night, or this player's own joined and
+# not-yet-finished edition afterwards. Same rule as the venue art and the World stall (Huazhai.venue_phase);
+# "finished" is this year's finale, never the lifetime keepsake claim. Preparation stays silent.
+static func huazhai_live(snapshot:Dictionary) -> bool:
+	return Huazhai.venue_phase(snapshot)=="open"
+
+static func huazhai_track(snapshot:Dictionary,region:String,position:Vector2) -> String:
+	if region!="home" or not snapshot.get("picnic",false) or not HUAZHAI_VENUE.has_point(position):return ""
+	return HUAZHAI_TRACK if huazhai_live(snapshot) else ""
+
+# True while this player's dragon-boat day is on: the public days (calendar phase "open"), or a replay day
+# on which this player is in a live race or on a tour. Pure rules from the client summary
+# (time + own_dragon_boat_festival); no identity strings are read.
+static func dragon_boat_live(snapshot:Dictionary) -> bool:
+	var raw_own:Variant=snapshot.get(DragonBoat.VIEW_KEY,{})
+	var own:Dictionary=raw_own if raw_own is Dictionary else {}
+	var cal:Dictionary={}
+	var t:Variant=snapshot.get("time",null)
+	if t is int or t is float:cal=DragonBoat.calendar(float(t))
+	elif own.get("calendar",null) is Dictionary:cal=own.calendar
+	var phase:=str(cal.get("phase",""))
+	if phase=="open":return true
+	if phase!="replay":return false
+	var raw_me:Variant=own.get("me",{})
+	var me:Dictionary=raw_me if raw_me is Dictionary else {}
+	var in_race:Variant=me.get("in_race",false)
+	var touring:Variant=me.get("touring",false)
+	return (in_race is bool and in_race) or (touring is bool and touring)
+
+static func dragon_boat_track(snapshot:Dictionary,region:String,position:Vector2) -> String:
+	var picnic:Variant=snapshot.get("picnic",false)
+	if region!=DragonBoat.REGION or not picnic is bool or not picnic:return ""
+	if not is_finite(position.x) or not is_finite(position.y):return ""
+	if position.distance_to(Vector2(DragonBoat.DOCK)+Vector2(0.5,0.5))>DRAGON_BOAT_RADIUS:return ""
+	return DRAGON_BOAT_TRACK if dragon_boat_live(snapshot) else ""
+
+# Pure rule from the listener's own summary: public days (phase "open"), or a replay day while this
+# player is viewing the moonrise. Only real booleans count; malformed summaries are silent.
+static func moon_supper_live(snapshot:Dictionary) -> bool:
+	var raw_own:Variant=snapshot.get(MOON_SUPPER_VIEW,{})
+	if not raw_own is Dictionary:return false
+	var own:Dictionary=raw_own
+	var raw_cal:Variant=own.get("calendar",{})
+	if not raw_cal is Dictionary:return false
+	var phase:=str(raw_cal.get("phase",""))
+	if phase=="open":return true
+	var viewing:Variant=own.get("viewing",false)
+	return phase=="replay" and viewing is bool and viewing
+
+static func moon_supper_track(snapshot:Dictionary,region:String,position:Vector2) -> String:
+	var picnic:Variant=snapshot.get("picnic",false)
+	if region!="home" or not picnic is bool or not picnic:return ""
+	if not is_finite(position.x) or not is_finite(position.y):return ""
+	var table:=Community.table_cell(snapshot)
+	if table==Community.NO_CELL:return ""
+	if position.distance_to(Vector2(table)+Vector2(0.5,0.5))>MOON_SUPPER_RADIUS:return ""
+	return MOON_SUPPER_TRACK if moon_supper_live(snapshot) else ""
+
+# Public days (phase "open"), or a replay day for a player whose own summary says joined is true.
+# Only real booleans and dictionaries count; malformed summaries are silent.
+static func winter_solstice_live(snapshot:Dictionary) -> bool:
+	var raw_own:Variant=snapshot.get(WINTER_SOLSTICE_VIEW,{})
+	if not raw_own is Dictionary:return false
+	var own:Dictionary=raw_own
+	var raw_cal:Variant=own.get("calendar",{})
+	if not raw_cal is Dictionary:return false
+	var phase:=str(raw_cal.get("phase",""))
+	if phase=="open":return true
+	var joined:Variant=own.get("joined",false)
+	return phase=="replay" and joined is bool and joined
+
+static func winter_solstice_track(snapshot:Dictionary,region:String,position:Vector2) -> String:
+	var picnic:Variant=snapshot.get("picnic",false)
+	if region!="home" or not picnic is bool or not picnic:return ""
+	if not is_finite(position.x) or not is_finite(position.y):return ""
+	var table:=Community.table_cell(snapshot)
+	if table==Community.NO_CELL:return ""
+	if position.distance_to(Vector2(table)+Vector2(0.5,0.5))>WINTER_SOLSTICE_RADIUS:return ""
+	return WINTER_SOLSTICE_TRACK if winter_solstice_live(snapshot) else ""
+
+static func mine_lantern_track(snapshot:Dictionary,region:String,position:Vector2)->String:
+	if region!="jinguashi" or not MINE_LANTERN_RAIL_AREA.has_point(position):return ""
+	var activity:Dictionary=snapshot.get("own_mine_lantern_night",{})
+	if not activity.get("joined",false):return ""
+	match activity.get("stage",""):
+		"preparing","ready","rolling","arrived":return MINE_LANTERN_TRACK
+		"unloaded":
+			if activity.get("earned",false) and not activity.get("claimed",false):return MINE_LANTERN_TRACK
+	return ""
+
+static func tea_exhibit_track(snapshot:Dictionary,region:String,position:Vector2)->String:
+	if region!="maokong" or not TEA_EXHIBIT_AREA.has_point(position):return ""
+	var exhibit:Dictionary=snapshot.get("own_tea_travel_exhibit",{})
+	if not exhibit.get("joined",false):return ""
+	if exhibit.get("claimed",false) and exhibit.get("served",[]).size()==2:return ""
+	return TEA_EXHIBIT_TRACK
+
+static func flower_parade_track(snapshot:Dictionary,region:String,position:Vector2)->String:
+	if region!="tianwei" or not FLOWER_PARADE_AREA.has_point(position):return ""
+	var parade:Dictionary=snapshot.get("own_flower_parade",{})
+	if parade.get("stage","idle") in ["rolling","arrived"]:return FLOWER_PARADE_TRACK
+	if parade.get("joined",false) and parade.get("stage","") in ["decorating","ready"]:return FLOWER_PARADE_TRACK
+	return ""
+
+static func harvest_show_track(snapshot:Dictionary,region:String,position:Vector2)->String:
+	var picnic:Variant=snapshot.get("picnic",false)
+	if region!="home" or not picnic is bool or not picnic or not position.is_finite():return ""
+	var time:Variant=snapshot.get("time",null)
+	if not (time is float or time is int) or HarvestShow.calendar(float(time)).phase!="open":return ""
+	var center:=Vector2(HarvestShow.venue_cell(snapshot))+Vector2(0.5,0.5)
+	return HARVEST_SHOW_TRACK if position.distance_to(center)<=HARVEST_SHOW_RADIUS else ""
+
 static func local_track(snapshot:Dictionary,region:String,person:Dictionary) -> String:
+	if region=="home":
+		var venue:Dictionary=snapshot.get(SeedFair.VIEW_KEY,{}).get("sites",{})
+		var feet:=Vector2(float(person.get("x",INF)),float(person.get("y",INF)))
+		for cell:Vector2i in venue.values():
+			if feet.distance_squared_to(Vector2(cell)+Vector2(0.5,0.5))<=8.0*8.0:return SeedFair.KEY
 	if person.is_empty():return ""
 	if person.get("at_sea",false):return "island_voyage"
+	if region=="qigu" and snapshot.get("qigu_bird_day_public",{}).get("watching",false):
+		return QIGU_DUSK_TRACK
+	if region=="xingang" and snapshot.get("xingang_tile_day_public",{}).get("watching",false):
+		return XINGANG_KILN_TRACK
+	if region=="pinglin" and snapshot.get("pinglin_winter_tea_public",{}).get("watching",false):
+		return PINGLIN_TEA_TRACK
+	if region==XinpuDay.REGION and snapshot.get(XinpuDay.VIEW_KEY,{}).get("phase","")=="open":
+		return XinpuDay.KEY
+	if region==YuanliDay.REGION and snapshot.get(YuanliDay.VIEW_KEY,{}).get("phase","")=="open":
+		return YuanliDay.KEY
+	if region==SanyiDay.REGION and snapshot.get(SanyiDay.VIEW_KEY,{}).get("phase","")=="open":
+		return SanyiDay.KEY
+	if region==FuchengQixi.REGION and snapshot.get(FuchengQixi.VIEW_KEY,{}).get("phase","")=="open":
+		return FuchengQixi.KEY
+	if region==HaikouWind.REGION:
+		return HaikouWind.TRACK_FESTIVAL if snapshot.get(HaikouWind.VIEW_KEY,{}).get("phase","") in ["open","replay"] else HaikouWind.TRACK_DAILY
+	if region==MagongFireworks.REGION:
+		var magong_phase:String=str(snapshot.get(MagongFireworks.VIEW_KEY,{}).get("phase",snapshot.get(MagongFireworks.PUBLIC_KEY,{}).get("phase","")))
+		return MagongFireworks.TRACK_FESTIVAL if magong_phase in ["prep","show"] else MagongFireworks.TRACK_DAILY
+	if region==LukangEggDay.REGION:
+		var lukang_phase:String=str(snapshot.get(LukangEggDay.VIEW_KEY,{}).get("phase",snapshot.get(LukangEggDay.PUBLIC_KEY,{}).get("phase","")))
+		return LukangEggDay.TRACK_FESTIVAL if lukang_phase in ["open","makeup"] else LukangEggDay.TRACK_DAILY
+	if region==Donggang.REGION and snapshot.get(Donggang.PUBLIC_KEY,{}).get("watching",false):
+		return Donggang.KEY
+	if region=="meinong" and snapshot.get(MeinongDay.VIEW_KEY,{}).get("phase","") in ["open","replay"]:
+		return MeinongDay.KEY
+	if region=="nanliao" and snapshot.get(NanliaoKite.VIEW_KEY,{}).get("phase","")=="open":
+		return NanliaoKite.KEY
+	if region==NanliaoTide.REGION and snapshot.get(NanliaoTide.VIEW_KEY,{}).get("phase","")=="open":
+		return NanliaoTide.KEY
+	if region=="pingxi" and snapshot.get(PingxiWish.VIEW_KEY,{}).get("phase","")=="open":
+		return PingxiWish.KEY
+	if region=="xinshe" and snapshot.get(XinsheFair.VIEW_KEY,{}).get("phase","")=="open":
+		return XinsheFair.KEY
+	if region=="dongshi" and snapshot.get(DongshiOyster.VIEW_KEY,{}).get("phase","")=="open":
+		return DongshiOyster.KEY
+	if region=="dadaocheng" and snapshot.get("picnic",false) and NewYear.calendar(float(snapshot.get("time",0.0))).phase=="open":
+		return NewYear.KEY
 	var indoor:=indoor_track(snapshot,region,person)
 	if not indoor.is_empty():return indoor
 	var position:=Vector2(float(person.x),float(person.y))
+	if region==ChishangFeast.REGION and ChishangFeast.calendar(snapshot.get("time",0.0)).phase in ["open","makeup"]:
+		return ChishangFeast.KEY
+	if region=="home":
+		for cell: Vector2i in snapshot.get("wangan_late_stalls_sites",{}).values():
+			if position.distance_squared_to(Vector2(cell)+Vector2(0.5,0.5))<=36.0:return LateStalls.KEY
+	if region==RepairDay.REGION and snapshot.get("picnic",false):
+		var repair:Dictionary=snapshot.get(RepairDay.PUBLIC_KEY,{})
+		var shed:Variant=repair.get("sites",{}).get("shed") if repair.get("sites") is Dictionary else null
+		if str(repair.get("phase","")) in ["open","closing"] and shed is Array and shed.size()>=2:
+			if position.distance_to(Vector2(float(shed[0]),float(shed[1]))+Vector2(0.5,0.5))<=8.0:
+				return RepairDay.TRACK
+	if region==DriftPost.REGION:
+		var desk:Dictionary=snapshot.get(DriftPost.VIEW_KEY,{})
+		var cell:=DriftVenue.decode(desk.get("desk"))
+		if cell.x>=0 and desk.get("watching",false) and position.distance_to(Vector2(cell)+Vector2(0.5,0.5))<=7.0:
+			return DriftPost.KEY
+	if region == "home" and WanganCoast.VISITOR_AREA.grow(1.0).has_point(position):
+		if snapshot.get("wangan_star_night_public", {}).get("watching", false):return STAR_SHORE_TRACK
+		var timing: Dictionary = snapshot.get(Lighthouse.VIEW_KEY, {})
+		if timing.get("phase") == "open":return Lighthouse.KEY
+	var harvest:=harvest_show_track(snapshot,region,position)
+	if not harvest.is_empty():return harvest
+	if region=="home" and snapshot.get("picnic",false) and position.distance_squared_to(Vector2(ChimeFair.CELL)+Vector2(0.5,0.5))<=25.0:
+		if ChimeFair.calendar(float(snapshot.get("time",0.0))).phase=="open":return CHIME_FAIR_TRACK
+	var festival:=huazhai_track(snapshot,region,position)
+	if not festival.is_empty():return festival
+	var supper:=moon_supper_track(snapshot,region,position)
+	if not supper.is_empty():return supper
+	var solstice:=winter_solstice_track(snapshot,region,position)
+	if not solstice.is_empty():return solstice
+	var boat_day:=dragon_boat_track(snapshot,region,position)
+	if not boat_day.is_empty():return boat_day
+	var rail_night:=mine_lantern_track(snapshot,region,position)
+	if not rail_night.is_empty():return rail_night
+	var tea_evening:=tea_exhibit_track(snapshot,region,position)
+	if not tea_evening.is_empty():return tea_evening
+	var parade:=flower_parade_track(snapshot,region,position)
+	if not parade.is_empty():return parade
 	if region==TeaHouse.FILL_REGION and TeaHouse.house_open(snapshot):
 		var table:=Vector2(TeaHouse.HOUSE_SITE)+Vector2(0.5,0.5)
 		if position.distance_squared_to(table)<=TEA_HOUSE_MUSIC_RADIUS*TEA_HOUSE_MUSIC_RADIUS:return TEA_HOUSE_TRACK
 	if region==SaltPan.REGION:
+		var tasting: Dictionary = snapshot.get(BeimenTasting.VIEW_KEY, {})
+		if tasting.get("phase") == "open":
+			for point: Vector2 in BeimenTastingVenue.points(snapshot).values():
+				if position.distance_squared_to(point) <= 25.0:
+					return BeimenTasting.KEY
 		if SALT_WORK_AREA.has_point(position) or SALT_APPRENTICE_AREA.has_point(position) or Rect2(SaltPan.HERITAGE_VIEW).has_point(position):
 			return SALT_PAN_TRACK
 	return home_zone(snapshot,position) if region=="home" else ""

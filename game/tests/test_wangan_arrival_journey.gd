@@ -1137,7 +1137,7 @@ func first_radish()->bool:
 	await refused_click("seed",other,"先用鋤頭開墾一格農田","sow on untilled grass")
 	await refused_click("water",other,"請對農田澆水","water untilled grass")
 	var k:="%d,%d"%[target.x,target.y]
-	await done_click("hoe",target,"農田準備好了，接著選種子播種",{},["committed","crops","players.receipts"],"till")
+	await done_click("hoe",target,"農田準備好了",{},["committed","crops","players.receipts"],"till")
 	check(w.state.crops.has(k) and str(w.state.crops[k].owner)==tok and str(w.state.crops[k].kind)=="","Tilled %s is my empty plot"%k)
 	expect_step("sow","after tilling")
 	await expect_tracker("%s\n在翻好的土播下蘿蔔種子\n%s 播種 · %s 換種子"%[HEADING,app.binding_label("seed"),app.binding_label("seeds")],"sow")
@@ -1236,7 +1236,7 @@ func ship_radish()->bool:
 	actions+=int(app.session.counter)-counter
 	check(int(app.session.counter)==counter+1,"Confirm sent one ship request")
 	check(notices.size()==1 and str(last_notice()[0])=="出貨完成，獲得 %d 鈴幣。"%price and last_notice()[1]==true,"Shipped: %s"%str(notices))
-	check(not panel.pending and panel.cart.is_empty() and panel.notice.text=="出貨完成，獲得 %d 鈴幣。"%price,"Panel completes: %s"%panel.notice.text)
+	check(not panel.pending and panel.cart.is_empty() and panel.notice.text.get_slice("\n", 0)=="出貨完成，獲得 %d 鈴幣。"%price,"Panel completes: %s"%panel.notice.text)
 	coins_after=int(person().coins)
 	check(coins_after==coins+price and int(snap_person().coins)==coins+price,"Coins %d -> %d (+%d, paid at once)"%[coins,coins_after,price])
 	check(same(bag(),plus(bag_before,{"radish":-1})) and same(snap_bag(),bag()),"Bag: radish −1 only")

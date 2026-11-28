@@ -65,6 +65,38 @@ class DirectoryTests(unittest.TestCase):
         self.publish()
         self.assertEqual(self.store.list_worlds(self.owner_session)["worlds"][0]["mode"], "冒險")
 
+    def test_visitor_invitation_preview_and_durable_role(self):
+        self.snapshot["invite"].update({"guest": True, "generation": 2})
+        self.snapshot["revision"] += 1
+        self.publish()
+        self.assertEqual(self.resolve()["world"]["invited_role"], "guest")
+        self.assertEqual(self.store.list_worlds(self.guest_session)["worlds"], [])
+        self.snapshot["members"].append(self.member(self.guest, "guest"))
+        self.snapshot["online"].append(self.guest["account_id"])
+        for index in range(6):
+            self.snapshot["members"].append(self.member(self.store.provision_account(f"島民{index}")))
+        self.snapshot["revision"] += 1
+        self.publish()
+        self.assertEqual(self.store.list_worlds(self.guest_session)["worlds"][0]["role"], "guest")
+        self.assertNotIn("invited_role", self.resolve()["world"])
+        outsider = self.login(self.store.provision_account("新訪客"))
+        with self.assertRaisesRegex(DirectoryError, "WORLD_FULL"):
+            self.store.resolve_invitation(outsider, self.invitation())
+
+    def test_published_owner_transfer_refreshes_roles_and_invalidates_previous_invite(self):
+        self.snapshot["members"][0]["role"] = "member"
+        self.snapshot["members"].append(self.member(self.guest, "owner"))
+        self.snapshot["invite"] = {"digest": "", "generation": 2, "expires": 0}
+        self.snapshot["revision"] += 1
+        self.publish()
+        former = self.store.list_worlds(self.owner_session)["worlds"][0]
+        successor = self.store.list_worlds(self.guest_session)["worlds"][0]
+        self.assertEqual((former["role"], successor["role"], former["members_count"]), ("member", "owner", 2))
+        self.assertEqual([entry["role"] for entry in former["members"]], ["member", "owner"])
+        outsider = self.login(self.store.provision_account("訪客"))
+        with self.assertRaisesRegex(DirectoryError, "INVITE_INVALID"):
+            self.store.resolve_invitation(outsider, self.invitation())
+
     def test_redacted_card_and_distinct_counts(self):
         self.snapshot["revision"] += 1
         self.snapshot["members"].append(self.member(self.guest, "admin"))
@@ -76,6 +108,27 @@ class DirectoryTests(unittest.TestCase):
         encoded = json.dumps(card)
         for secret in (self.owner["account_id"], self.guest["account_id"], self.code, self.snapshot["invite"]["digest"], self.key):
             self.assertNotIn(secret, encoded)
+
+    def test_worlds_endpoint_returns_all_eight_members_with_presence(self):
+        names = ["島主小糰", "米露", "阿珠", "阿榆", "星禾", "小川", "阿凱", "望安渡口每天檢查海邊風鈴也帶木板回來的島民"]
+        accounts = [self.owner, self.guest, *(self.store.provision_account(name[:12]) for name in names[2:])]
+        self.snapshot["members"] = [
+            {**self.member(account, "owner" if index == 0 else "admin" if index == 1 else "member"),
+             "name": names[index], "last_activity": 990 + index}
+            for index, account in enumerate(accounts)
+        ]
+        self.snapshot["online"] = [account["account_id"] for account in accounts[:3]]
+        self.snapshot["revision"] += 1
+        self.publish()
+        headers = {"Authorization": "Bearer " + self.owner_session}
+        with TestClient(self.app, base_url="https://identity.test") as client:
+            response = client.post("/v1/worlds", headers=headers, json={})
+        self.assertEqual(response.status_code, 200)
+        card = response.json()["worlds"][0]
+        self.assertEqual((card["capacity"], card["members_count"], card["online"], card["last_activity"]), (8, 8, 3, 997))
+        self.assertEqual([member["name"] for member in card["members"]], names)
+        self.assertEqual([member["online"] for member in card["members"]], [True] * 3 + [False] * 5)
+        self.assertTrue(all(set(member) == {"name", "role", "online"} for member in card["members"]))
 
     def test_same_revision_retry_does_not_renew_liveness(self):
         self.now += 34

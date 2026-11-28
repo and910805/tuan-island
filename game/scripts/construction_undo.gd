@@ -310,6 +310,15 @@ static func validate_record(record: Dictionary) -> Dictionary:
 
 ## Only the read-only HUD preview supplies a cache. A hit reuses a detached
 ## proposal. Callers must not edit it or use it to commit an undo.
+##
+## The cache keeps one slot per actor (preview.slots[actor] = {inputs, prepared}),
+## because every snapshot recipient previews its own record: a single shared slot
+## missed on every call as soon as two actors had live records. A slot is reused
+## only when var_to_bytes of all inputs produces the same key as before.
+## Unlike byte comparison, native `==` can ignore dictionary key order and
+## treat String and StringName keys as equal.
+const PREVIEW_SLOTS := 8
+
 static func prepare(current: Dictionary, actor: String, record: Dictionary, revisions: Dictionary, preview:Variant=null) -> Dictionary:
 	if not preview is Dictionary:return _prepare(current,actor,record,revisions)
 	var players:Variant=current.get("players")
@@ -320,11 +329,24 @@ static func prepare(current: Dictionary, actor: String, record: Dictionary, revi
 	for owner in players:inventories[owner]=_raw_inventory(players[owner])
 	var key:=var_to_bytes([actor,record,revisions,inventories,current.get("ground"),current.get("objects"),
 		current.get("roofs"),current.has(EDGES),current.get(EDGES)])
-	if not key.is_empty() and preview.get("inputs")==key:return preview.prepared
+	if key.is_empty():return _prepare(current,actor,record,revisions)
+	var memo:Dictionary=preview
+	var raw_slots:Variant=memo.get("slots")
+	if not raw_slots is Dictionary:
+		memo.clear()  # drop any legacy single-slot layout
+		raw_slots={}
+		memo["slots"]=raw_slots
+	var slots:Dictionary=raw_slots
+	var slot:Variant=slots.get(actor)
+	if slot is Dictionary and (slot as Dictionary).get("inputs")==key:return (slot as Dictionary).prepared
 	var result:=_prepare(current,actor,record,revisions)
-	if result.ok and not key.is_empty():
-		preview["inputs"]=key
-		preview["prepared"]=result
+	# A failed or replaced proposal never stays reachable for this actor.
+	slots.erase(actor)
+	if result.ok:
+		for other in slots.keys():
+			if not (players as Dictionary).has(other):slots.erase(other)
+		while slots.size()>=PREVIEW_SLOTS:slots.erase(slots.keys()[0])
+		slots[actor]={"inputs":key,"prepared":result}
 	return result
 
 static func _prepare(current: Dictionary, actor: String, record: Dictionary, revisions: Dictionary) -> Dictionary:

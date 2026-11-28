@@ -387,7 +387,7 @@ func test_actions_not_currency(w)->void:
 		put(w,ALPHA,Vector2(box)+Vector2(0.5,1.5))
 		refuse(w,ALPHA,"ship",box,JSON.stringify([[[item,1]],10]),SHIP_REFUSED,"ship %s"%item)
 		put(w,ALPHA,Vector2(stall)+Vector2(1.5,0.5))
-		refuse(w,ALPHA,"market_stock",stall,item+":1","%s不能擺上市集攤位；攤位只收農漁產、料理和花。"%str(World.NAMES[item]),"stock %s on the market stall"%item)
+		refuse(w,ALPHA,"market_stock",stall,item+":1","%s不能擺上市集攤位；攤位只收農漁產、料理、花和市集專賣的花束與家具。"%str(World.NAMES[item]),"stock %s on the market stall"%item)
 		expect(int(bag(w,ALPHA).get(item,0))==1,"%s still in the bag after the refusals"%item)
 	put(w,ALPHA,work_spot)
 

@@ -2,6 +2,7 @@ extends RefCounted
 
 const SummerMarket = preload("res://scripts/summer_market.gd")
 const ForestMushroom = preload("res://scripts/forest_mushroom_commission.gd")
+const XinsheWorkshop = preload("res://scripts/xinshe_mushroom_workshop.gd")
 ## C12 公共廚房灶台 + D01-D16 canonical dishes (content bible §03 / §11).
 ##
 ## Station: type `kitchen_stove`, a fixed 2x2 (Industry.KITCHEN_STOVE). It is a normal private house
@@ -92,6 +93,10 @@ const EVENT_GATES := {
 ## The one lock rule of the C12 stove: {} when `dish` is free on `stove_kind`, else
 ## {"kind":"festival"|"event", "message", "button", "tip"[, "resident", "stage"]}.
 static func gate(stove_kind: String, dish: String) -> Dictionary:
+	if dish == "meinong_dried_radish":
+		return {"kind":"meinong","message":"到美濃冬田白玉日幫忙，再向桂姨學做蘿蔔乾。","button":"參加冬田白玉日解鎖","tip":"美濃農庄・桂姨"}
+	if dish == XinsheWorkshop.DISH:
+		return {"kind":"xinshe", "message":"在新社曬好第一批香菇，再回香菇寮跟菇農學這道菜。", "button":"學會新社菇農的食譜後解鎖", "tip":"香菇寮・新社菇農"}
 	if stove_kind != KIND:return {}
 	if dish == FESTIVAL_DISH:
 		return {"kind":"festival", "message":LOCKED_MESSAGE, "button":LOCKED_BUTTON, "tip":LOCKED_TIP}
@@ -128,6 +133,12 @@ static func recipe_of(dish: Dictionary) -> Dictionary:
 	return {"name":dish.name, "ingredients":(dish.ingredients as Dictionary).duplicate(), "time":float(dish.time), "yield":int(dish.yield)}
 
 static func dish(item: String) -> Dictionary:
+	if item == XinsheWorkshop.DISH:
+		return {"id":item, "name":"甘燒乾香菇", "restore":24, "source":"新社香菇寮"}
+	if item=="meinong_dried_radish":
+		return {"id":item,"name":"美濃蘿蔔乾","restore":12,"source":"美濃・冬田白玉日"}
+	if item=="festival_rice_dumpling":
+		return {"id":item,"name":"河岸竹葉粽","restore":25,"source":"宜蘭端午河岸粽攤"}
 	for entry: Dictionary in DISHES:
 		if entry.id == item:return entry
 	return {}

@@ -3,6 +3,7 @@ extends SceneTree
 const World:=preload("res://scripts/world.gd")
 const Goals:=World.RESIDENT_GOALS
 const Tasks:=preload("res://scripts/life_ui_tasks.gd")
+const MuralArt:=preload("res://scripts/public_mural_art.gd")
 
 var app
 var world:World
@@ -10,6 +11,7 @@ var token:String
 var person:Dictionary
 var checks:=0
 var failures:=0
+var output:=""
 
 func _initialize() -> void:run.call_deferred()
 
@@ -37,11 +39,9 @@ func press(id:String) -> void:
 
 func capture(file_name:String) -> void:
 	if DisplayServer.get_name()=="headless":return
-	for arg in OS.get_cmdline_user_args():
-		if not arg.begins_with("--capture-dir="):continue
-		await create_timer(0.35).timeout
-		await RenderingServer.frame_post_draw
-		expect(root.get_texture().get_image().save_png(arg.trim_prefix("--capture-dir=").path_join(file_name))==OK,"Capture "+file_name)
+	await create_timer(0.35).timeout
+	await RenderingServer.frame_post_draw
+	expect(root.get_texture().get_image().save_png(output.path_join(file_name))==OK,"Capture "+file_name)
 
 func text_is_visible(value:String) -> bool:
 	if not is_instance_valid(app.modal):return false
@@ -55,8 +55,14 @@ func open_mural() -> void:
 	await press("PublicMural")
 
 func run() -> void:
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
 	root.size=Vector2i(1280,800) if "--wide" in OS.get_cmdline_user_args() else Vector2i(1024,640)
+	for arg:String in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture-dir="):output=arg.trim_prefix("--capture-dir=")
+	if output.is_empty():output=ProjectSettings.globalize_path("res://../outputs/public-mural/%dx%d"%[root.size.x,root.size.y])
+	DirAccess.make_dir_recursive_absolute(output)
 	app=load("res://main.tscn").instantiate()
+	app.village_art_preview=true
 	root.add_child(app)
 	await process_frame
 	var path:="user://diandian-mural-%d.json"%OS.get_process_id()
@@ -67,12 +73,18 @@ func run() -> void:
 	world=app.session.world
 	token=app.session.profile.token
 	person=world.state.players[token]
+	app.playing=true
+	app.menu.hide()
+	app.hud.show()
+	app.WanganUI.dismiss(app)
 	world.state.board=true
 	world.state.picnic=true
+	world.state.time=660.0
 	world.state.community={"table":World.COMMUNITY.choose_table(world.state)}
 	var board:=Goals.MURAL_SITE
 	stand(board)
 	expect(not world.act(token,"locked",Goals.MURAL_HANG_ACTION,board).ok,"Cannot hang without prior painting")
+	expect(not app.session.snapshot.has(Goals.MURAL_KEY),"Nothing is mounted before the exhibit is hung")
 	person.bonds={"diandian":{"points":24,"talk_day":-1,"gift_day":-1}}
 	person.bond_goals={"diandian":{"3":""}}
 	person[Goals.PAINT_INVITES_KEY]=["aru","xinghe","nuannuan"]
@@ -104,6 +116,27 @@ func run() -> void:
 	await process_frame
 	expect(text_is_visible("晚到的島民") and text_is_visible("掛畫島民"),"Guest portrait and author names are both visible")
 	await capture("02-guest-and-credit.png")
+	app._close_modal()
+	stand(Vector2i(Goals.MURAL_DISPLAY)+Vector2i.DOWN)
+	app._refresh_hud()
+	app.view._process(0.0)
+	expect(app.view.interaction_focus()==Goals.MURAL_POINT,"The physical frame is targeted separately from the notice board")
+	app.toast.hide()
+	await capture("03-mounted-mural.png")
+	if DisplayServer.get_name()!="headless":
+		var frame:Image=root.get_texture().get_image()
+		var anchor:Vector2=(app.view.screen(Goals.MURAL_DISPLAY)-MuralArt.ANCHOR).round()
+		var zoom:float=app.view.view_zoom()
+		var sample:=Vector2i((anchor+Vector2(44.5,29.5))*zoom)
+		if Rect2i(Vector2i.ZERO,frame.get_size()).has_point(sample):
+			var canvas:=frame.get_pixelv(sample)
+			expect(canvas.r>0.9 and canvas.g>0.87 and canvas.b>0.8,"Canvas is rendered at the world interaction point and zoom")
+		else:expect(false,"The visible painting is within the camera")
+	app._interact()
+	await process_frame
+	expect(app.modal.has_meta("mural_page") and text_is_visible("入畫島民 1 位"),"Interact at the actual gallery to open the existing painting")
+	await capture("04-read-from-frame.png")
+	app._close_modal()
 
 	var spot:=World.bond_place(world.state,"diandian")
 	person.region=spot[0]
@@ -126,6 +159,7 @@ func run() -> void:
 	for suffix in ["",".bak",".tmp"]:
 		if FileAccess.file_exists(path+suffix):DirAccess.remove_absolute(path+suffix)
 	app.sound.close()
+	app.queue_free()
 	await create_timer(0.15).timeout
 	print("DIANDIAN_MURAL_UI_TESTS checks=%d failures=%d"%[checks,failures])
 	quit(int(failures>0))

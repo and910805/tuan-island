@@ -1,5 +1,7 @@
 extends RefCounted
 
+const DragonBankArt=preload("res://scripts/dragon_boat_riverbank_art.gd")
+
 # Display-only atlas mapping. World.NAMES and stored inventory IDs are unchanged.
 const IDS:=["wood","stone","fiber","radish","lettuce","wheat",
 	"radish_seed","lettuce_seed","wheat_seed","carp","minnow","redfish",
@@ -21,6 +23,7 @@ const Duck=preload("res://scripts/river_duck.gd")
 static var cache:Dictionary={}
 
 static func icon(id:String) -> Texture2D:
+	if id in DragonBankArt.ITEM_IDS:return DragonBankArt.icon(id)
 	if id in [Squirrel.ACORN,Squirrel.KIT]:return Squirrel.texture(id)
 	if id.begins_with("quality_"):return icon(id.trim_prefix("quality_"))
 	if id==Duck.EGG:return Duck.texture(true)
@@ -67,6 +70,7 @@ static func icon(id:String) -> Texture2D:
 		"egg_basket":return preload("res://scripts/salt_revisit_art.gd").empty_basket_texture()
 		"rope":return preload("res://assets/ui-inventory/rope.png")
 		"flower_pot":return preload("res://assets/ui-inventory/flower-pot.png")
+		"paper_tea_lamp":return preload("res://assets/ui-life/paper-tea-lamp.png")
 		"cotton_cloth":return preload("res://assets/ui-inventory/cotton-cloth.png")
 		"wool_cloth":return preload("res://assets/ui-inventory/wool-cloth.png")
 		"milk":return preload("res://assets/ui-inventory/fresh-milk.png")
@@ -82,12 +86,16 @@ static func icon(id:String) -> Texture2D:
 		"table_vase_herb":return preload("res://assets/ui-inventory/table-vase-herb.png")
 		"table_vase_bluebell":return preload("res://assets/ui-inventory/table-vase-bluebell.png")
 		"table_vase_orange":return preload("res://assets/ui-inventory/table-vase-orange.png")
+		"market_bouquet":return preload("res://assets/life-art/market/market_bouquet.png")
+		"market_flower_box":return preload("res://assets/life-art/market/market_flower_box.png")
+		"market_woven_mat":return preload("res://assets/life-art/market/market_woven_mat.png")
 		"seashell":return preload("res://assets/ui-inventory/wangan-shell.png")
 		"star_rice_ball":return preload("res://assets/ui-inventory/star-rice-ball.png")
 		"strawberry_toast":return preload("res://assets/ui-inventory/strawberry-toast.png")
 		"ginger_tea":return preload("res://assets/ui-inventory/ginger-tea.png")
 		"seafood_rice":return preload("res://assets/ui-inventory/seafood-rice.png")
 		# C12 D05 / D14: themed fallbacks until dedicated art exists (a soup bowl, a vegetable plate).
+		"xinshe_fresh_shiitake","xinshe_dried_shiitake","xinshe_braised_shiitake":return preload("res://scripts/xinshe_workshop_art.gd").icon(id)
 		"forest_mushroom_soup":return preload("res://assets/ui-life/forest-mushroom-soup.png")
 		"rainbow_skewer":return preload("res://assets/ui-life/rainbow-skewer.png")
 		"trout_hotpot":return preload("res://assets/ui-inventory/snow-trout-hotpot.png")
@@ -102,7 +110,38 @@ static func icon(id:String) -> Texture2D:
 		# 第 40 章茶陶組（貓空與鶯歌回訪）：程式繪製的 32px 茶壺茶杯木托盤圖（tea_revisit_art.gd；與世界圖同一張）。
 		"tea_ware_kit":return preload("res://scripts/tea_revisit_art.gd").icon(id)
 		# 第 40 章鹽籃（臺南北門回訪）：程式繪製的 32px 竹編鹽籃圖（salt_revisit_art.gd；與世界圖同一張）。
+		"beimen_tasting_pack":return preload("res://assets/life-art/festival-scenes/moon-supper-cakes.png")
 		"salt_basket_kit":return preload("res://scripts/salt_revisit_art.gd").icon(id)
+		# 第 19 章花宅小燈（元宵・花宅燈路首次終曲紀念）：沿用紙燈籠柱的琥珀色燈籠圖（souvenir_art.gd；與世界圖同一張）。
+		"huazhai_keepsake_lantern":return preload("res://scripts/souvenir_art.gd").piece("lantern_post")
+		"huazhai_plum_lantern", "huazhai_wave_lantern":return preload("res://scripts/furniture_sprite_art.gd").HUAZHAI_LANTERNS[id]
+		# 第 19 章端午木船模型（宜蘭端午首次領取紀念）：沿用河道龍舟的既有 PNG（與水道美術同一張）。
+		"dragon_boat_model":return preload("res://assets/life-art/festival-scenes/yilan-dragon-boat.png")
+		"pomelo_platter":return preload("res://assets/life-art/festival-scenes/pomelo-platter.png")
+		"salt_mirror_tray":return preload("res://assets/life-art/festival-scenes/salt-mirror-tray.png")
+		"weir_scene_tray":return preload("res://assets/life-art/festival-scenes/jibei-weir-scene-tray.png")
+		"meinong_dried_radish":return preload("res://scripts/meinong_farm_art.gd").icon("meinong_dried_radish")
+		"nanliao_kite_charm":return preload("res://scripts/nanliao_kite_art.gd").icon("nanliao_kite_charm")
+		"nanliao_fish_lantern":return preload("res://assets/life-art/festival-scenes/nanliao-fish-lantern.png")
+		"pingxi_wish_lamp":return preload("res://scripts/pingxi_wish_art.gd").icon("lamp")
+		"wangan_star_chart":return preload("res://scripts/wangan_star_night_venue.gd").chart_texture()
+		"lanyang_sluice_model":return preload("res://scripts/lanyang_canal_day_venue.gd").model_icon()
+		"pinglin_tea_mat":return preload("res://scripts/pinglin_tea_street_art.gd").icon()
+		"xinpu_persimmon_basket":return preload("res://scripts/xinpu_yard_art.gd").basket_icon()
+		"chishang_rice_basket":return chishang_rice_basket_icon()
+		"sanyi_window_plaque":return preload("res://assets/sanyi/window-plaque.png")
+		"fucheng_qixi_blessing":return preload("res://assets/fucheng/blessing.png")
+		"yuanli_rush_coaster":return preload("res://scripts/yuanli_weaving_art.gd").coaster_icon()
+		"magong_harbor_lamp":return preload("res://scripts/magong_fireworks_art.gd").lamp_icon()
+		"wangan_harbor_stamp":return preload("res://scripts/wangan_drift_post_art.gd").stamp()
+		"donggang_model_boat":return preload("res://scripts/donggang_harbor_art.gd").icon()
+		"xingang_ceramic_plaque":return preload("res://scripts/xingang_plaque_art.gd").icon()
+		"qigu_bird_plaque":return preload("res://scripts/qigu_wetland_art.gd").plaque()
+		"dongshi_shell_pendant":return preload("res://scripts/dongshi_harbor_art.gd").pendant_icon()
+		"flower_cart_mini":return preload("res://assets/life-art/festival-scenes/tianwei-flower-mini.png")
+		"two_tone_tea_cup":return preload("res://assets/life-art/festival-scenes/tea-travel-cup.png")
+		"rail_desk_lamp":return preload("res://assets/life-art/festival-scenes/rail-desk-lamp.png")
+		"solstice_pattern_bowl":return preload("res://assets/life-art/festival-scenes/solstice-bowl.png")
 		"strawberry_jam":return preload("res://assets/ui-inventory/strawberry-jam.png")
 	if id=="star_spot":return preload("res://assets/ui-inventory/star-spot.png")
 	if id=="bamboo_ayu":return preload("res://assets/ui-inventory/bamboo-ayu.png")
@@ -187,6 +226,56 @@ static func atlas_icon(id:String,path:String,index:int,columns:int)->Texture2D:
 
 static func chowder_icon() -> Texture2D:
 	return preload("res://assets/ui-inventory/corn-chowder.png")
+
+## 池上稻米籃 chishang_rice_basket (also the placed sprite): the existing Xinpu woven tray
+## (xinpu_yard_art.gd basket_icon) with its shadow and front rim kept, the persimmon heap cleared,
+## and a heap of golden rice grain with three green-gold rice sprigs drawn in. 32x32, same style.
+static func chishang_rice_basket_icon() -> Texture2D:
+	if cache.has("chishang_rice_basket"):return cache["chishang_rice_basket"]
+	var img:Image=preload("res://scripts/xinpu_yard_art.gd").basket_icon().get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	for y in range(0,23):
+		for x in range(32):
+			img.set_pixel(x,y,Color(0,0,0,0))
+	var out:=Color("3a2417")
+	var bamboo_dk:=Color("a88a3e")
+	var bamboo:=Color("d8bd6c")
+	var grain:=Color("e6c34a")
+	var grain_lt:=Color("f6e08a")
+	var grain_dk:=Color("b8902e")
+	var stalk:=Color("8c9a34")
+	var stalk_dk:=Color("5f7a2e")
+	for e:Array in [[14,8,out],[13,7,bamboo_dk],[12,6,bamboo]]:
+		var ry:int=e[1]
+		var rx:int=e[0]
+		var cy:int=20 if e[2]==out else (19 if e[2]==bamboo_dk else 18)
+		for y in range(-ry,ry+1):
+			for x in range(-rx,rx+1):
+				if cy+y<23 and float(x*x)/float(rx*rx)+float(y*y)/float(ry*ry)<=1.0:img.set_pixel(16+x,cy+y,e[2])
+	# Heap of rice grain filling the tray.
+	for y in range(-4,5):
+		for x in range(-10,11):
+			if float(x*x)/100.0+float(y*y)/16.0<=1.0:
+				var c:=grain
+				if y<-1:c=grain_lt
+				elif y>2:c=grain_dk
+				if posmod(x*3+y*5,7)==0:c=grain_dk if y<=1 else grain_lt
+				img.set_pixel(16+x,17+y,c)
+	# Three rice sprigs: curved stalk with drooping grain heads.
+	for s:Array in [[10,15,-1],[16,13,0],[22,15,1]]:
+		var sx:int=s[0]
+		var top:int=s[1]-9
+		var lean:int=s[2]
+		for i in range(0,10):
+			var px:=sx+int(lean*i/4.0)
+			img.set_pixel(px,s[1]-i,stalk_dk if i%3==0 else stalk)
+		var hx:int=sx+int(lean*9/4.0)
+		for k in range(0,5):
+			img.set_pixel(hx+(1 if k>1 else 0)+(lean if k>2 else 0),top+k,grain_lt if k%2==0 else grain)
+			img.set_pixel(hx-1+(lean if k>2 else 0),top+1+k,grain)
+		img.set_pixel(hx+1,top-1,grain_dk)
+	cache["chishang_rice_basket"]=ImageTexture.create_from_image(img)
+	return cache["chishang_rice_basket"]
 
 ## T067 暖岩片 warm_stone: program-drawn 32px slab (warm amber top face, burnt-orange
 ## front edge, dark-brown outline, pale-gold glowing specks and two heat wisps above).

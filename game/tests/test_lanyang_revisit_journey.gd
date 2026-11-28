@@ -391,7 +391,7 @@ func plaque_leg() -> void:
 	var box:=World.SHIPPING.cell_for(world.state)
 	deny("ship",box,JSON.stringify([[[kit,1]],1]),"出貨項目重複或無法出售。","ship the plaque kit")
 	var stall:=MKT.cell_for(world.state)
-	deny("market_stock",stall,kit+":1","%s不能擺上市集攤位；攤位只收農漁產、料理和花。"%LR.PLAQUE_NAME,"list the plaque kit on the market stall")
+	deny("market_stock",stall,kit+":1","%s不能擺上市集攤位；攤位只收農漁產、料理、花和市集專賣的花束與家具。"%LR.PLAQUE_NAME,"list the plaque kit on the market stall")
 	deny("sell",SHOP,kit,"這件商品尚未上架","sell the plaque kit to 小栗")
 	var tiles:=[]
 	for tile:Vector2i in PLAQUE_CANDIDATES:

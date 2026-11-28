@@ -28,6 +28,10 @@ const GuardianUI=preload("res://scripts/sleepy_stone_guardian_ui.gd")
 const Shy=preload("res://scripts/shy_mushroom.gd")
 const ShyArt=preload("res://scripts/shy_mushroom_art.gd")
 const ShyUI=preload("res://scripts/shy_mushroom_ui.gd")
+const MudTelegraph=preload("res://scripts/mudling_telegraph.gd")
+const Crab=preload("res://scripts/stone_shelled_crab.gd")
+const CrabArt=preload("res://scripts/stone_shelled_crab_art.gd")
+const CrabUI=preload("res://scripts/stone_shelled_crab_ui.gd")
 const PORTER_ATLAS=preload("res://assets/mine/lost-porter-mouse.png")
 const MEADOW_ATLAS=preload("res://assets/mine/meadow-guardian.png")
 const MEADOW_TABLE_ATLAS=preload("res://assets/mine/meadow-offering-tables.png")
@@ -47,6 +51,27 @@ const LostChicksArt=preload("res://scripts/lost_chicks_art.gd")
 const CookingRelayArt=preload("res://scripts/cooking_relay_art.gd")
 const StrollArt=preload("res://scripts/lantern_stroll_art.gd")
 const WarmLanternArt=preload("res://scripts/warm_lantern_night_art.gd")
+const HuazhaiFestivalArt=preload("res://scripts/huazhai_festival_art.gd")
+const MOON_STALL=preload("res://assets/life-art/festival-scenes/moon-supper-stall.png")
+const LATE_STALL_ART:={
+	"snack":MOON_STALL,
+	"repair":preload("res://assets/life-art/festival-scenes/wangan-seed-fair-stall.png"),
+	"curios":preload("res://assets/life-art/festival-scenes/huazhai-lantern-booth.png"),
+}
+const MOON_OVEN=preload("res://assets/life-art/festival-scenes/moon-supper-oven.png")
+const MOON_CAKES=preload("res://assets/life-art/festival-scenes/moon-supper-cakes.png")
+const SOLSTICE_POT=preload("res://assets/life-art/festival-scenes/solstice-pot.png")
+const PORT_ERRAND_MARKER=preload("res://assets/ui-inventory/rope.png")
+const ROAD_PROJECT_PLAQUE=preload("res://assets/life-art/road-project-plaque.png")
+const CHIME_STAND=preload("res://assets/life-art/festival-scenes/wangan-chime-stand.png")
+const CHIME_PENDANT=preload("res://assets/life-art/festival-scenes/wangan-chime.png")
+const HARVEST_TABLE=preload("res://assets/ui-life/rounded-wood-table-wide.png")
+const HARVEST_HOST_SPRITE=preload("res://assets/life-art/festival-scenes/wangan-harvest-host-map.png")
+const HARVEST_PENNANTS=preload("res://assets/life-art/festival-scenes/wangan-harvest-pennants.png")
+const SolsticeStories=preload("res://scripts/winter_solstice_stories.gd")
+const SOLSTICE_BOWL=preload("res://assets/life-art/festival-scenes/solstice-bowl.png")
+const DragonBankArt=preload("res://scripts/dragon_boat_riverbank_art.gd")
+const DragonBoatUI=preload("res://scripts/dragon_boat_ui.gd")
 const CommunityFeedback=preload("res://scripts/community_feedback.gd")
 const AutomationArt=preload("res://scripts/automation_art.gd")
 const Industry=preload("res://scripts/industry.gd")
@@ -105,6 +130,61 @@ const LabelLayout=preload("res://scripts/world_label_layout.gd")
 const WeatherArt=preload("res://scripts/weather_art.gd")
 var greenhouse_memo:Dictionary={}
 const FlowerWorldArt=preload("res://scripts/flower_world_art.gd")
+const JibeiCoastArt=preload("res://scripts/jibei_coast_art.gd")
+const DadaochengArt=preload("res://scripts/dadaocheng_street_art.gd")
+const DongshiHarbor=preload("res://scripts/dongshi_harbor.gd")
+const DongshiHarborArt=preload("res://scripts/dongshi_harbor_art.gd")
+const XinsheMarketArt=preload("res://scripts/xinshe_market_art.gd")
+const PingxiStreetArt=preload("res://scripts/pingxi_street_art.gd")
+const PingxiGround=preload("res://scripts/pingxi_valley_ground.gd")
+const PingxiWishArt=preload("res://scripts/pingxi_wish_art.gd")
+const MadouArt=preload("res://scripts/madou_orchard_art.gd")
+const QiguArt=preload("res://scripts/qigu_wetland_art.gd")
+const QiguShow=preload("res://scripts/qigu_bird_show_art.gd")
+const XingangPottery=preload("res://scripts/xingang_pottery.gd")
+const XingangArt=preload("res://scripts/xingang_pottery_art.gd")
+const PinglinStreet=preload("res://scripts/pinglin_tea_street.gd")
+const PinglinArt=preload("res://scripts/pinglin_tea_street_art.gd")
+const PinglinTeaArt=preload("res://scripts/pinglin_tea_show_art.gd")
+const XingangWall=preload("res://scripts/xingang_tile_show_art.gd")
+const MeinongArt=preload("res://scripts/meinong_farm_art.gd")
+const ChishangValley=preload("res://scripts/chishang_valley.gd")
+const ChishangArt=preload("res://scripts/chishang_valley_art.gd")
+const SanyiStreet=preload("res://scripts/sanyi_workshop.gd")
+const SanyiArt=preload("res://scripts/sanyi_workshop_art.gd")
+const SanyiDay=preload("res://scripts/sanyi_wood_grain_day.gd")
+const FuchengStreet=preload("res://scripts/fucheng_blessing_street.gd")
+const FuchengArt=preload("res://scripts/fucheng_blessing_street_art.gd")
+const FuchengDay=preload("res://scripts/fucheng_qixi_day.gd")
+const FuchengQixiUI=preload("res://scripts/fucheng_qixi_ui.gd")
+## 府城七夕主持人走路圖：4 欄（步伐）× 4 列（下／左／右／上），每格 32x48；檔案不在時改畫一般人物。
+const FUCHENG_HOST_SHEETS:={"xiaotang":"res://assets/fucheng/xiaotang-walk.png","acheng":"res://assets/fucheng/acheng-walk.png"}
+const FUCHENG_HOST_FRAME:=Vector2(32,48)
+const FUCHENG_HOST_SHIRTS:={"xiaotang":Color("b8574a"),"acheng":Color("4f6f9a")}
+const NanliaoArt=preload("res://scripts/nanliao_harbor_art.gd")
+const XinpuYardArt=preload("res://scripts/xinpu_yard_art.gd")
+const XinpuTransit=preload("res://scripts/transit.gd")
+const XinpuFarmer=preload("res://scripts/xinpu_farmer.gd")
+const XinpuFarmerArt=preload("res://scripts/xinpu_farmer_art.gd")
+const YuanliArt=preload("res://scripts/yuanli_weaving_art.gd")
+const YuanliDay=preload("res://scripts/yuanli_weaving_day.gd")
+const HaikouArt=preload("res://scripts/haikou_wind_art.gd")
+const HaikouWind=preload("res://scripts/haikou_wind_night.gd")
+const MagongArt=preload("res://scripts/magong_fireworks_art.gd")
+const MagongFireworks=preload("res://scripts/magong_fireworks.gd")
+const LukangArt=preload("res://scripts/lukang_egg_day_art.gd")
+const LukangEggDay=preload("res://scripts/lukang_egg_day.gd")
+const DonggangHarborArt=preload("res://scripts/donggang_harbor_art.gd")
+const DonggangHost=preload("res://scripts/donggang_shipwright_host.gd")
+const DonggangHostArt=preload("res://scripts/donggang_shipwright_host_art.gd")
+const DONGGANG_PUBLIC_KEY:="donggang_shipwright_public"
+const DriftPostArt=preload("res://scripts/wangan_drift_post_art.gd")
+const RepairDay=preload("res://scripts/wangan_repair_day.gd")
+const RepairArt=preload("res://scripts/wangan_repair_day_art.gd")
+const RepairUI=preload("res://scripts/wangan_repair_day_ui.gd")
+const XinsheWorkshopArt=preload("res://scripts/xinshe_workshop_art.gd")
+const NEW_YEAR_STALL=preload("res://assets/life-art/dadaocheng/new-year-stall.png")
+const NEW_YEAR_BASKET=preload("res://assets/life-art/dadaocheng/new-year-basket.png")
 const SaltWorldArt=preload("res://scripts/salt_world_art.gd")
 const MarketStall=preload("res://scripts/market_stall.gd")
 const MarketVisitors=preload("res://scripts/market_visitors.gd")
@@ -113,10 +193,13 @@ const MarketDecorArt=preload("res://scripts/market_decor_art.gd")
 const SeaBreezeFairArt=preload("res://scripts/sea_breeze_fair_art.gd")
 const FlowerSceneArt=preload("res://scripts/flower_scene_art.gd")
 const MarketItemArt=preload("res://scripts/inventory_item_art.gd")
+const SEED_FAIR_STALL:=preload("res://assets/life-art/festival-scenes/wangan-seed-fair-stall.png")
 const VineArchArt=preload("res://scripts/vine_arch_art.gd")
 const HarvestUI=preload("res://scripts/harvest_relay_ui.gd")
 const FishMeetUI=preload("res://scripts/fishing_meet_ui.gd")
 const ShowcaseUI=preload("res://scripts/showcase_ui.gd")
+const MuralArt=preload("res://scripts/public_mural_art.gd")
+const GuestRoomRules=preload("res://scripts/house_rooms.gd")
 const SouvenirUI=preload("res://scripts/souvenir_exchange_ui.gd")
 const PublicTillerUI=preload("res://scripts/public_tiller_ui.gd")
 const SouvenirArt=preload("res://scripts/souvenir_art.gd")
@@ -129,6 +212,7 @@ const SaltRevisitArt=preload("res://scripts/salt_revisit_art.gd")
 const SaltBrineArt=preload("res://scripts/salt_brine_art.gd")
 const GoldPanArt=preload("res://scripts/gold_panning_art.gd")
 const OreRouteArt=preload("res://scripts/ore_route_art.gd")
+const MineLanternArt=preload("res://scripts/mine_lantern_route_art.gd")
 const OreRouteSelect=preload("res://scripts/ore_route_ui.gd") # T066：台車／波波空車共用選擇器
 const ORE_CART_TILES_PER_SECOND:=9.0
 const RevisitUI=preload("res://scripts/lanyang_revisit_ui.gd")
@@ -145,6 +229,7 @@ var hide_interaction_prompt:=false
 var first_crop_cue_rect:=Rect2()
 var village_art:RefCounted
 var character_art:RefCounted
+var classic_avatar_art:RefCounted
 var crop_art:RefCounted
 const STEP_LENGTH:=0.58
 var data:Dictionary={}
@@ -165,6 +250,8 @@ var fixed_area_camera:=false:
 		camera_frame=Vector3.ZERO
 var target:=Vector2i.ZERO
 var photograph_mode:=false
+var chishang_previous_time:=0.0
+var chishang_received_at:=0.0
 ## D16: resident id drawn beside the shared table for a solo hotpot photo ("" = nobody extra).
 var photo_guest:=""
 var show_target:=false
@@ -176,7 +263,11 @@ var mill_build_facing := 0
 var area_drag:=false
 var area_start:=Vector2i.ZERO
 var font:FontVariation
+var nameplate_font:FontVariation
 var elapsed:=0.0
+var meinong_year:=0
+var meinong_previous_roots:Array=[]
+var meinong_harvest_fx:Dictionary={}
 var cooking_relay_served_at:=-INF
 var lost_chick_movement:Dictionary={}
 var party_cart_clock_at:=0.0
@@ -184,11 +275,31 @@ var stroll_dim:=false
 var stroll_trail:Array[Vector2]=[]
 var stroll_companion:=Vector2.INF
 var reduced_motion:=false
+var repair_gust_seen:=-1
+var repair_gust_at:=-INF
+var repair_sign_done:=-1
+var repair_sign_at:=-INF
+var repair_spins:=-1
+var repair_vane_at:=-INF
 var label_text_scale:=1.0
 var night_lamp_pool:GradientTexture2D
 var spore_lamp_pool:GradientTexture2D
 var zoom:=2.0
 var display_positions:Dictionary={}
+var supper_poses:Dictionary={}
+var harvest_host_pose:Dictionary={}
+var xinpu_farmer_pose:Dictionary={}
+var donggang_host_pose:Dictionary={}
+# 東港試航模型貼圖快取：key 為 color|flag|lit，組合有限，避免每幀重新產生。
+var donggang_models:Dictionary={}
+var beimen_host_pose:Dictionary={}
+var pinglin_poses:Dictionary={}
+var pinglin_decor:Array[Dictionary]=[]
+## 府城七夕主持人：id -> helper cast 的一筆＋visual_from/visual_at；fucheng_host_calm 記錄這份是用哪種模式算的。
+var fucheng_host_poses:Dictionary={}
+var fucheng_host_calm:=false
+var fucheng_host_sheets:Dictionary={}
+var harvest_guest_poses:Dictionary={}
 ## Roof tiles cut away for the local player this frame (RoofVisibility); computed once at the
 ## top of _draw so the roof pass and roof-linked props (bamboo curtain) share one answer.
 var roof_faded:Dictionary={}
@@ -210,6 +321,8 @@ var focused_label:=""
 var guardian_lit_bell:=-1
 ## 害羞菇 ring/label state from ShyUI.view_state (set by main every frame; {} = idle).
 var shy_view:Dictionary={}
+## 石殼蟹 ground-ring/label state from CrabUI.view_state (set by main every frame; {} = idle).
+var crab_view:Dictionary={}
 var shy_spore_received:=0.0
 var porter_walk_started:float=-INF
 var hedgehog_nap_cell:=World.Hedgehog.NO_BASKET
@@ -330,6 +443,20 @@ func update_snapshot(snapshot:Dictionary,id:String) -> Array:
 	if snapshot.has(World.SHY_SPORES.VIEW):shy_spore_received=elapsed
 	var changed_region:=region_id()!=str(snapshot.get("region_id","home"))
 	var recenter_camera:=data.is_empty() or changed_region or id!=player_id or float(snapshot.get("time",0))<float(data.get("time",0))
+	if str(snapshot.get("region_id",""))==ChishangValley.REGION:
+		var stamp:=float(snapshot.get("time",0.0))
+		var previous:=float(data.get("time",stamp))
+		if stamp!=previous or recenter_camera:
+			chishang_previous_time=stamp if recenter_camera or stamp-previous>0.25 else previous
+			chishang_received_at=elapsed
+	_observe_supper_guests(snapshot,recenter_camera)
+	_observe_harvest_host(snapshot,recenter_camera)
+	_observe_xinpu_farmer(snapshot,recenter_camera)
+	_observe_donggang_host(snapshot,recenter_camera)
+	_observe_harvest_guests(snapshot,recenter_camera)
+	_observe_beimen_host(snapshot,recenter_camera)
+	_observe_pinglin_residents(snapshot,recenter_camera)
+	_observe_fucheng_hosts(snapshot,recenter_camera)
 	if recenter_camera or not snapshot.get("porter_available",false):
 		porter_walk_started=-INF
 	elif data.get("porter_available",false):
@@ -500,6 +627,309 @@ func _observe_sprinklers(snapshot:Dictionary,reset:bool) -> void:
 		if watered_at>=0.0 and watered_at>float(old.get("last_water",-1.0)):
 			sprinkler_sprays[key]=elapsed
 
+func _observe_supper_guests(snapshot:Dictionary,reset:bool) -> void:
+	var previous:=supper_poses
+	supper_poses={}
+	var guests:Array=snapshot.get(World.MOON_SUPPER_GUESTS.KEY,[])
+	for resident:String in guests:
+		var pose:=World.Village.resident_pose(snapshot,resident)
+		if pose.is_empty():continue
+		var old:Dictionary=previous.get(resident,{})
+		var target:Vector2=pose.position
+		var prior:Vector2=old.get("position",target)
+		# Interpolate short snapshot steps, but snap on an arrival correction or a clock skip.
+		if not reset and not reduced_motion and pose.walking and prior.distance_squared_to(target)<0.81:
+			pose.visual_from=_resident_visual_position(old) if not old.is_empty() else target
+		else:
+			pose.visual_from=target
+		pose.visual_at=elapsed
+		supper_poses[resident]=pose
+
+func _resident_visual_position(pose:Dictionary) -> Vector2:
+	var target:Vector2=pose.position
+	return Vector2(pose.visual_from).lerp(target,clampf((elapsed-float(pose.visual_at))/0.15,0.0,1.0))
+
+func chishang_host_pose(time:float) -> Dictionary:
+	if reduced_motion or photograph_mode:
+		return World.CHISHANG_FEAST.host_pose(time,true)
+	var pose:=World.CHISHANG_FEAST.host_pose(time)
+	var gap:=time-chishang_previous_time
+	if pose.get("walking",false) and gap>0.0 and gap<=0.25:
+		var visual_time:=minf(time,chishang_previous_time+elapsed-chishang_received_at)
+		return World.CHISHANG_FEAST.host_pose(visual_time)
+	return pose
+
+func _observe_harvest_host(snapshot:Dictionary,reset:bool) -> void:
+	var position:=World.wangan_harvest_host_position(snapshot)
+	if not position.is_finite():
+		harvest_host_pose={}
+		return
+	var start:=position
+	if not reset and not reduced_motion and not harvest_host_pose.is_empty() and position.distance_squared_to(harvest_host_pose.position)<0.81:
+		start=_resident_visual_position(harvest_host_pose)
+	harvest_host_pose={"position":position,"visual_from":start,"visual_at":elapsed}
+
+func _draw_harvest_host(row:int) -> void:
+	if harvest_host_pose.is_empty() or floori(harvest_host_pose.position.y)!=row:return
+	var host:Dictionary=data[World.WANGAN_HARVEST_HOST_POINT]
+	var position:Vector2=harvest_host_pose.position if reduced_motion else _resident_visual_position(harvest_host_pose)
+	var feet:=screen(position+Vector2(0.0,0.2)).round()
+	var bob:=roundf(absf(sin(elapsed*12.0))) if host.walking and not reduced_motion else 0.0
+	var zoom:=view_zoom()
+	var turn:float=-1.0 if host.face_left else 1.0
+	draw_set_transform(feet*zoom,0.0,Vector2(turn*zoom,zoom))
+	draw_texture_rect(HARVEST_HOST_SPRITE,Rect2(-20.0,-39.0-bob,40.0,40.0),false)
+	draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE*zoom)
+	character_label_obstacles.append(LabelLayout.body_rect(feet))
+	world_label(feet+Vector2(0.0,-48.0),"茂叔",World.WANGAN_HARVEST_HOST_POINT)
+
+func _observe_xinpu_farmer(snapshot:Dictionary,reset:bool) -> void:
+	var visit:=XinpuFarmer.visit(snapshot)
+	if visit.is_empty():
+		xinpu_farmer_pose={}
+		return
+	var position:Vector2=visit.position
+	var start:=position
+	if not reset and not reduced_motion and not xinpu_farmer_pose.is_empty() and position.distance_squared_to(xinpu_farmer_pose.position)<0.81:
+		start=_resident_visual_position(xinpu_farmer_pose)
+	visit.visual_from=start
+	visit.visual_at=elapsed
+	xinpu_farmer_pose=visit
+
+func _draw_xinpu_farmer(row:int) -> void:
+	if xinpu_farmer_pose.is_empty() or floori(xinpu_farmer_pose.position.y)!=row:return
+	var calm:=reduced_motion or photograph_mode
+	var position:Vector2=xinpu_farmer_pose.position if calm else _resident_visual_position(xinpu_farmer_pose)
+	var feet:=screen(position+Vector2(0.0,0.18)).round()
+	var step:=1+floori(elapsed*6.0)%2 if not calm and xinpu_farmer_pose.walking else 0
+	var texture:=XinpuFarmerArt.sprite(xinpu_farmer_pose.year,xinpu_farmer_pose.facing,step)
+	var size:=Vector2(36.0,36.0)
+	draw_texture_rect(texture,Rect2(feet-Vector2(size.x*0.5,size.y),size),false)
+	character_label_obstacles.append(LabelLayout.body_rect(feet))
+	world_label(feet+Vector2(0,-45),xinpu_farmer_pose.name,XinpuFarmer.POINT)
+
+# 苑裡編席庄：站牌與各站點標籤、備料架／織架／掛席的即時疊圖（來自公開快照）。
+func _draw_yuanli_cell(at:Vector2,p:Vector2i,public:Dictionary) -> void:
+	var loom:Dictionary=public.get("loom",{}) if public.get("loom",{}) is Dictionary else {}
+	var pattern:Dictionary=public.get("pattern",{}) if public.get("pattern",{}) is Dictionary else {}
+	var pattern_id:String=str(pattern.get("id",""))
+	if p==YuanliArt.STACK_RECT.position:
+		var prepared:int=int(public.get("prepared",0))
+		if prepared>0:draw_texture(YuanliArt.stack_overlay(prepared),at)
+	if p==YuanliArt.LOOM_RECT.position and loom.get("active",false)==true:
+		var done:int=int(loom.get("row",0))
+		if done>0:draw_texture(YuanliArt.loom_overlay(pattern.get("rows",[]),done,pattern_id),at)
+	if p==YuanliArt.RACK_RECT.position and public.get("show",false)==true:
+		draw_texture(YuanliArt.hanging_mat_frame(1.0,pattern_id),at)
+	if p==XinpuTransit.YUANLI_STATION:world_label(at+Vector2(16,-25),"苑裡編席庄站牌","transit:bus")
+	var weave_site:Variant=XinpuTransit.YUANLI_SITES.find_key(p)
+	if weave_site!=null:world_label(at+Vector2(16,-28),XinpuTransit.YUANLI_LABELS[weave_site],YuanliDay.POINT_PREFIX+str(weave_site))
+
+func _draw_yuanli_masters(row:int,public:Dictionary) -> void:
+	var names:Array=public.get("masters",[]) if public.get("masters",[]) is Array else []
+	var loom:Dictionary=public.get("loom",{}) if public.get("loom",{}) is Dictionary else {}
+	var calm:=reduced_motion or photograph_mode
+	for i in mini(names.size(),YuanliArt.MASTER_SPOTS.size()):
+		var spot:Vector2=YuanliArt.MASTER_SPOTS[i]
+		if floori(spot.y)!=row:continue
+		var pose:int=1 if loom.get("active",false)==true and not calm and floori(elapsed*2.0+float(i))%2==0 else 0
+		var feet:=screen(spot).round()
+		draw_texture(YuanliArt.master_sprite(str(names[i]),pose),feet-Vector2(16,46))
+		character_label_obstacles.append(LabelLayout.body_rect(feet))
+		world_label(feet+Vector2(0,-52),str(names[i]),"yuanli_master_"+str(i))
+
+func _observe_donggang_host(snapshot:Dictionary,reset:bool) -> void:
+	var visit:=DonggangHost.visit(snapshot)
+	if visit.is_empty():
+		donggang_host_pose={}
+		return
+	var position:=DonggangHost.position_of(visit)
+	var start:=position
+	if not reset and not reduced_motion and not donggang_host_pose.is_empty() and position.distance_squared_to(donggang_host_pose.position)<0.81:
+		start=_resident_visual_position(donggang_host_pose)
+	visit.position=position
+	visit.visual_from=start
+	visit.visual_at=elapsed
+	donggang_host_pose=visit
+
+func _draw_donggang_host(row:int) -> void:
+	if donggang_host_pose.is_empty() or floori(donggang_host_pose.position.y)!=row:return
+	var calm:=reduced_motion or photograph_mode
+	var position:Vector2=donggang_host_pose.position if calm else _resident_visual_position(donggang_host_pose)
+	var feet:=screen(position+Vector2(0.0,0.18)).round()
+	var step:=1+floori(elapsed*6.0)%(DonggangHostArt.STEP_FRAMES-1) if not calm and donggang_host_pose.walking else 0
+	var facing:=Vector2i(donggang_host_pose.cell)-Vector2i(donggang_host_pose.from)
+	var texture:=DonggangHostArt.sprite(facing if facing!=Vector2i.ZERO else Vector2i.DOWN,step)
+	draw_texture_rect(texture,Rect2(feet-Vector2(18.0,36.0),Vector2(36.0,36.0)),false)
+	character_label_obstacles.append(LabelLayout.body_rect(feet))
+	world_label(feet+Vector2(0,-45),donggang_host_pose.name,DonggangHost.POINT)
+
+func _observe_harvest_guests(snapshot:Dictionary,reset:bool) -> void:
+	var previous:=harvest_guest_poses
+	harvest_guest_poses={}
+	for exhibit:Dictionary in snapshot.get(World.WANGAN_HARVEST_RESIDENTS_KEY,[]):
+		if not exhibit.has("guest"):continue
+		var guest:Dictionary=exhibit.guest
+		var id:="harvest_guest:"+str(exhibit.id).get_slice(":",1)
+		var position:=Vector2(float(guest.x),float(guest.y))
+		var start:=position
+		var old:Dictionary=previous.get(id,{})
+		if not reset and not reduced_motion and not old.is_empty() and position.distance_squared_to(old.position)<0.81:
+			start=_resident_visual_position(old)
+		harvest_guest_poses[id]={"position":position,"visual_from":start,"visual_at":elapsed,
+			"name":exhibit.name,"guest_id":exhibit.guest_id,"walking":guest.walking,"face_left":guest.face_left}
+
+func _draw_harvest_guests(row:int) -> void:
+	for id:String in harvest_guest_poses:
+		var pose:Dictionary=harvest_guest_poses[id]
+		if floori(pose.position.y)!=row:continue
+		var position:Vector2=pose.position if reduced_motion else _resident_visual_position(pose)
+		var feet:=screen(position+Vector2(0,0.2)).round()
+		var bob:=roundf(absf(sin(elapsed*12.0))) if pose.walking and not reduced_motion else 0.0
+		var zoom:=view_zoom()
+		var turn:= -1.0 if pose.face_left else 1.0
+		draw_set_transform((feet-Vector2(0,bob))*zoom,0.0,Vector2(turn*zoom,zoom))
+		if pose.guest_id=="chacha":
+			preload("res://scripts/tea_resident_art.gd").draw_resident(self,Vector2.ZERO,"host")
+		else:
+			const AleiArt=preload("res://scripts/flower_resident_art.gd")
+			var texture:=AleiArt.resident_texture()
+			if texture:draw_texture(texture,-Vector2(AleiArt.RESIDENT_FEET))
+		draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE*zoom)
+		character_label_obstacles.append(LabelLayout.body_rect(feet))
+		if focused_label==id:world_label(feet+Vector2(0,-52),str(pose.name),id)
+
+## 坪林茶街居民（阿霧、阿梅）：位置只來自快照的遊戲時間（PinglinStreet.residents），所以所有訪客看到同一幅畫面。
+## 動畫（走路腳步、備茶的小幅起伏、短距離補間）在減少動態／攝影模式下關閉，座標仍照遊戲時鐘走。
+const PINGLIN_FACES:=[Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP]
+const PINGLIN_STATUS:={"prepare":"備茶","greet":"迎客","gather":"茶席"}
+
+func _observe_pinglin_residents(snapshot:Dictionary,reset:bool) -> void:
+	var previous:=pinglin_poses
+	pinglin_poses={}
+	pinglin_decor.clear()
+	if str(snapshot.get("region_id",""))!=PinglinStreet.REGION:return
+	pinglin_decor=PinglinStreet.decor(snapshot)
+	for resident:Dictionary in PinglinStreet.residents(snapshot):
+		var id:String=resident.id
+		var target:Vector2=resident.at
+		var old:Dictionary=previous.get(id,{})
+		var start:=target
+		if not reset and not reduced_motion and not old.is_empty() and target.distance_squared_to(old.position)<0.81:
+			start=_resident_visual_position(old)
+		pinglin_poses[id]={"position":target,"visual_from":start,"visual_at":elapsed,"pose":resident.pose,"face":resident.face}
+
+## One painter's-sort row of the tea street: court decoration first, then the residents standing on this row.
+func _draw_pinglin_row(row:int) -> void:
+	var calm:=reduced_motion or photograph_mode
+	var steam:=0 if calm else floori(elapsed*3.0)%PinglinTeaArt.FRAMES
+	for item:Dictionary in pinglin_decor:
+		var cell:Vector2i=item.cell
+		if cell.y!=row:continue
+		var at:=screen(Vector2(cell))
+		if item.kind=="mat":
+			draw_texture_rect(PinglinArt.icon(),Rect2(at+Vector2(0,2),Vector2(32,28)),false)
+		else:
+			for cup in 3:
+				draw_texture_rect(PinglinTeaArt.cup_texture(1,cup,0,steam),Rect2(at+Vector2(5+cup*13,19),Vector2(14,13)),false)
+	for id:String in PinglinStreet.RESIDENT_IDS:
+		var pose:Dictionary=pinglin_poses.get(id,{})
+		if pose.is_empty() or floori(pose.position.y)!=row:continue
+		var position:Vector2=pose.position if calm else _resident_visual_position(pose)
+		var kind:String=pose.pose
+		var bob:=0.0
+		if not calm:
+			if kind=="walk":bob=roundf(absf(sin(elapsed*9.0+(1.0 if id=="amei" else 0.0))))
+			elif kind=="prepare":bob=roundf(0.5+0.5*sin(elapsed*2.4))
+		var feet:=screen(position+Vector2(0,0.2)).round()-Vector2(0,bob)
+		var facing:Vector2i=PINGLIN_FACES[clampi(int(pose.face),0,3)]
+		var stride:=0.0 if calm else elapsed*5.8
+		person_sprite(feet,Color.WHITE,"farmer",facing,stride,kind=="walk",false,false,0.0,false,PinglinStreet.RESIDENT_LOOKS[id])
+		if kind=="prepare":
+			if id=="awu":draw_texture_rect(PinglinTeaArt.cup_texture(1,0,0,steam),Rect2(feet+Vector2(8,-20),Vector2(14,13)),false)
+			else:draw_texture_rect(PinglinArt.icon(),Rect2(feet+Vector2(-9,-30),Vector2(16,14)),false)
+		var title:String=PinglinStreet.RESIDENT_NAMES[id]
+		if PINGLIN_STATUS.has(kind):title+="・"+PINGLIN_STATUS[kind]
+		world_label(feet+Vector2(0,-48),title,PinglinStreet.RESIDENT_PREFIX+id)
+
+## 府城七夕的兩位走動主持人（小棠、阿澄）：位置只來自 helper 的 cast(snapshot)（遊戲時鐘），
+## 一般模式只做 0.15 秒的短距離補間；減少動態／攝影模式改用 helper 的靜態站位，不補間、不踏步。
+func _observe_fucheng_hosts(snapshot:Dictionary,reset:bool) -> void:
+	var previous:=fucheng_host_poses
+	fucheng_host_poses={}
+	var calm:=reduced_motion or photograph_mode
+	fucheng_host_calm=calm
+	if str(snapshot.get("region_id",""))!=FuchengStreet.REGION:return
+	var cast:=FuchengQixiUI.Procession.cast(snapshot,calm)
+	for id:String in FuchengQixiUI.HOST_IDS:
+		var host:Variant=cast.get(id)
+		if not (host is Dictionary):continue
+		var at:Variant=(host as Dictionary).get("position")
+		if not (at is Vector2) or not (at as Vector2).is_finite():continue
+		var pose:Dictionary=(host as Dictionary).duplicate()
+		var target:Vector2=at
+		var old:Dictionary=previous.get(id,{})
+		var start:=target
+		if not reset and not calm and not old.is_empty() and target.distance_squared_to(old.position)<0.81:
+			start=_resident_visual_position(old)
+		pose.visual_from=start
+		pose.visual_at=elapsed
+		fucheng_host_poses[id]=pose
+
+## 目前畫面上的主持人（id -> {position,direction,walking,name,role}）。E 提示（interaction_focus）、
+## 名牌與 main._interact 都用這一份，所以按 E 的對象就是畫面上標著的那一位。
+func fucheng_hosts() -> Dictionary:
+	if region_id()!=FuchengStreet.REGION:return {}
+	if (reduced_motion or photograph_mode)!=fucheng_host_calm:_observe_fucheng_hosts(data,true)
+	var out:={}
+	for id:String in fucheng_host_poses:
+		var pose:Dictionary=fucheng_host_poses[id]
+		var shown:Dictionary=pose.duplicate()
+		shown.position=pose.position if fucheng_host_calm else _resident_visual_position(pose)
+		shown.walking=bool(pose.get("walking",false)) and not fucheng_host_calm
+		out[id]=shown
+	return out
+
+func _fucheng_host_sheet(id:String) -> Texture2D:
+	if not fucheng_host_sheets.has(id):
+		var sheet:Texture2D=null
+		var path:String=FUCHENG_HOST_SHEETS.get(id,"")
+		if not path.is_empty() and ResourceLoader.exists(path):
+			sheet=load(path) as Texture2D
+		# 尺寸不足 4x4 格時視為缺圖，改畫一般人物。
+		if sheet!=null and (sheet.get_width()<int(FUCHENG_HOST_FRAME.x)*4 or sheet.get_height()<int(FUCHENG_HOST_FRAME.y)*4):sheet=null
+		fucheng_host_sheets[id]=sheet
+	return fucheng_host_sheets[id]
+
+static func fucheng_host_sheet_row(facing:Vector2i) -> int:
+	if facing.y<0:return 3
+	if facing.x>0:return 2
+	if facing.x<0:return 1
+	return 0
+
+## 畫在腳下那一列（feet = 位置往下 0.2 格），所以會被前排的攤子、屋簷正確遮住。
+func _draw_fucheng_hosts(row:int,hosts:Dictionary) -> void:
+	for id:String in FuchengQixiUI.HOST_IDS:
+		var pose:Dictionary=hosts.get(id,{})
+		if pose.is_empty():continue
+		var position:Vector2=pose.position
+		if floori(position.y+0.2)!=row:continue
+		var walking_now:bool=pose.walking
+		var facing:Vector2i=pose.get("direction",Vector2i.DOWN) if pose.get("direction") is Vector2i else Vector2i.DOWN
+		if facing==Vector2i.ZERO:facing=Vector2i.DOWN
+		var feet:=screen(position+Vector2(0,0.2)).round()
+		var sheet:=_fucheng_host_sheet(id)
+		if sheet!=null:
+			var column:=floori(elapsed*6.0)%4 if walking_now else 0
+			var source:=Rect2(Vector2(column,fucheng_host_sheet_row(facing))*FUCHENG_HOST_FRAME,FUCHENG_HOST_FRAME)
+			draw_texture_rect_region(sheet,Rect2(feet-Vector2(FUCHENG_HOST_FRAME.x*0.5,FUCHENG_HOST_FRAME.y-2.0),FUCHENG_HOST_FRAME),source)
+			character_label_obstacles.append(LabelLayout.body_rect(feet))
+		else:
+			person_sprite(feet,FUCHENG_HOST_SHIRTS.get(id,Color("8a6a4a")),"guest",facing,elapsed*5.8 if walking_now else 0.0,walking_now)
+		var title:=str(pose.get("name",""))
+		if title.is_empty():title=str(FuchengQixiUI.host_profile(id).get("name",id))
+		world_label(feet+Vector2(0,-44),title,FuchengQixiUI.HOST_PREFIX+id)
+
 func _ready() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	if village_art_preview:
@@ -510,7 +940,9 @@ func _ready() -> void:
 		crop_art=CropSprites.new()
 		if not crop_art.setup():crop_art=null
 	feedback_atlas=load("res://assets/ui-inventory/items.png") as Texture2D
-	font=preload("res://scripts/island_type.gd").regular()
+	var typography=preload("res://scripts/island_type.gd")
+	font=typography.regular()
+	nameplate_font=typography.heading()
 
 func _exit_tree() -> void:
 	if village_art:
@@ -820,9 +1252,67 @@ func _draw() -> void:
 	var transit:=TransitArt.NAMES.has(region_id())
 	var tea_region:=region_id() in ["maokong","yingge"]
 	var flower_region:=region_id()==World.FLOWER_NURSERY.REGION
+	var jibei_region:=region_id()==World.JIBEI_SHORE.REGION
+	var dadaocheng_region:=region==World.DADAOCHENG_STREET.REGION
+	var dadaocheng_market:=dadaocheng_region and World.dadaocheng_new_year_live(data)
+	var dongshi_region:=region==DongshiHarbor.REGION
+	var xinshe_region:=region==World.XINSHE_MARKET.REGION
+	var pingxi_region:=region==World.PINGXI_STREET.REGION
+	var madou_region:=region==World.MADOU.REGION
+	var qigu_region:=region==World.QIGU.REGION
+	var xingang_region:=region==XingangPottery.REGION
+	var pinglin_region:=region==PinglinStreet.REGION
+	var orchard_crate:Dictionary=data.get(World.MADOU_SUPPLY.VIEW_KEY,{}) if madou_region else {}
+	var orchard_picked:Array=orchard_crate.get("picked",[])
+	var orchard_ripe:Array=orchard_crate.get("ripe",[]) if orchard_crate.get("phase","")=="open" else []
+	var meinong_region:=region==World.MEINONG_FARM.REGION
+	var chishang_region:=region==ChishangValley.REGION
+	var sanyi_region:=region==SanyiStreet.REGION
+	var sanyi_display:Array=data.get(SanyiDay.VIEW_KEY,{}).get("gallery",[]) if sanyi_region else []
+	var fucheng_region:=region==FuchengStreet.REGION
+	var fucheng_hosts_now:=fucheng_hosts() if fucheng_region else {}
+	var feast_time:=float(data.get("time",0.0))
+	var feast_phase:=World.CHISHANG_FEAST.calendar(feast_time) if chishang_region else {}
+	var feast_pose:=chishang_host_pose(feast_time) if chishang_region else {}
+	var feast_host_position:Vector2=feast_pose.get("position",Vector2(-1,-1))
+	var feast_host_cell:=Vector2i(feast_host_position.floor())
+	var nanliao_region:=region==World.NANLIAO_HARBOR.REGION
+	var xinpu_region:=region==XinpuTransit.XINPU_REGION
+	var xinpu_texture:Texture2D=XinpuYardArt.texture() if xinpu_region else null
+	var yuanli_region:=region==XinpuTransit.YUANLI_REGION
+	var yuanli_texture:Texture2D=YuanliArt.texture() if yuanli_region else null
+	var yuanli_public:Dictionary=data.get(YuanliDay.PUBLIC_KEY,{}) if yuanli_region and data.get(YuanliDay.PUBLIC_KEY,{}) is Dictionary else {}
+	var haikou_region:=region==XinpuTransit.HAIKOU_REGION
+	var haikou_texture:Texture2D=HaikouArt.texture() if haikou_region else null
+	var haikou_public:Dictionary=data.get(HaikouWind.PUBLIC_KEY,{}) if haikou_region and data.get(HaikouWind.PUBLIC_KEY,{}) is Dictionary else {}
+	var magong_region:=region==XinpuTransit.MAGONG_REGION
+	var magong_texture:Texture2D=MagongArt.texture() if magong_region else null
+	var magong_public:Dictionary=data.get(MagongFireworks.PUBLIC_KEY,{}) if magong_region and data.get(MagongFireworks.PUBLIC_KEY,{}) is Dictionary else {}
+	var lukang_region:=region==LukangEggDay.REGION
+	var lukang_texture:Texture2D=LukangArt.texture() if lukang_region else null
+	var lukang_public:Dictionary=data.get(LukangEggDay.PUBLIC_KEY,{}) if lukang_region and data.get(LukangEggDay.PUBLIC_KEY,{}) is Dictionary else {}
+	var donggang_region:=region==XinpuTransit.DONGGANG_REGION
+	var donggang_texture:Texture2D=DonggangHarborArt.texture() if donggang_region else null
+	var donggang_backdrop:Texture2D=DonggangHarborArt.backdrop() if donggang_region else null
+	var donggang_public:Dictionary=data.get(DONGGANG_PUBLIC_KEY,{}) if donggang_region and data.get(DONGGANG_PUBLIC_KEY,{}) is Dictionary else {}
+	var nanliao_wind := 0.5
+	var nanliao_relay := -1.0
+	var nanliao_flight: Dictionary = {}
+	var tide_page:Dictionary=data.get(World.NANLIAO_TIDE.VIEW_KEY,{}) if nanliao_region else {}
+	var tide_target:=World.NANLIAO_TIDE.target(int(tide_page.get("year",1))) if not tide_page.is_empty() else {}
+	if nanliao_region:
+		var harbor_time := float(data.get("time",0.0))
+		var wind := World.NANLIAO_KITE.wind_at(harbor_time,World.nanliao_kite_weather(harbor_time))
+		nanliao_wind = {"lull":0.12,"steady":0.67,"gust":0.95}[wind]
+		nanliao_relay = World.nanliao_relay(harbor_time)
+		nanliao_flight = data.get("nanliao_kite_flight",{})
+	var wish_open: bool = pingxi_region and data.get(World.PINGXI_WISH.VIEW_KEY,{}).get("phase","")=="open"
+	var xinshe_fair:=xinshe_region and World.XINSHE_FAIR_VENUE.active(data)
 	var salt_region:=region_id()==World.SALT_PAN.REGION
 	var tea_house:=World.TEA_HOUSE_INTERIOR
 	var in_tea_house:bool=region_id()==tea_house.REGION and tea_house.inside(data.players.get(player_id,{}))
+	var indoor_tea:bool=in_tea_house and data.get(World.TEA_REVISIT.HOUSE_KEY,{}).get("occupied",false)
+	var indoor_cups:=World.TEA_SERVICE.portions(data,World.TEA_REVISIT.HOUSE_KEY) if indoor_tea else 0
 	var tea_anchors:Dictionary={}
 	if region_id()==tea_house.REGION:tea_house.points(data,data.players.get(player_id,{}),tea_anchors)
 	var pottery:=World.POTTERY_WORKSHOP_INTERIOR
@@ -830,6 +1320,11 @@ func _draw() -> void:
 	var pottery_anchors:Dictionary={}
 	if region_id()==pottery.REGION:pottery.points(data.players.get(player_id,{}),pottery_anchors)
 	var tea_sites:Dictionary={} if in_tea_house or in_pottery else tea_points(region_id(),data)
+	var exhibit_stations:Dictionary={}
+	if tea_region and not in_tea_house and not in_pottery:
+		for point:String in World.TEA_EXHIBIT_VENUE.points(data):
+			var station:=point.trim_prefix(World.TEA_EXHIBIT_VENUE.PREFIX)
+			exhibit_stations[World.TEA_EXHIBIT_VENUE.CELLS[station]]=station
 	var tea_record:Dictionary=data.get("tea_ceramics",{}).get("own_record",{}) if tea_region else {}
 	var resident_at_station:Dictionary=World.STATION_LIFE.RESIDENTS.get(region_id(),{})
 	var station_repaired:bool=data.get("station_life",{}).get("repairs",{}).get(region_id(),false)
@@ -843,6 +1338,9 @@ func _draw() -> void:
 	var shy_record:Dictionary=ShyUI.record_of(data,player_id) if shy_open else {}
 	var shy_adventure:=shy_open and data.has(World.SHY_SPORES.VIEW) and not Shy.open(shy_record)
 	var shy_spore:Dictionary=data.get(World.SHY_SPORES.VIEW,{}) if shy_adventure else {}
+	var crab_open:=CrabUI.available(data)
+	var crab_record:Dictionary=CrabUI.record_of(data,player_id) if crab_open else {}
+	var crab_cell:Vector2i=Crab.crab_cell(crab_record) if crab_open else Vector2i(-1,-1)
 	var porter_open:bool=data.get("porter_available",false)
 	var meadow_open:bool=data.get(World.MEADOW.AVAILABLE,false)
 	var meadow_record:=int(data.players.get(player_id,{}).get(World.MEADOW.FIELD,0))
@@ -884,6 +1382,7 @@ func _draw() -> void:
 	var chunked:bool=home and village_art!=null and village_art.draw_base(self,camera,drawn)
 	var base_complete:bool=chunked and village_art.visible_base_complete
 	var ground:Dictionary=data.ground
+	var plaques:Dictionary=data.get(World.ROAD_PROJECT.VIEW_KEY,{}).get(World.ROAD_PROJECT.PLAQUES,{}) if home else {}
 	var crops:Dictionary=data.crops
 	var forest:Dictionary=data.get("forest",{})
 	var objects:Dictionary=data.objects
@@ -910,6 +1409,7 @@ func _draw() -> void:
 					village_art.draw_prop(self,at,prop-1,0.5)
 				if (floor_tile!=null or crop!=null) and not VillagePreview.wet_at(p,bridge_built):
 					if floor_tile!=null:ground_tile(at,floor_tile.type,str(floor_tile.get("style","")))
+					if plaques.has(k):draw_texture(ROAD_PROJECT_PLAQUE,at+Vector2(4,4))
 					if crop!=null:crop_tile(at,crop)
 				continue
 			var at:=screen(Vector2(p))
@@ -939,6 +1439,78 @@ func _draw() -> void:
 				World.REGIONS.Bamboo.ground(self,at,p)
 				_draw_leaf_mat(at,k)
 				if data.crops.has(k):crop_tile(at,data.crops[k])
+				continue
+			if jibei_region:
+				JibeiCoastArt.ground(self,at,p)
+				continue
+			if dadaocheng_region:
+				DadaochengArt.draw_ground(self,at,p,0.0 if reduced_motion else elapsed)
+				continue
+			if dongshi_region:
+				DongshiHarborArt.draw_ground(self,at,p,0.0 if reduced_motion or photograph_mode else elapsed)
+				continue
+			if xinshe_region:
+				XinsheMarketArt.ground(self,at,p)
+				continue
+			if pingxi_region:
+				PingxiGround.ground(self,at,p,0.0 if reduced_motion or photograph_mode else elapsed)
+				continue
+			if madou_region:
+				MadouArt.ground(self,at,p,0.0 if reduced_motion or photograph_mode else elapsed)
+				continue
+			if qigu_region:
+				QiguArt.tile(self,at,p,0.0 if reduced_motion or photograph_mode else elapsed)
+				continue
+			if xingang_region:
+				XingangArt.tile(self,at,p,0.0 if reduced_motion or photograph_mode else elapsed)
+				continue
+			if pinglin_region:
+				PinglinArt.tile(self,at,p,0.0 if reduced_motion or photograph_mode else elapsed)
+				continue
+			if meinong_region:
+				MeinongArt.ground(self,at,p,0.0 if reduced_motion or photograph_mode else elapsed)
+				continue
+			if chishang_region:
+				ChishangArt.ground(self,at,p,0.0 if reduced_motion or photograph_mode else elapsed)
+				continue
+			if sanyi_region:
+				SanyiArt.ground(self,at,p)
+				continue
+			if fucheng_region:
+				FuchengArt.ground(self,at,p)
+				continue
+			if nanliao_region:
+				NanliaoArt.ground(self,at,p,0.0 if reduced_motion or photograph_mode else elapsed)
+				continue
+			if xinpu_region:
+				var yard_bounds:Rect2i=XinpuTransit.XINPU_BOUNDS
+				if yard_bounds.has_point(p):
+					draw_texture_rect_region(xinpu_texture,Rect2(at,Vector2(32,32)),Rect2(Vector2(p-yard_bounds.position)*16.0,Vector2(16,16)))
+				else:
+					var verge:=Vector2i(posmod(p.x,8),16+posmod(p.y,5))
+					draw_texture_rect_region(xinpu_texture,Rect2(at,Vector2(32,32)),Rect2(Vector2(verge)*16.0,Vector2(16,16)),Color("858d66"))
+				continue
+			if yuanli_region:
+				var weave_bounds:Rect2i=XinpuTransit.YUANLI_BOUNDS
+				var weave_source:Rect2=YuanliArt.ground_source(p,weave_bounds)
+				draw_texture_rect_region(yuanli_texture,Rect2(at,Vector2(32,32)),weave_source,Color.WHITE if weave_bounds.has_point(p) else Color("858d66"))
+				continue
+			if haikou_region:
+				var coast_inside:bool=HaikouArt.BOUNDS.has_point(p)
+				draw_texture_rect_region(haikou_texture,Rect2(at,Vector2(32,32)),HaikouArt.ground_source(p),Color.WHITE if coast_inside else Color("858d66"))
+				continue
+			if magong_region:
+				draw_texture_rect_region(magong_texture,Rect2(at,Vector2(32,32)),MagongArt.ground_source(p),Color.WHITE if MagongArt.BOUNDS.has_point(p) else Color("858d66"))
+				continue
+			if lukang_region:
+				draw_texture_rect_region(lukang_texture,Rect2(at,Vector2(32,32)),LukangArt.ground_source(p),Color.WHITE if LukangArt.BOUNDS.has_point(p) else Color("858d66"))
+				continue
+			if donggang_region:
+				var dock_bounds:Rect2i=XinpuTransit.DONGGANG_BOUNDS
+				if dock_bounds.has_point(p):
+					draw_texture_rect_region(donggang_texture,Rect2(at,Vector2(32,32)),Rect2(Vector2(p-dock_bounds.position)*16.0,Vector2(16,16)))
+				else:
+					draw_texture_rect_region(donggang_backdrop,Rect2(at,Vector2(32,32)),DonggangHarborArt.backdrop_tile(p))
 				continue
 			if flower_region:
 				var flower_land:=World.land(p,region_id())
@@ -991,7 +1563,14 @@ func _draw() -> void:
 				draw_rect(Rect2(at,Vector2(32,32)),Color("99744c"))
 				for j in range(4):draw_rect(Rect2(at+Vector2(1,j*8),Vector2(30,6)),Color("cfaa70"))
 			if data.ground.has(k):ground_tile(at,data.ground[k].type,str(data.ground[k].get("style","")))
+			if plaques.has(k):draw_texture(ROAD_PROJECT_PLAQUE,at+Vector2(4,4))
 			if data.crops.has(k):crop_tile(at,data.crops[k])
+	if jibei_region:
+		var now:=float(data.get("time",0.0))
+		for index in JibeiCoastArt.WeirPoints.size():
+			var at:=screen(JibeiCoastArt.WeirPoints[index])
+			if Rect2(Vector2.ZERO,size).intersects(Rect2(at,Vector2(122,82))):
+				JibeiCoastArt.draw_weir(self,at,now,elapsed,reduced_motion,index)
 	if focused_label=="leaf_mat":
 		var mat_cell:=LeafMatArt.own_mat_cell(data,player_id)
 		world_label(screen(Vector2(mat_cell))+Vector2(34,26),"地墊換色","leaf_mat",true)
@@ -1005,6 +1584,9 @@ func _draw() -> void:
 		var crop_cell:=World.cell(focused_label.trim_prefix("plot:"))
 		world_label(screen(Vector2(crop_cell)+Vector2(0.5,0.0))+Vector2(0,-5),"查看農田",focused_label)
 	if guardian_trial.has("bounds"):_draw_guardian_strike(guardian_trial)
+	MudTelegraph.draw_ground(self,camera,MudTelegraph.warning_state(data,player_id),reduced_motion,elapsed)
+	var porter_rock:=World.PORTER.rock_feedback(data)
+	if not porter_rock.is_empty():_draw_porter_rock(porter_rock)
 	if not shy_spore.is_empty():
 		var spores:=World.SHY_SPORES
 		if shy_spore.phase==spores.Phase.WARNING:
@@ -1039,10 +1621,17 @@ func _draw() -> void:
 		var anchor:=screen(coast.WEIR_AT)
 		if Rect2(Vector2.ZERO,size).intersects(Rect2(anchor,coast.WEIR_SIZE)):
 			coast.draw_weir(self,anchor,float(data.get("time",0.0)),elapsed,reduced_motion)
-	if salt_region:draw_salt_pans()
+	if salt_region:
+		draw_salt_pans()
+		draw_salt_mirror_stations()
+		draw_beimen_tasting()
 	var visible_ground:=Rect2i(from,to-from)
 	for key:String in data.objects:
 		var rug:Dictionary=data.objects[key]
+		if rug.type==World.MARKET_MERCH.WOVEN_MAT:
+			var mat_tile:=World.cell(key)
+			if visible_ground.has_point(mat_tile):FurnitureArt.draw_sprite(self,screen(Vector2(mat_tile)),rug.type)
+			continue
 		if rug.type==Industry.INDIGO_CUSHION:
 			var cushion_tile:=World.cell(key)
 			if visible_ground.has_point(cushion_tile):
@@ -1062,7 +1651,10 @@ func _draw() -> void:
 	if in_inn:_draw_inn_mats()
 	if in_tea_house:_draw_tea_house_floor(tea_house)
 	if in_pottery:_draw_pottery_floor(pottery)
-	if not in_inn and not in_tea_house and not in_pottery and depth==0:draw_night_ground(size,from,to)
+	if not in_inn and not in_tea_house and not in_pottery and depth==0:
+		draw_night_ground(size,from,to,donggang_region and donggang_public.get("watching",false))
+	if home:_draw_lighthouse_shore(size)
+	if home:_draw_star_night_station(size)
 	if home and data.get("picnic",false):
 		var a:=screen(Vector2(39,28))
 		var b:=screen(Vector2(45,28))
@@ -1073,6 +1665,7 @@ func _draw() -> void:
 	var shipping_cell:=World.SHIPPING.cell_for(data) if home else Vector2i(-1,-1)
 	var table_cell:=World.COMMUNITY.table_cell(data) if home else Vector2i(-1,-1)
 	var market_cell:=MarketStall.active_cell(data) if home else MarketStall.NO_CELL
+	if home:draw_shop_street(visible_ground)
 	var spring_ids:Array[String]=[]
 	if home:spring_ids=SpringGardenArt.ids(data)
 	var guests_today:Array=market_guests()
@@ -1085,7 +1678,11 @@ func _draw() -> void:
 		var seat:Dictionary=person.get(World.RESIDENT_GOALS.MASTER_BENCH_SEAT,{})
 		var seat_key:String=seat.get("cell","")
 		var seat_furniture:Dictionary=data.objects.get(seat_key,{})
-		if seat_furniture.get("type")==World.RESIDENT_GOALS.GARDEN_CHAIR:
+		if nanliao_region and World.NANLIAO_TIDE.WATCH_SEATS.has(seat_key):
+			garden_seating[id]=Vector2(World.NANLIAO_TIDE.WATCH_SEATS[seat_key])+Vector2(0.5,0.61)
+		elif haikou_region and HaikouWind.SEATS.has(seat_key):
+			garden_seating[id]=Vector2(HaikouWind.SEATS[seat_key])+Vector2(0.5,0.61)
+		elif seat_furniture.get("type")==World.RESIDENT_GOALS.GARDEN_CHAIR:
 			garden_seating[id]=Vector2(World.cell(seat_key))+Vector2(0.5,0.76)
 		elif seat_furniture.get("type")==Industry.WOOD_CHAIR:
 			garden_seating[id]=Vector2(World.cell(seat_key))+Vector2(0.5,0.91)
@@ -1126,6 +1723,44 @@ func _draw() -> void:
 	var tiller_rack_cell:Vector2i=World.PUBLIC_TILLER.site(data) if home else World.PUBLIC_TILLER.NO_SITE
 	# 暖燈夜：lantern statues (display only), y-sorted with the village objects below.
 	var warm_cells:Dictionary=WarmLanternArt.cells(data) if home else {}
+	var huazhai_cells:Dictionary=HuazhaiFestivalArt.cells(data) if home else {}
+	var huazhai_venue:String=World.HUAZHAI.venue_phase(data) if home else ""
+	var errand_inspection:=home and int(data.get(World.PORT_ERRAND.VIEW_KEY,{}).get("step",0))==1
+	var huazhai_show:bool=home and data.get("huazhai_public_show",false)
+	var huazhai_progress:Dictionary=data.get(World.HUAZHAI.VIEW_KEY,{}) if huazhai_venue=="open" else {}
+	var moon_venue:=home and World.MOON_SUPPER_VENUE.public_venue(data)
+	var moon_stall:=moon_venue and World.MOON_SUPPER_VENUE.site_open(data,"stall")
+	var moon_oven_open:=moon_venue and World.MOON_SUPPER_VENUE.site_open(data,"oven")
+	var moon_evening:=moon_venue and World.MOON_SUPPER_VENUE.evening(data)
+	var chime_fair:=home and World.wangan_chime_fair_site(data)
+	var repair_public:Dictionary=_repair_track() if home and data.get("picnic",false) else {}
+	var repair_cells:Dictionary=_repair_cells(repair_public)
+	var late_stall_cells:Dictionary={}
+	if home:
+		for station: String in data.get(World.WANGAN_LATE_STALLS_SITES,{}):
+			var site:Vector2i=data[World.WANGAN_LATE_STALLS_SITES][station]
+			if site!=World.HUAZHAI.BOARD:late_stall_cells[site]=station
+	var post_page:Dictionary=data.get(World.WANGAN_DRIFT_POST.VIEW_KEY,{})
+	var post_desk:=World.WANGAN_DRIFT_VENUE.decode(post_page.get("desk"))
+	var harvest_show:=home and World.wangan_harvest_show_site(data) and World.harvest_show_cell(data)==World.WANGAN_HARVEST_CELL
+	var seed_fair:Dictionary=data.get(World.WANGAN_SEED_FAIR.VIEW_KEY,{}) if home else {}
+	var seed_fair_roles:Dictionary={}
+	for role:String in World.WANGAN_SEED_FAIR.ROLES:
+		var slot:Vector2i=seed_fair.get("sites",{}).get(role,Vector2i(-1,-1))
+		if slot.x>=0 and not seed_fair_roles.has(slot):seed_fair_roles[slot]=role
+	var resident_harvest_tables:Dictionary={}
+	if home:
+		for resident_exhibit:Dictionary in data.get(World.WANGAN_HARVEST_RESIDENTS_KEY,[]):
+			if resident_exhibit.has("x"):resident_harvest_tables[Vector2i(int(resident_exhibit.x),int(resident_exhibit.y))]=resident_exhibit
+	var chime_show:=chime_fair and World.WANGAN_CHIME_FAIR.public_show(float(data.get("time",0.0)))
+	var moon_progress:Dictionary=data.get(World.MOON_SUPPER.VIEW_KEY,{}) if moon_venue else {}
+	var moon_oven:Dictionary=moon_progress.get("oven",{})
+	var solstice:Dictionary=data.get(World.WINTER_SOLSTICE.VIEW_KEY,{}) if home else {}
+	var solstice_open:bool=data.get("picnic",false) and solstice.get("calendar",{}).get("phase","")=="open"
+	var solstice_stage:=str(solstice.get("batch",{}).get("stage","idle"))
+	var solstice_stories_ready:=focused_label=="community" and str(solstice.get("carrying",""))=="" and not SolsticeStories.available(data).is_empty()
+	var winter_guest:=World.winter_delivery_recipient(data) if home else ""
+	if not huazhai_progress.get("current_edition",false):huazhai_progress={}
 	var warm_lit:Dictionary=WarmLanternArt.lamps(data) if not warm_cells.is_empty() else {}
 	# 第 40 章風鈴節廣場地方記憶展：風鈴節開幕後、使用中的展台格（暫停時不畫）。
 	var exhibit_cell:=MemoryExhibitUI.stand_cell(data) if home else MemoryExhibitUI.NO_CELL
@@ -1164,7 +1799,19 @@ func _draw() -> void:
 			if focused_label=="transit:"+str(gate):
 				world_label(at+Vector2(16,26),stop.label,"transit:"+str(gate))
 	var lanyang_life:Dictionary=data.get("lanyang_life",{})
+	var canal_sites: Dictionary = {}
+	var canal_venue := World.LANYANG_CANAL_DAY_VENUE
+	for point: String in canal_venue.points(data):
+		var site := point.trim_prefix(canal_venue.PREFIX)
+		canal_sites[canal_venue.cell_for(data,site)] = site
+	var canal_page: Dictionary = data.get(World.LANYANG_CANAL_DAY.VIEW_KEY,{})
+	var canal_public: Dictionary = data.get(World.LANYANG_CANAL_DAY.PUBLIC_KEY,{})
 	var garden_pots:Array=data.get(World.RESIDENT_GOALS.GARDEN_KEY,[])
+	var lantern_activity:Dictionary=data.get(World.MINE_LANTERN.VIEW_KEY,{}) if mining else {}
+	var lantern_stations:=MineLanternArt.visible_stations(data) if mining else {}
+	var lantern_progress:=float(lantern_activity.get("progress",0.0))
+	var lantern_rolling:bool=(lantern_progress>0.0 and lantern_progress<1.0) or lantern_activity.get("stage","") in ["rolling","arrived"]
+	var lantern_cart:=World.MINE_LANTERN_VENUE.cart_position(lantern_progress) if lantern_rolling else Vector2.ZERO
 	var cart_story:=mining and OreRouteSelect.story_active(data)
 	var cart_stage:=OreRouteSelect.cart_stage(data) if mining else 0
 	var cart_position:=ore_cart_position(cart_stage) if mining else Vector2.ZERO
@@ -1172,6 +1819,11 @@ func _draw() -> void:
 	var exhibit_cart:=mining and OreRouteSelect.story_arrived(data) and World.ORE_ROUTE.stage(data)!=World.ORE_ROUTE.LAST
 	var exhibit_position:=Vector2(World.ORE_ROUTE.STOPS.back())
 	if exhibit_cart and ore_cart_push_story:exhibit_position=ore_cart_position(World.ORE_ROUTE.LAST)
+	var dragon_bank:Dictionary={}
+	var dragon_board := DragonBoatUI.board_cell(data) if region_id() == World.REGIONS.LANYANG else Vector2i(-1, -1)
+	if region_id()==World.REGIONS.LANYANG:
+		var sites:=World.DRAGON_BANK.sites(data)
+		for site:String in sites:dragon_bank[sites[site]]=site
 	var gardener_cell:=lanyang_gardener_cell() if region_id()==World.REGIONS.LANYANG else Vector2i(-1,-1)
 	var own_rest_key:=str(data.players.get(player_id,{}).get(springs.REST_SEAT_KEY,""))
 	var rest_choice:=springs.rest_choice(own_rest_key) # 主位或第二座位都對應同一處
@@ -1190,10 +1842,10 @@ func _draw() -> void:
 	# several map layers, and its answer only depends on this frame's snapshot.
 	var village_residents:Dictionary={}
 	for resident:String in World.Village.ids_for_region(region):
-		if resident=="xiaoli":continue # Already drawn behind the seed stall.
+		if resident=="xiaoli" and World.Village.resident_cell(data,resident)==World.Village.NPCS.xiaoli.cell:continue
 		if photograph_mode and resident==photo_guest:continue # Joins the table below.
 		if not aru_scene.is_empty() and resident=="aru":continue
-		village_residents[resident]=World.Village.resident_cell(data,resident)
+		village_residents[resident]=World.Village.daily_resident_cell(data,resident)
 	var visiting_residents:Dictionary={}
 	for resident:String in World.RESIDENT_BOND.WALK_UP:
 		if resident=="nuannuan" and in_springs and rest_cell.x>=0:continue
@@ -1213,6 +1865,14 @@ func _draw() -> void:
 			var k:=keys[x] if x>=0 and x<key_count else World.key(p)
 			if in_pottery:continue
 			if tea_region and not in_tea_house:
+				if exhibit_stations.has(p):
+					var exhibit_station:String=exhibit_stations[p]
+					var exhibit_focus:=World.TEA_EXHIBIT_VENUE.PREFIX+exhibit_station
+					draw_tea_exhibit_station(at,exhibit_station)
+					if focused_label==exhibit_focus:
+						world_label(at+Vector2(16,-12),World.TEA_EXHIBIT_VENUE.TITLES[exhibit_station],exhibit_focus)
+				if exhibit_stations.get(p+Vector2i.UP,"")=="table":
+					draw_festival_visitor(at,"xinghe")
 				if region_id()==pottery.REGION and p==pottery.DOOR:_draw_pottery_doorway(at)
 				if region_id()=="maokong" and p==World.TEA_REVISIT.HOUSE_SITE and World.TEA_REVISIT.house_open(data):
 					FurnitureArt.draw_sprite(self,at,"table")
@@ -1229,14 +1889,210 @@ func _draw() -> void:
 					if seat.cell==p:FurnitureArt.draw_sprite(self,at,"chair",seat.tint)
 				if not tea_sites.has(p):continue
 				var site:String=tea_sites[p]
+				var host_away:=site=="host" and bool(data.get(World.WANGAN_HARVEST_AWAY_KEY,false))
 				if site in ["host","potter"]:
-					TeaResidents.draw_resident(self,at+Vector2(16,25),site)
+					if host_away:
+						draw_texture_rect(preload("res://assets/ui-life/handcarved-home-sign.png"),Rect2(at+Vector2(0,2),Vector2(32,20)),false)
+					else:TeaResidents.draw_resident(self,at+Vector2(16,25),site)
 				else:
 					TeaArt.draw_site(self,at,"pick" if site.begins_with("pick:") else site)
 					TeaArt.draw_feedback(self,at,site,tea_record,float(data.time),elapsed,reduced_motion)
 				var id:="tea:"+site
 				if id==focused_label or site in ["host","potter","roast","pack","kiln"]:
-					world_label(at+Vector2(16,-25 if site in ["host","potter"] else -17),tea_site_label(site),id)
+					world_label(at+Vector2(16,-25 if site in ["host","potter"] else -17),"茶園留言簿" if host_away else tea_site_label(site),id)
+				continue
+			if jibei_region:
+				draw_jibei_prop(at,p)
+				continue
+			if dadaocheng_region:
+				draw_dadaocheng_prop(at,p,dadaocheng_market)
+				continue
+			if dongshi_region:
+				draw_dongshi_prop(at,p)
+				continue
+			if pingxi_region:
+				var street:=World.PINGXI_STREET
+				if x==from.x:PingxiStreetArt.draw_row(self,screen(Vector2.ZERO),y,from.x,to.x)
+				if p==street.STATION:world_label(at+Vector2(16,-26),"十分站・平溪支線","transit:rail")
+				var stop:Variant=street.SITES.find_key(p)
+				if stop!=null:
+					if stop=="square" and wish_open:PingxiWishArt.draw_square_decor(self,at)
+					world_label(at+Vector2(16,-24),street.LABELS[stop],street.POINT_PREFIX+str(stop))
+				continue
+			if madou_region:
+				var orchard := World.MADOU
+				if x==from.x:MadouArt.draw_row(self,screen(Vector2.ZERO),y,from.x,to.x,orchard_ripe,orchard_picked)
+				if p==orchard.STATION:world_label(at+Vector2(16,-25),"麻豆柚園站牌","transit:bus")
+				var orchard_site: Variant = orchard.SITES.find_key(p)
+				if orchard_site!=null:world_label(at+Vector2(16,-32),orchard.LABELS[orchard_site],orchard.POINT_PREFIX+str(orchard_site))
+				continue
+			if qigu_region:
+				var stop:Variant=World.QIGU.SITES.find_key(p)
+				QiguArt.prop(self,at,p,str(stop) if stop!=null else "")
+				if p==World.QIGU.STATION:world_label(at+Vector2(16,-25),"七股濕地站牌","transit:bus")
+				if stop!=null:world_label(at+Vector2(16,-28),World.QIGU.LABELS[stop],World.QIGU.POINT_PREFIX+str(stop))
+				if p==World.QIGU.HOST_CELL and World.QIGU.host_present(data):
+					var feet:=at+Vector2(16,22)
+					person_sprite(feet,Color.WHITE,"farmer",Vector2i.DOWN,0.0,false,false,false,0.0,true,World.QIGU.HOST_LOOK)
+					world_label(feet+Vector2(0,-47),World.QIGU.HOST_NAME,World.QIGU.HOST_POINT)
+				continue
+			if xingang_region:
+				var pottery_site:Variant=XingangPottery.SITES.find_key(p)
+				XingangArt.prop(self,at,p,str(pottery_site) if pottery_site!=null else "",0.0 if reduced_motion or photograph_mode else elapsed)
+				if pottery_site=="kiln":
+					var event:Dictionary=data.get(World.XINGANG_TILE_DAY.PUBLIC_KEY,{})
+					if event.get("watching",false) and not event.get("gallery",[]).is_empty():
+						draw_texture(XingangWall.wall_texture(event.gallery,[]),at+Vector2(-42,-81))
+				if p==XingangPottery.STATION:world_label(at+Vector2(16,-25),"陶坊站牌","transit:bus")
+				if pottery_site!=null:world_label(at+Vector2(16,-28),XingangPottery.LABELS[pottery_site],XingangPottery.POINT_PREFIX+str(pottery_site))
+				if p==XingangPottery.HOST_CELL and XingangPottery.host_present(data):
+					var feet:=at+Vector2(16,22)
+					person_sprite(feet,Color.WHITE,"farmer",Vector2i.DOWN,0.0,false,false,false,0.0,true,XingangPottery.HOST_LOOK)
+					world_label(feet+Vector2(0,-47),XingangPottery.HOST_NAME,XingangPottery.HOST_POINT)
+				continue
+			if pinglin_region:
+				var tea_site:Variant=PinglinStreet.SITES.find_key(p)
+				PinglinArt.prop(self,at,p,str(tea_site) if tea_site!=null else "",0.0 if reduced_motion or photograph_mode else elapsed)
+				if tea_site=="share" and data.get(World.PINGLIN_WINTER_TEA.PUBLIC_KEY,{}).get("watching",false):
+					var steam:=0 if reduced_motion or photograph_mode else floori(elapsed*3.0)%PinglinTeaArt.FRAMES
+					for cup in 3:
+						draw_texture_rect(PinglinTeaArt.cup_texture(1,cup,0,steam),Rect2(at+Vector2(5+cup*13,19),Vector2(14,13)),false)
+				if p==PinglinStreet.STATION:world_label(at+Vector2(16,-25),"茶街站牌","transit:bus")
+				if tea_site!=null:world_label(at+Vector2(16,-28),PinglinStreet.LABELS[tea_site],PinglinStreet.POINT_PREFIX+str(tea_site))
+				continue
+			if meinong_region:
+				var farm := World.MEINONG_FARM
+				if x==from.x:MeinongArt.draw_row(self,screen(Vector2.ZERO),y,from.x,to.x)
+				if p==farm.STATION:world_label(at+Vector2(16,-25),"美濃庄口站牌","transit:bus")
+				var farm_site: Variant = farm.SITES.find_key(p)
+				if farm_site!=null:world_label(at+Vector2(16,-19),farm.LABELS[farm_site],farm.POINT_PREFIX+str(farm_site))
+				continue
+			if chishang_region:
+				if x==from.x:
+					var origin:=screen(Vector2.ZERO)
+					ChishangArt.draw_row(self,origin,y,from.x,to.x,not feast_pose.is_empty())
+					if not feast_pose.is_empty():
+						ChishangArt.draw_feast_row(self,origin,y,from.x,to.x,int(feast_phase.year),int(feast_phase.minute)>=World.CHISHANG_FEAST.SHOW_MINUTE,0.0 if reduced_motion or photograph_mode else elapsed)
+				if p==ChishangValley.STATION:world_label(at+Vector2(16,-25),ChishangValley.STATION_NAME,"transit:"+XinpuTransit.CHISHANG_STATION_ID)
+				var valley_site:Variant=ChishangValley.SITES.find_key(p)
+				if valley_site!=null:world_label(at+Vector2(16,-28),ChishangValley.SITE_LABELS[valley_site],ChishangValley.POINT_PREFIX+str(valley_site))
+				if p==feast_host_cell:
+					var host:=World.CHISHANG_FEAST.host_for_year(int(feast_phase.year))
+					var elder:bool=host.id=="granary_uncle"
+					var foot:=screen(feast_host_position).round()+Vector2(0,16)
+					person_sprite(foot,Color("837953") if elder else Color("974a43"),"aru" if elder else "milu",feast_pose.facing,elapsed,feast_pose.walking,false,false,0.0,true)
+					world_label(foot-Vector2(0,54),host.name,ChishangValley.POINT_PREFIX+"host")
+				continue
+			if sanyi_region:
+				if x==from.x:SanyiArt.draw_row(self,screen(Vector2.ZERO),y,from.x,to.x,0.0 if reduced_motion or photograph_mode else elapsed,sanyi_display)
+				if p==SanyiStreet.STATION:world_label(at+Vector2(16,-25),SanyiStreet.STATION_NAME,"transit:"+SanyiStreet.STATION_ID)
+				var carving_site:Variant=SanyiStreet.SITES.find_key(p)
+				if carving_site!=null:world_label(at+Vector2(16,-30),SanyiStreet.SITE_LABELS[carving_site],SanyiStreet.POINT_PREFIX+str(carving_site))
+				continue
+			if fucheng_region:
+				if x==from.x:FuchengArt.draw_row(self,screen(Vector2.ZERO),y,from.x,to.x,0.0 if reduced_motion or photograph_mode else elapsed,data.get(FuchengDay.VIEW_KEY,{}))
+				if p==FuchengStreet.STATION:world_label(at+Vector2(16,-25),FuchengStreet.STATION_NAME,"transit:"+FuchengStreet.STATION_ID)
+				var alley_site:Variant=FuchengStreet.SITES.find_key(p)
+				if alley_site!=null:world_label(at+Vector2(16,-34 if alley_site=="stage" else -30),FuchengStreet.SITE_LABELS[alley_site],FuchengStreet.POINT_PREFIX+str(alley_site))
+				continue
+			if nanliao_region:
+				var harbor:=World.NANLIAO_HARBOR
+				var tide:=World.NANLIAO_TIDE
+				if x==from.x:NanliaoArt.draw_row(self,screen(Vector2.ZERO),y,from.x,to.x,nanliao_wind)
+				if p==harbor.STATION:world_label(at+Vector2(16,-25),"南寮漁港站牌","transit:bus")
+				var harbor_site: Variant = harbor.SITES.find_key(p)
+				if harbor_site!=null and (harbor_site!="field" or (nanliao_relay<0.0 and nanliao_flight.is_empty())):world_label(at+Vector2(16,-28),harbor.LABELS[harbor_site],harbor.POINT_PREFIX+str(harbor_site))
+				if p==tide.BOARD and not tide_page.is_empty():
+					FurnitureArt.draw_sprite(self,at,"table")
+					draw_texture(NanliaoArt.TIDE_LAMP,at+Vector2(8,-13))
+					world_label(at+Vector2(16,-29),"暮潮借竿桌",tide.POINT)
+				if tide_page.get("phase")=="open" and p in tide.LANTERNS:
+					var lit:bool=tide_page.get("lights",false) and tide.lantern_lit(float(data.get("time",0.0)),p,reduced_motion or photograph_mode)
+					draw_texture(NanliaoArt.TIDE_LAMP,at+Vector2(0,-4),Color.WHITE if lit else Color("afa48d"))
+				var watch_key:=World.key(p)
+				if tide_page.get("phase")=="open" and tide.WATCH_SEATS.has(watch_key):
+					NanliaoArt.draw_watch_seat(self,at)
+					var watch_point:String=tide.WATCH_POINT+watch_key
+					if focused_label==watch_point:
+						var own_seat:String=data.get("players",{}).get(player_id,{}).get(World.RESIDENT_GOALS.MASTER_BENCH_SEAT,{}).get("cell","")
+						world_label(at+Vector2(16,-25),"起身" if own_seat==watch_key else "觀燈席",watch_point)
+				if tide_page.get("casting",false) and p==tide_target.get("pin") and not focused_label.begins_with(tide.WATCH_POINT):
+					world_label(at+Vector2(16,-16),str(tide_target.zone)+"釣點",tide.POINT+":water")
+				continue
+			if xinpu_region:
+				if p==XinpuTransit.XINPU_STATION:world_label(at+Vector2(16,-25),"新埔曬場站牌","transit:bus")
+				var yard_site:Variant=XinpuTransit.XINPU_SITES.find_key(p)
+				if yard_site!=null:world_label(at+Vector2(16,-28),XinpuTransit.XINPU_LABELS[yard_site],"xinpu:"+str(yard_site))
+				continue
+			if yuanli_region:
+				_draw_yuanli_cell(at,p,yuanli_public)
+				continue
+			if haikou_region:
+				HaikouArt.draw_cell(self,at,p,haikou_public,elapsed,reduced_motion or photograph_mode)
+				if p==XinpuTransit.HAIKOU_STATION:world_label(at+Vector2(16,-25),"海口漁港站牌","transit:bus")
+				var coast_site:Variant=XinpuTransit.HAIKOU_SITES.find_key(p)
+				if coast_site!=null:world_label(at+Vector2(16,-40 if str(coast_site)!="guide" else -22),XinpuTransit.HAIKOU_LABELS[coast_site],HaikouWind.POINT_PREFIX+str(coast_site))
+				var coast_seat:String=World.key(p)
+				if HaikouWind.SEATS.has(coast_seat):
+					var seat_point:String=HaikouWind.POINT_PREFIX+"seat:"+coast_seat
+					if focused_label==seat_point:
+						var coast_own:String=data.get("players",{}).get(player_id,{}).get(World.RESIDENT_GOALS.MASTER_BENCH_SEAT,{}).get("cell","")
+						world_label(at+Vector2(16,-16),"起身" if coast_own==coast_seat else "海堤觀景座",seat_point)
+				continue
+			if magong_region:
+				MagongArt.draw_cell(self,at,p,magong_public,elapsed,reduced_motion or photograph_mode)
+				if p==XinpuTransit.MAGONG_STATION:world_label(at+Vector2(16,-25),"馬公港邊渡船站","transit:ferry")
+				var magong_site:String=""
+				for magong_key:String in MagongFireworks.SITE_CELLS:
+					if MagongFireworks.SITE_CELLS[magong_key]==p:magong_site=magong_key
+				if magong_site!="":world_label(at+Vector2(16,-34 if magong_site!="board" else -28),MagongFireworks.SITE_LABELS[magong_site],MagongFireworks.POINT_PREFIX+magong_site)
+				var magong_stall:=MagongFireworks.stall_at(p)
+				if magong_stall!="":
+					world_label(at+Vector2(16,-30),str(MagongFireworks.STALL_OFFERS[magong_stall]["name"]),MagongFireworks.POINT_PREFIX+"stall:"+magong_stall)
+				for magong_spot:String in MagongFireworks.WATCH_SPOTS:
+					if MagongFireworks.WATCH_SPOTS[magong_spot]==p:world_label(at+Vector2(16,-20),"岸邊觀景處",MagongFireworks.POINT_PREFIX+"watch:"+magong_spot)
+				if p==MagongFireworks.HOST_CELL:
+					MagongArt.draw_host(self,at,magong_public,elapsed,reduced_motion or photograph_mode)
+					world_label(at+Vector2(16,-34),MagongFireworks.HOST_NAMES.get(MagongArt.host_id_of(magong_public),"港邊主持"),MagongFireworks.POINT_PREFIX+"host")
+				continue
+			if lukang_region:
+				LukangArt.draw_cell(self,at,p,lukang_public,elapsed,reduced_motion or photograph_mode)
+				if p==LukangEggDay.STATION:world_label(at+Vector2(16,-25),"花鄉接駁站牌","transit:shuttle")
+				for lukang_site:String in LukangEggDay.SITE_CELLS:
+					if LukangEggDay.SITE_CELLS[lukang_site]==p:
+						world_label(at+Vector2(16,-34 if lukang_site in ["gong","taste"] else -28),LukangEggDay.SITE_LABELS[lukang_site],LukangEggDay.POINT_PREFIX+lukang_site)
+				if p==LukangEggDay.HOST_CELL:
+					LukangArt.draw_host(self,at,lukang_public,elapsed,reduced_motion or photograph_mode)
+					world_label(at+Vector2(16,-34),LukangEggDay.HOST_NAMES.get(LukangArt.host_id_of(lukang_public),"老街主持"),LukangEggDay.POINT_PREFIX+"host")
+				continue
+			if donggang_region:
+				if p==XinpuTransit.DONGGANG_STATION:world_label(at+Vector2(16,-25),"造船碼頭站牌","transit:bus")
+				if p in DonggangHarborArt.LANTERN_CELLS:
+					draw_texture(DonggangHarborArt.lantern(donggang_public.get("watching",false)),at+Vector2(8,-12))
+				var dock_site:Variant=XinpuTransit.DONGGANG_SITES.find_key(p)
+				if dock_site=="pier":_draw_donggang_model(at,donggang_public)
+				if dock_site!=null:world_label(at+Vector2(16,-28),XinpuTransit.DONGGANG_LABELS[dock_site],"donggang:"+str(dock_site))
+				continue
+			if xinshe_region:
+				if x==from.x:XinsheMarketArt.draw_row(self,screen(Vector2.ZERO),y,from.x,to.x)
+				var workshop:=World.XINSHE_MUSHROOM_WORKSHOP
+				for site: String in ["bed","rack"]:
+					if p!=workshop.SITES[site]:continue
+					var prop_id: String = "cultivated_log" if site=="bed" else "drying_rack"
+					draw_texture_rect(XinsheWorkshopArt.icon(prop_id),Rect2(at+Vector2(0,-9),Vector2(32,32)),false)
+					if data.get(workshop.VIEW_KEY,{}).get("accepted",false):
+						world_label(at+Vector2(16,-16),workshop.LABELS[site],"xinshe_workshop:"+site)
+				if p==World.XINSHE_MARKET.STATION:
+					world_label(at+Vector2(16,-32),"山城公車站牌","transit:bus")
+				if p==World.XINSHE_FAIR_VENUE.BASKET and xinshe_fair:
+					draw_texture_rect(HARVEST_TABLE,Rect2(at+Vector2(-8,-9),Vector2(48,29)),false)
+					draw_texture_rect_region(preload("res://assets/life-art/festival-scenes/xinshe-fruit-basket.png"),Rect2(at+Vector2(1,-22),Vector2(30,22)),Rect2(XinsheMarketArt.FRUIT_BASKET_REGION))
+					draw_texture_rect(HARVEST_PENNANTS,Rect2(at+Vector2(-5,3),Vector2(42,15)),false)
+					world_label(at+Vector2(16,-25),"風土籃展桌",World.XINSHE_FAIR_VENUE.PREFIX+"basket")
+				var market_site:Variant=World.XINSHE_MARKET.SITES.find_key(p)
+				if market_site!=null:
+					if xinshe_fair:draw_texture_rect(HARVEST_PENNANTS,Rect2(at+Vector2(-8,-7),Vector2(48,16)),false)
+					world_label(at+Vector2(16,-24),World.XINSHE_MARKET.LABELS[market_site],World.XINSHE_MARKET.POINT_PREFIX+str(market_site))
 				continue
 			if flower_region:
 				if x==from.x:draw_flower_row(y)
@@ -1325,18 +2181,22 @@ func _draw() -> void:
 					if phase==0 and p==World.MINES.MUD_GATE:
 						var title:="小泥團 · 喜歡蘿蔔"
 						var lunge:=0.0
+						var can_interact:=true
 						if data.get("world_mode")=="adventure":
 							title="小泥團 · 可挑戰"
 							var duel:Dictionary=visitor.get("mud_duel",{})
 							var strike_at:=float(duel.get("strike_at",-100.0))
-							if float(data.time)<strike_at:title="向左或向右閃避！"
+							if float(data.time)<strike_at:
+								title="向左或向右閃避！"
+								can_interact=false
 							elif float(data.time)<strike_at+World.MINES.MUD_RECOVERY:
-								title="現在反擊！" if duel.get("dodged",false) else "等小泥團停下再試"
+								can_interact=bool(duel.get("dodged",false))
+								title="現在反擊！" if can_interact else "等小泥團停下再試"
 								if not reduced_motion:
 									var age:=float(data.time)-strike_at
 									if age<0.45:lunge=roundf(sin(age/0.45*PI)*10.0)
 						MineArt.draw_mudling(self,at+Vector2(-22,10+lunge),elapsed,reduced_motion)
-						world_label(at+Vector2(16,-8),title,"mine_mud")
+						world_label(at+Vector2(16,-8),title,"mine_mud",false,false,can_interact)
 					elif phase>0 and p==World.MINES.MUD_GATE+Vector2i.DOWN:
 						MineArt.draw_mudling(self,at+Vector2(10,-4),elapsed,reduced_motion)
 					if phase==1 and p==World.MINES.MUD_REWARD:
@@ -1372,6 +2232,23 @@ func _draw() -> void:
 					else:
 						ShyArt.draw_ring(self,shy_foot,float(shy_view.get("progress",0.0)),bool(shy_view.get("ready",false)),reduced_motion,elapsed)
 						if focused_label==ShyUI.POINT or bool(shy_view.get("watching",false)):world_label(at+ShyUI.LABEL_OFFSET,ShyUI.label(shy_record,shy_view,selected),ShyUI.POINT)
+				if crab_open:
+					# 石殼蟹: drawn in the row's tile pass like the other mine creatures, so anyone standing
+					# in the row in front (or on the walk-through crab cell itself) is drawn over it.
+					if p==Crab.CART:
+						CrabArt.draw_cart(self,at+CrabUI.FOOT_OFFSET,Crab.cart_frame(crab_record))
+						if focused_label==CrabUI.CART_POINT:world_label(at+CrabUI.CART_LABEL_OFFSET,CrabUI.cart_label(crab_record,data.players.get(player_id,{})),CrabUI.CART_POINT)
+					if p==crab_cell:
+						var crab_foot:=at+CrabUI.FOOT_OFFSET
+						var crab_phase:=str(crab_view.get("phase",""))
+						var crab_lift:=float(crab_view.get("lift",0.0))
+						if reduced_motion:crab_lift=1.0 if crab_phase==CrabUI.PHASE_OPEN else 0.0
+						# Adventure telegraph: the ground ring goes under the sprite, the marker over it.
+						CrabArt.draw_ground_cue(self,crab_foot,crab_phase,float(crab_view.get("progress",0.0)),reduced_motion,elapsed)
+						CrabArt.draw_crab(self,crab_foot,Crab.frame(crab_record,bool(crab_view.get("responding",false))),elapsed,reduced_motion,crab_lift)
+						CrabArt.draw_marker(self,crab_foot,crab_phase,reduced_motion,elapsed)
+						if focused_label==CrabUI.POINT or not crab_phase.is_empty():
+							world_label(at+CrabUI.LABEL_OFFSET,CrabUI.label(crab_record,crab_view,CrabUI.adventure(data)),CrabUI.POINT)
 				if porter_open:
 					for index in porter_watches.size():
 						var marker:Vector2=World.PORTER.WATCH_POINTS[index]
@@ -1392,7 +2269,8 @@ func _draw() -> void:
 						draw_texture_rect_region(PORTER_ATLAS,Rect2(foot-Vector2(16,38),PORTER_FRAME),source)
 						if focused_label!=World.PORTER.POINT:world_label(foot+Vector2(0,-34),World.PORTER.NAME,World.PORTER.POINT)
 					if focused_label==World.PORTER.POINT and not porter_step.is_empty() and p==porter_step.cell:
-						world_label(at+Vector2(16,-20),porter_step.prompt,World.PORTER.POINT)
+						var can_interact:bool=porter_rock.get("phase",-1) not in [World.PORTER.RockPhase.WARNING,World.PORTER.RockPhase.RETREAT]
+						world_label(at+Vector2(16,-20),porter_step.prompt,World.PORTER.POINT,false,false,can_interact)
 				if meadow_open and p==World.MEADOW.CENTER:
 					var frame:=World.MEADOW.frame(meadow_record)
 					if meadow_record<World.MEADOW.ALL_TABLES and meadow_phase>=0:
@@ -1428,6 +2306,12 @@ func _draw() -> void:
 					if focused_label==light_id:world_label(foot+Vector2(0,13),"點亮供品台",light_id)
 				continue
 			if mining:
+				if lantern_stations.has(p):
+					var station:String=lantern_stations[p]
+					var marker:=World.MINE_LANTERN_VENUE.PREFIX+station
+					MineLanternArt.draw_station(self,at,station,lantern_activity,elapsed,reduced_motion)
+					if focused_label==marker:
+						world_label(at+Vector2(16,-14),World.MINE_LANTERN_VENUE.TITLES[station],marker)
 				# 先畫軌道與月台，此列的台車在人物之前繪製。
 				if p in World.ORE_ROUTE.TRACK:
 					if not lanyang_cell_occupied(p): # 舊存檔在軌道格上蓋了東西時不蓋過它（台車照畫）
@@ -1461,6 +2345,27 @@ func _draw() -> void:
 			if not home:
 				# Canal service and blockage props belong only to Lanyang.
 				if region_id()!=World.REGIONS.LANYANG:continue
+				if canal_sites.has(p):
+					var site: String = canal_sites[p]
+					if site == "board":
+						draw_texture_rect(HARVEST_PENNANTS,Rect2(at+Vector2(-10,-20),Vector2(52,19)),false)
+						FurnitureArt.draw_sprite(self,at,"sign")
+					else:
+						var opened := int(site.right(1)) < int(canal_page.get("next_gate",0))
+						var tint := Color("baf2e3") if opened else Color.WHITE
+						draw_texture_rect(canal_venue.model_icon(),Rect2(at+Vector2(0,-9),Vector2(32,32)),false,tint)
+					var event_point := canal_venue.PREFIX+site
+					if focused_label==event_point:
+						world_label(at+Vector2(16,-24),canal_venue.TITLES[site],event_point)
+				if not canal_sites.is_empty() and int(canal_page.get("next_gate",0)) == 3 and World.REGIONS.rice_paddy(p,region_id()):
+					var shift := 0.0 if reduced_motion or photograph_mode else floorf(fposmod(elapsed*6.0 + p.y,8.0))
+					for thread in range(3):
+						draw_rect(Rect2(at+Vector2(3+shift,8+thread*7),Vector2(16-thread*2,2)),Color("8fdedb99"))
+				if canal_public.get("watching",false) and p.x == 32 and p.y in [23,26,31,33]:
+					var glow := 0.76 if reduced_motion or photograph_mode else 0.58 + 0.18 * sin(elapsed*1.4 + p.y)
+					var water_edge := at+Vector2(26,24)
+					for glint in range(3):
+						draw_rect(Rect2(water_edge + Vector2(5 + glint * 5,glint * 3),Vector2(10-glint*2,2)),Color(1,0.84,0.48,glow))
 				if p in World.LANYANG_LIFE.BLOCKAGES and not lanyang_life.get("cleared",{}).has(k):
 					LanyangLifeArt.draw_detail(self,at,LanyangLifeArt.BLOCKAGE,elapsed,reduced_motion)
 					if focused_label=="ditch:"+k:
@@ -1493,6 +2398,13 @@ func _draw() -> void:
 					if focused_label=="gardener":
 						var gardener_prompt:=RevisitUI.gardener_prompt(data)
 						world_label(at+Vector2(16,-10),gardener_prompt if not gardener_prompt.is_empty() else "星禾的園藝服務","gardener")
+				if dragon_bank.has(p):draw_dragon_bank(at,dragon_bank[p])
+				if p==dragon_board and data.get("picnic",false):
+					FurnitureArt.draw_sprite(self,at,"sign")
+					if focused_label==DragonBoatUI.POINT:
+						world_label(at+Vector2(16,-24),"端午河岸公告牌",DragonBoatUI.POINT)
+				if p==World.DRAGON_BOAT.DOCK and data.get("picnic",false):
+					draw_texture_rect(DragonBoatUI.Course.BOAT,Rect2(at+Vector2(-6,-14),Vector2(44,9)),false)
 				if p==gardener_cell:
 					LanyangLifeArt.draw_person(self,at)
 					if focused_label!="gardener":world_label(at+Vector2(16,-22),"星禾","")
@@ -1509,10 +2421,13 @@ func _draw() -> void:
 				draw_festival_visitor(at,World.Festival.VISITORS[p])
 			if p==Vector2i(40,29):
 				board(at)
-				if data.has(World.RESIDENT_GOALS.MURAL_KEY):
-					draw_texture(preload("res://assets/ui-inventory/public-mural.png"),at+Vector2(18,-4))
 				if data.get("mine_freight",{}).get("own_job",{}).get("status","")=="held":
 					MineArt.draw_freight(self,at+Vector2(16,16),"post",-1.0,reduced_motion,16)
+			if p==Vector2i(World.RESIDENT_GOALS.MURAL_DISPLAY) and data.has(World.RESIDENT_GOALS.MURAL_KEY):
+				var gallery_at:=screen(World.RESIDENT_GOALS.MURAL_DISPLAY)
+				MuralArt.draw(self,gallery_at-MuralArt.ANCHOR,data[World.RESIDENT_GOALS.MURAL_KEY])
+				if focused_label==World.RESIDENT_GOALS.MURAL_POINT:
+					world_label(gallery_at+Vector2(0,-57),"全島合畫",World.RESIDENT_GOALS.MURAL_POINT)
 			if p==Vector2i(43,29):shop(at)
 			if p==shipping_cell:
 				ShippingArt.draw_landmark(self,at)
@@ -1535,7 +2450,84 @@ func _draw() -> void:
 			if p==souvenir_cell:
 				SouvenirUI.draw_booth(self,at)
 				world_label(at+Vector2(16,-27),SouvenirUI.booth_title(focused_label==SouvenirUI.POINT),SouvenirUI.POINT)
-			if warm_cells.has(p):
+			if p==HuazhaiFestivalArt.DISPLAY_CELL and (not huazhai_venue.is_empty() or huazhai_show):
+				HuazhaiFestivalArt.draw_display(self,at,huazhai_show)
+			if errand_inspection and p==World.PORT_ERRAND.SITE:
+				draw_texture_rect(PORT_ERRAND_MARKER,Rect2(at+Vector2(5,7),Vector2(22,22)),false)
+				if focused_label==World.PORT_ERRAND.POINT:world_label(at+Vector2(16,-12),"巡查繫船索",World.PORT_ERRAND.POINT,true)
+			if huazhai_venue=="open" and p==World.HUAZHAI.STALL_CELL:
+				HuazhaiFestivalArt.draw_booth(self,at,float(data.get("time",0.0)))
+			if moon_stall and p==World.MOON_SUPPER_VENUE.SITES.stall:
+				person_sprite(at+Vector2(14,24),Color("748f73"),"guest")
+				draw_texture(MOON_STALL,at+Vector2(-12,-28))
+				if data.get(World.MADOU_DELIVERY_KEY,{}).get("arrived",false):
+					MadouArt.draw_wangan_crate(self,at+Vector2(29,28))
+				world_label(at+Vector2(16,-32),"麻豆文旦攤",World.MOON_SUPPER_VENUE.PREFIX+"stall")
+			if chime_fair and p==World.WANGAN_CHIME_CELL:
+				draw_texture(CHIME_STAND,at+Vector2(-7,-30))
+				if chime_show:
+					var zoom_scale:=Vector2.ONE*view_zoom()
+					for index in 3:
+						var pivot:=at+Vector2(7+index*11,-12)
+						var sway:=0.0 if reduced_motion or photograph_mode else snappedf(0.14*sin(elapsed*4.0+float(index)),0.04)
+						draw_set_transform(pivot*zoom_scale,sway,zoom_scale)
+						draw_texture_rect(CHIME_PENDANT,Rect2(-3,0,7,23),false)
+					draw_set_transform(Vector2.ZERO,0.0,zoom_scale)
+				world_label(at+Vector2(16,-39),"風鈴交換桌",World.WANGAN_CHIME_FAIR.ACTION)
+			if p==post_desk and post_desk!=World.HUAZHAI.BOARD:
+				draw_texture_rect(DriftPostArt.kiosk(),Rect2(at+Vector2(-4,-29),Vector2(40,51)),false)
+				var title:="棚下郵局" if post_page.get("covered",false) else "風鈴漂流郵局"
+				world_label(at+Vector2(16,-34),title,World.WANGAN_DRIFT_VENUE.POINT)
+			if repair_cells.has(p):_draw_repair_site(String(repair_cells[p]),at,repair_public)
+			if late_stall_cells.has(p):
+				var station:String=late_stall_cells[p]
+				var booth:Texture2D=LATE_STALL_ART[station]
+				var extent:=booth.get_size()
+				draw_texture(booth,at+Vector2((32.0-extent.x)*0.5,29.0-extent.y))
+				world_label(at+Vector2(16,22.0-extent.y),World.WANGAN_LATE_STALLS.LABELS[station],World.WANGAN_LATE_STALLS_PREFIX+station)
+			if seed_fair_roles.has(p):
+				var fair:=World.WANGAN_SEED_FAIR
+				var role:String=seed_fair_roles[p]
+				if p!=World.HUAZHAI.BOARD:
+					draw_texture(SEED_FAIR_STALL,at+Vector2(-16,-36))
+				if role!="desk":
+					var marker:=MarketItemArt.icon(fair.SIGNS[role].item)
+					if marker!=null:draw_texture_rect(marker,Rect2(at+Vector2(15,12),Vector2(15,15)),false)
+				world_label(at+Vector2(16,-33),str(fair.ROLES_TITLE[role]),fair.POINT+role)
+			if harvest_show and p==World.WANGAN_HARVEST_CELL:
+				draw_texture_rect(HARVEST_TABLE,Rect2(at+Vector2(-8,1),Vector2(48,29)),false)
+				var exhibit:Dictionary=data.get(World.WANGAN_HARVEST_SHOW.EXHIBIT_KEY,{})
+				var entries:Array=exhibit.get("entries",[])
+				if exhibit.get("phase","")=="open" and not entries.is_empty():
+					# Use the shared island clock so every player sees the same assortment.
+					var rotation:=World.WANGAN_HARVEST_SHOW.exhibit_index(float(data.get("time",0.0)),entries.size())
+					var display:Array=entries[rotation]
+					for index in display.size():
+						var crop:=MarketItemArt.icon(str(display[index]))
+						var offset:=Vector2(-3+index%3*13,-6+floori(index/3.0)*9)
+						if crop!=null:draw_texture_rect(crop,Rect2(at+offset,Vector2(13,13)),false)
+				world_label(at+Vector2(16,-31),"秋收展桌",World.WANGAN_HARVEST_SHOW.ACTION)
+			if resident_harvest_tables.has(p):
+				var exhibit:Dictionary=resident_harvest_tables[p]
+				draw_texture_rect(HARVEST_TABLE,Rect2(at+Vector2(-8,1),Vector2(48,29)),false)
+				draw_texture_rect(HARVEST_PENNANTS,Rect2(at+Vector2(-7,8),Vector2(46,16)),false)
+				var items:Array=exhibit.items
+				for index in mini(items.size(),3):
+					var icon:=MarketItemArt.icon(str(items[index]))
+					if icon!=null:draw_texture_rect(icon,Rect2(at+Vector2(-5+index*14,-6),Vector2(14,14)),false)
+				if focused_label==exhibit.id:world_label(at+Vector2(16,-30),"%s的展桌"%exhibit.name,str(exhibit.id))
+			if moon_oven_open and p==World.MOON_SUPPER_VENUE.SITES.oven:
+				var oven_stage:=str(moon_oven.get("stage","idle"))
+				if oven_stage!="idle":
+					draw_texture_rect(WarmLanternArt.pool("harvest"),Rect2(at+Vector2(-16,4),Vector2(64,36)),false,Color(1,0.75,0.54,0.65))
+				draw_texture(MOON_OVEN,at+Vector2(-12,-28))
+				var oven_title:="月餅可上桌" if oven_stage=="ready" else ("月餅烘烤中" if oven_stage=="baking" else "月餅烤爐")
+				world_label(at+Vector2(16,-32),oven_title,World.MOON_SUPPER_VENUE.PREFIX+"oven")
+			if huazhai_cells.has(p):
+				var stop:int=huazhai_cells[p]
+				var paper:=str(data.get("huazhai_shades",{}).get(str(stop),""))
+				HuazhaiFestivalArt.draw_station(self,at,stop,huazhai_progress,paper,huazhai_venue=="preparation")
+			elif warm_cells.has(p):
 				var warm_id:String=warm_cells[p]
 				var warm_seed:int=WarmLanternArt.stations().keys().find(warm_id)+1
 				WarmLanternArt.draw_station(self,at,str(warm_lit.get(warm_id,"")),elapsed,reduced_motion or photograph_mode,warm_seed)
@@ -1563,6 +2555,17 @@ func _draw() -> void:
 				CommunityArt.draw_plates_served(self,at,community_feedback.sample_shared(elapsed,reduced_motion or photograph_mode))
 				CommunityArt.draw_portions_taken(self,at,community_feedback.sample_claims(elapsed,reduced_motion or photograph_mode))
 				AutumnFeastArt.draw(self,at,data.get("autumn_feast",{}),elapsed,reduced_motion or photograph_mode)
+				if moon_evening:
+					draw_texture_rect(WarmLanternArt.pool("harvest"),Rect2(at+Vector2(-24,-11),Vector2(80,45)),false,Color(1,0.85,0.61,0.5))
+					draw_texture_rect(WarmLanternArt.LAMP,Rect2(at+Vector2(5,-11),Vector2(12,18)),false)
+				if moon_venue and moon_progress.get("calendar",{}).get("phase","")=="open":
+					draw_texture_rect(preload("res://assets/life-art/festival-scenes/pomelo-platter.png"),Rect2(at+Vector2(-11,5),Vector2(21,21)),false)
+					if int(moon_oven.get("served",0))>0:draw_texture_rect(MOON_CAKES,Rect2(at+Vector2(20,4),Vector2(22,22)),false)
+				if solstice_open:
+					if solstice_stage in ["boiling","floating"] or solstice_stories_ready:
+						draw_texture_rect(WarmLanternArt.pool("harvest"),Rect2(at+Vector2(-12,-6),Vector2(50,30)),false,Color(1,0.80,0.60,0.45))
+					draw_texture_rect(SOLSTICE_POT,Rect2(at+Vector2(-14,0),Vector2(25,25)),false)
+					if solstice_stage=="serving":draw_texture_rect(SOLSTICE_BOWL,Rect2(at+Vector2(13,3),Vector2(22,22)),false)
 				if festival_story_open:draw_festival_table(at)
 				if focused_label=="community":
 					var dishes:=PackedStringArray()
@@ -1570,7 +2573,9 @@ func _draw() -> void:
 					if fruit>0:dishes.append("西瓜 %d"%fruit)
 					if chowder>0:dishes.append("濃湯 %d"%chowder)
 					if table_tea_cups>0:dishes.append("茶 %d"%table_tea_cups)
-					world_label(at+Vector2(16,-4)," · ".join(dishes) if not dishes.is_empty() else "渡口餐桌","community")
+					var table_label:=" · ".join(dishes) if not dishes.is_empty() else "渡口餐桌"
+					if solstice_stories_ready:table_label="長桌・冬至故事"
+					world_label(at+Vector2(16,-4),table_label,"community")
 			if chicks_open and p==World.LOST_CHICKS.SIGN:
 				LostChicksArt.draw_sign(self,at)
 				if focused_label==LostChicksArt.SIGN_POINT:world_label(at+Vector2(16,-8),"迷路小雞",LostChicksArt.SIGN_POINT)
@@ -1649,6 +2654,8 @@ func _draw() -> void:
 			var stand_at:=screen(Vector2(exhibit_cell))
 			MemoryExhibitUI.draw_stand(self,stand_at,exhibit_cell)
 			world_label(stand_at+MemoryExhibitUI.LABEL_ANCHOR,MemoryExhibitUI.stand_title(data,focused_label==MemoryExhibitUI.POINT),MemoryExhibitUI.POINT)
+		if lantern_rolling and floori(lantern_cart.y+0.5)==y and lantern_cart.x>=from.x and lantern_cart.x<to.x:
+			OreRouteArt.draw_cart(self,screen(lantern_cart+Vector2(0,0.22)).round(),true,elapsed,reduced_motion)
 		if mining and floori(cart_position.y+0.5)==y and cart_position.x>=from.x and cart_position.x<to.x:
 			var cart_at:=screen(cart_position).round()
 			OreRouteArt.draw_cart(self,cart_at,cart_stage>0 and not cart_story,elapsed,reduced_motion)
@@ -1658,14 +2665,32 @@ func _draw() -> void:
 			OreRouteArt.draw_cart(self,exhibit_at,false,elapsed,reduced_motion)
 			world_label(exhibit_at+Vector2(16,-18),World.BOBO_EMPTY_CART.label(data),"bobo_empty_cart_exhibit")
 		for resident:String in village_residents:
-			var resident_cell:Vector2i=village_residents[resident]
+			var supper:Dictionary=supper_poses.get(resident,{})
+			var resident_cell:Vector2i=supper.get("cell",village_residents[resident])
 			if resident_cell.y==y:
 				var npc:Dictionary=World.Village.NPCS[resident]
-				var at:=screen(Vector2(resident_cell)+Vector2(0.5,0.7))
-				if resident!="bobo" or not BoboArt.draw(self,at-Vector2(24,44),"person"):
+				var at:=screen(Vector2(resident_cell)+Vector2(0.5,0.7) if supper.is_empty() else _resident_visual_position(supper)+Vector2(0,0.2))
+				if not supper.is_empty():
+					if supper.at_table and character_art:
+						FurnitureArt.draw_sprite(self,at-Vector2(16,28),"chair")
+						character_label_obstacles.append(LabelLayout.body_rect(at))
+						character_art.draw_seated(self,at-Vector2(0,6),false,resident,supper.facing)
+					else:
+						person_sprite(at,Color(npc.color),resident,supper.facing,elapsed*5.8,supper.walking)
+				elif resident!="bobo" or not BoboArt.draw(self,at-Vector2(24,44),"person"):
 					person_sprite(at,Color(npc.color),resident,Vector2i.DOWN,0.0,false,false,false,0.0,true)
 				var label_offset:=Vector2(-25,-26) if Vector2(bell_cell-resident_cell).length()<=1.0 else Vector2(0,-47)
-				if resident!="bobo" or focused_label=="bobo":world_label(at+label_offset,npc.name,resident)
+				if resident!="bobo" or focused_label=="bobo":
+					var title:String="把湯圓交給%s"%npc.name if resident==winter_guest and focused_label==resident else npc.name
+					world_label(at+label_offset,title,resident)
+		_draw_harvest_host(y)
+		_draw_harvest_guests(y)
+		if salt_region:_draw_beimen_host(y)
+		if pinglin_region:_draw_pinglin_row(y)
+		if xinpu_region:_draw_xinpu_farmer(y)
+		if yuanli_region:_draw_yuanli_masters(y,yuanli_public)
+		if donggang_region:_draw_donggang_host(y)
+		if fucheng_region:_draw_fucheng_hosts(y,fucheng_hosts_now)
 		# D16 solo hotpot photo: the cook sits in beside the shared table for the picture only.
 		if photograph_mode and photo_guest=="milu" and table_cell!=Vector2i(-1,-1) and table_cell.y==y:
 			var guest_at:=screen(Vector2(table_cell)+Vector2(-0.35,0.75)).round()
@@ -1686,7 +2711,7 @@ func _draw() -> void:
 				person_sprite(walk_foot,Color("e8d9c4"),walk_id,Vector2i.DOWN,0.0,false,false,false,0.0,true)
 			world_label(walk_foot+Vector2(0,-47),World.RESIDENT_BOND.name_of(walk_id),walk_id)
 		if region_id()==tea_house.REGION:
-			if in_tea_house:_draw_tea_house_row(tea_house,y,data.players.get(player_id,{}))
+			if in_tea_house:_draw_tea_house_row(tea_house,y,data.players.get(player_id,{}),indoor_tea,indoor_cups)
 			_draw_tea_house_door_label(tea_house,tea_anchors,y,in_tea_house)
 		if region_id()==pottery.REGION:
 			if in_pottery:_draw_pottery_row(pottery,y,tea_record)
@@ -1899,7 +2924,7 @@ func _draw() -> void:
 					if rest_seat==springs.BATH_ACTION:at.y-=22.0
 					if inn_chair:at=screen(Vector2(World.cell(rest_seat.get_slice(":",1)))+Vector2(0.5,0.72)).round()
 					if character_art:
-						if rest_seat==springs.BATH_ACTION:character_art.draw_seated(self,at,bool(person.get("blue_outfit",false)))
+						if rest_seat==springs.BATH_ACTION:character_art.draw_seated(self,at,bool(person.get("blue_outfit",false)),"",Vector2i.DOWN,0.0,false,person.get(World.AVATAR.FIELD,{}))
 						else:draw_seated_player(at,person)
 					else:person_sprite(at,Color("d88f73"),"farmer")
 					continue
@@ -1910,14 +2935,20 @@ func _draw() -> void:
 					var rock:=0.0 if reduced_motion else sin(elapsed*3.0)*1.5
 					var deck:=at+Vector2(0,rock).round()
 					draw_texture_rect_region(VOYAGE_ART,Rect2(deck-Vector2(24,33),Vector2(48,48)),Rect2(48 if blue else 0,0,48,48))
-					person_sprite(deck+Vector2(-8,2),Color("d88f73"),"farmer",Vector2i.DOWN,0.0,false,person.get("blue_outfit",false))
+					person_sprite(deck+Vector2(-8,2),Color("d88f73"),"farmer",Vector2i.DOWN,0.0,false,person.get("blue_outfit",false),false,0.0,false,person.get(World.AVATAR.FIELD,{}))
 					var guest:Dictionary=data.players.get(voyage_passengers.get(id,""),{})
-					person_sprite(deck+Vector2(10,-1),Color("a1bac6"),"achao" if guest.is_empty() else "farmer",Vector2i.DOWN,0.0,false,guest.get("blue_outfit",false))
+					person_sprite(deck+Vector2(10,-1),Color("a1bac6"),"achao" if guest.is_empty() else "farmer",Vector2i.DOWN,0.0,false,guest.get("blue_outfit",false),false,0.0,false,guest.get(World.AVATAR.FIELD,{}))
 					continue
 				var seat:Dictionary=person.get(World.RESIDENT_GOALS.MASTER_BENCH_SEAT,{})
 				var seat_obj:Dictionary=data.objects.get(seat.get("cell",""),{})
 				if seat_obj.get("type") in [Industry.HOLLOW_BED,Industry.BAMBOO_LOUNGER]:continue
 				if garden_seating.has(id):
+					if haikou_region and HaikouWind.SEATS.has(seat.get("cell","")) and character_art:
+						draw_low_seated_player(at,person,Vector2i.LEFT)
+						continue
+					if nanliao_region and World.NANLIAO_TIDE.WATCH_SEATS.has(seat.get("cell","")) and character_art:
+						draw_low_seated_player(at,person,Vector2i.LEFT)
+						continue
 					if seat_obj.get("type")==Industry.WOOD_CHAIR:
 						var emote:=active_emote(id)
 						var since:=Time.get_ticks_msec()-int(emote.get("started",-1000))
@@ -1964,7 +2995,7 @@ func _draw() -> void:
 				var machine_kind:String=operation.get("kind","")
 				if machine_kind.is_empty() and local:
 					for kind in MACHINES:
-						if selected==MACHINES[kind][0] and (int(person.get("inventory",{}).get(kind,0))>0 or (kind==World.PUBLIC_TILLER.ITEM and World.PUBLIC_TILLER.borrowed(person))):
+						if selected==MACHINES[kind][0] and World.PUBLIC_TILLER.can_use(person,kind):
 							machine_kind=kind
 				var machine_facing:Vector2i=facings.get(id,Vector2i.DOWN)
 				var working_now:=not operation.is_empty()
@@ -2005,7 +3036,7 @@ func _draw() -> void:
 					lean=float(tool_plan.body_lean)
 				if not cart_pose.is_empty():facing=cart_pose.facing
 				if not tool_plan.is_empty() and facing==Vector2i.UP:draw_tool_held(at,tool_plan)
-				person_sprite((at+tool_plan.get("lunge",Vector2.ZERO)).round(),shirt,"farmer" if local else "guest",facing,float(gait.get(id,0.0)),cart_pose.is_empty() and bool(walking.get(id,false)),bool(person.get("blue_outfit",false)),bool(person.get(World.RESIDENT_GOALS.APRON_KEY,false)),lean)
+				person_sprite((at+tool_plan.get("lunge",Vector2.ZERO)).round(),shirt,"farmer" if local else "guest",facing,float(gait.get(id,0.0)),cart_pose.is_empty() and bool(walking.get(id,false)),bool(person.get("blue_outfit",false)),bool(person.get(World.RESIDENT_GOALS.APRON_KEY,false)),lean,false,person.get(World.AVATAR.FIELD,{}))
 				draw_player_headwear((at+tool_plan.get("lunge",Vector2.ZERO)).round()+CharacterSprites.head_shift(facing,lean),person,facing)
 				var cat:Dictionary=person.get(World.Cat.FIELD,{})
 				var dog:Dictionary=person.get(World.Dog.FIELD,{})
@@ -2020,6 +3051,13 @@ func _draw() -> void:
 					chicken_draw_stats.carried+=1
 					if local:world_label(at+Vector2(0,-64),"抱抱糯米雞 · 互動鍵放開","")
 				if person.get("stroll_lantern",false):StrollArt.draw_carried(self,at)
+				if person.get("solstice_carrying",false):
+					var hand:=at+Vector2(-13 if facing==Vector2i.LEFT else 3,-19)
+					draw_texture_rect(SOLSTICE_BOWL,Rect2(hand.round(),Vector2(16,16)),false)
+					if not reduced_motion and not photograph_mode:
+						for drift:int in 2:
+							var rise:=fposmod(elapsed*0.8+drift*0.48,1.0)
+							draw_rect(Rect2((hand+Vector2(6+drift*3,-rise*6)).round(),Vector2(1,2)),Color(1,0.91,0.72,0.56*(1-rise)))
 				if chicken_feed.actor==id:
 					var bucket_x:=-12 if facing==Vector2i.LEFT else 12
 					LostChicksArt.draw_bucket(self,at+Vector2(bucket_x,-9))
@@ -2042,6 +3080,7 @@ func _draw() -> void:
 					draw_tea_pour_fx(at+Vector2(14,-24),emote)
 		# Vertical (E/W) edges span this row and sort by their south end, so they follow the row's walkers.
 		draw_edge_row(y,from.x,to.x,EdgeGrid.SIDE_W)
+	if not repair_public.is_empty():_draw_repair_overlay(repair_public,size)
 	if home:
 		# A resident chicken gives the first clearing a living, gentle focal point.
 		var chicken_pos:=World.CHICKEN_FEED_FOLLOW.HOME
@@ -2101,6 +3140,7 @@ func _draw() -> void:
 		var at:=screen(Vector2(tile))
 		var alpha:=0.16 if faded_roofs.has(k) else 1.0
 		roof_sprite(at,alpha,str(data.roofs[k].type),str(data.roofs[k].get("style","")))
+	if home:draw_year_greenhouse_marker(visible_ground)
 	var forestry_focus:Dictionary=data.get("objects",{}).get(focused_label,{})
 	if forestry_focus.get("type","")=="forester":
 		for offset in Forestry.OFFSETS:
@@ -2130,7 +3170,7 @@ func _draw() -> void:
 		if furniture.get("owner")==player_id and furniture.get("type") in World.PLOT_PERMISSIONS.SHARED_REMOVAL_FURNITURE and not furniture.get("aru_public",false) and not builder.is_empty():
 			if Vector2(builder.x,builder.y).distance_to(Vector2(target)+Vector2(0.5,0.5))<=3.2:
 				world_label(screen(Vector2(target))+Vector2(16,-4),"家具拆除權限","furniture_remove_access",true)
-	if first_crop.get("id","")=="buy_seed":
+	if first_crop.get("id","") in ["buy_seed", "fund_seed"]:
 		first_crop_cue_rect=WanganUI.draw_step_cue(self,first_crop)
 	elif home and first_crop.is_empty() and data.get("players",{}).has(player_id) and World.CHAPTER_ONE.phase(data)=="works":
 		first_crop_cue_rect=WanganUI.draw_step_cue(self,World.CHAPTER_ONE.next_step(data))
@@ -2147,6 +3187,45 @@ func _draw() -> void:
 			var midpoint:Vector2=Vector2(door.cell)+(Vector2(0.5,0) if door.side==EdgeGrid.SIDE_N else Vector2(0,0.5))
 			var opened:bool=data.get("edges",{}).get(edge_key,{}).get("open",false)
 			world_label(screen(midpoint)+Vector2(0,-38),"關木門" if opened else "開木門",focused_label)
+	if pingxi_region and data.get("picnic", false):
+		var wish_progress:=World.PINGXI_WISH.show_progress(float(data.get("time",0.0)))
+		if wish_progress>=0.0:
+			PingxiWishArt.draw_show(self,screen(Vector2.ZERO),wish_progress,reduced_motion or photograph_mode)
+	if qigu_region and data.get(World.QIGU_BIRD_DAY.PUBLIC_KEY,{}).get("watching",false):
+		QiguShow.flyover(self,screen(Vector2(World.QIGU.SITES.deck))+Vector2(-95,-105),elapsed,reduced_motion or photograph_mode)
+	if madou_region:
+		var still:=reduced_motion or photograph_mode
+		MadouArt.draw_crates(self,screen(Vector2.ZERO),orchard_picked.size(),orchard_crate.get("packed",false),orchard_crate.get("dispatched",false),elapsed,still)
+		var orchard := World.MADOU
+		for site:String in ["guide","pack","dock"]:
+			var feet:=screen(Vector2(orchard.SITES[site])+Vector2(0.88,-0.10))
+			var resident:String={"guide":"lingpopo","pack":"xiaoli","dock":"achao"}[site]
+			person_sprite(feet,Color("8aaa81"),resident,Vector2i.DOWN,0.0,false,false,false,0.0,true)
+	if meinong_region:
+		var radishes: Dictionary = data.get(World.MEINONG_DAY.VIEW_KEY,{})
+		var active := str(radishes.get("phase","")) in ["open","replay"]
+		var roots: Array = radishes.get("plots",[]) if active else []
+		var still := reduced_motion or photograph_mode
+		MeinongArt.draw_activity(self,screen(Vector2.ZERO),roots,elapsed,still,radishes.get("meal",false),draw_meinong_resident)
+		draw_meinong_harvest(roots,int(radishes.get("year",0)),still)
+	elif not meinong_previous_roots.is_empty():
+		meinong_previous_roots=[]
+		meinong_harvest_fx.clear()
+	if nanliao_region:
+		var now := float(data.get("time",0.0))
+		var feet := screen(Vector2(World.NANLIAO_HARBOR.SITES.field)+Vector2(0.5,0.6))
+		var still := reduced_motion or photograph_mode
+		if not nanliao_flight.is_empty():
+			World.NANLIAO_KITE_ART.draw_flight(self,feet,str(nanliao_flight.pattern),(now-float(nanliao_flight.start))/5.0,still)
+		if nanliao_relay>=0.0:
+			var guests := ["achao","milu","xiaoli"]
+			var shirts := [Color("93b9ad"),Color("c39382"),Color("b9a66d")]
+			for i in World.NANLIAO_KITE.PATTERNS.size():
+				var visitor := feet+Vector2((i-1)*51+19,-60-i*7)
+				person_sprite(visitor,shirts[i],guests[i],Vector2i.RIGHT)
+				var stage := (nanliao_relay-float(i)*2.5)/7.0
+				if still or (stage>=0.0 and stage<1.0):
+					World.NANLIAO_KITE_ART.draw_flight(self,visitor+Vector2(6,-11),World.NANLIAO_KITE.PATTERNS[i],stage,still)
 	draw_world_labels()
 	if selected=="fish" and not hide_interaction_prompt:
 		var cast:Dictionary=data.players.get(player_id,{}).get("fishing",{})
@@ -2404,7 +3483,7 @@ func _draw_tea_house_floor(house) -> void:
 	draw_rect(Rect2(screen(Vector2(exit_cell))+Vector2(6,9),Vector2(20,20)),Color("c99a62"),false,1.0)
 
 ## Walls, windows and furniture of one tea-house row; seated visitors are drawn by the shared person loop.
-func _draw_tea_house_row(house,y:int,own:Dictionary) -> void:
+func _draw_tea_house_row(house,y:int,own:Dictionary,tea_kit:bool,cups:int) -> void:
 	var room:Rect2i=house.ROOM
 	if y<room.position.y or y>=room.end.y:return
 	var own_chair:=tea_house_seat_cell(own)
@@ -2422,14 +3501,22 @@ func _draw_tea_house_row(house,y:int,own:Dictionary) -> void:
 				"tea_shelf":draw_tea_cabinet(at,{"type":Industry.TEA_DISPLAY_CABINET,"items":{"tea_leaf":1,"tea_light":1,"tea_deep":1}})
 				"tea_counter":
 					object_sprite(at,Industry.COAST_REGISTER)
-					draw_tea_set(at+Vector2(41,0))
+					if tea_kit:
+						TeaRevisitArt.draw_teaware(self,at+Vector2(33,-8))
+						if cups>0:TeaRevisitArt.draw_steam(self,at+Vector2(54,1),elapsed,reduced_motion)
+					else:draw_tea_set(at+Vector2(41,0))
 					draw_tea_snack_shelf(at+Vector2(64,0),{Industry.SNACK_VISUAL_FIELD:["garden_cookie","tea_pudding"]})
+					if focused_label==house.COUNTER_POINT:
+						world_label(at+Vector2(48,-14),"泡茶櫃檯",house.COUNTER_POINT)
 				"tea_table":
 					if cell+Vector2i.RIGHT in house.PART_CELLS:
 						object_sprite(at,Industry.BAMBOO_TEA_TABLE)
 					else:
 						object_sprite(at,World.INN_TEA_TABLE)
 						draw_tea_set(at+Vector2(8,-4))
+					var table_point:String=house.TABLE_PREFIX+World.key(cell)
+					if focused_label==table_point:
+						world_label(at+Vector2(16,-14),"茶桌・熱茶 %d 杯"%cups if cups>0 else "茶桌",table_point)
 				_:object_sprite(at,kind)
 			var point:="%s:%s"%[house.SIT,World.key(cell)]
 			if house.SEAT_FEET.has(cell) and focused_label==point and own_chair!=cell:
@@ -2673,18 +3760,48 @@ func draw_cooperative_boat() -> void:
 		draw_rect(Rect2(point-Vector2(1,2),Vector2(2,4)),tint)
 		draw_rect(Rect2(point-Vector2(2,1),Vector2(4,2)),tint)
 
-func draw_night_ground(size:Vector2,from:Vector2i,to:Vector2i) -> void:
-	var strength:=night_darkness(float(data.get("time",0.0)))
-	if strength<=0.0:return
+func draw_night_ground(size:Vector2,from:Vector2i,to:Vector2i,donggang_lit:=false) -> void:
+	var now:=float(data.get("time",0.0))
+	var strength:=night_darkness(now)
+	var tide:=World.NANLIAO_TIDE
+	var tide_lit:bool=region_id()==tide.REGION and data.get(tide.VIEW_KEY,{}).get("lights",false)
+	var haikou:Dictionary=data.get(HaikouWind.PUBLIC_KEY,{}) if region_id()==HaikouWind.REGION else {}
+	var haikou_lit:bool=haikou.get("show",false) and haikou.get("phase","")=="open"
+	if haikou_lit:strength=maxf(strength,0.18)
+	var magong:Dictionary=data.get(MagongFireworks.PUBLIC_KEY,{}) if region_id()==MagongFireworks.REGION and data.get(MagongFireworks.PUBLIC_KEY,{}) is Dictionary else {}
+	var magong_lit:bool=MagongArt.is_festival(magong)
+	if str(magong.get("phase",""))=="show":strength=maxf(strength,0.34)
+	elif magong_lit:strength=maxf(strength,0.12)
+	if strength<=0.0 and not donggang_lit and not tide_lit:return
 	# Darken the terrain before drawing the scene's objects, people and labels.
-	draw_rect(Rect2(Vector2.ZERO,size),Color(0.075,0.11,0.25,0.45*strength))
+	if strength>0.0:draw_rect(Rect2(Vector2.ZERO,size),Color(0.075,0.11,0.25,0.45*strength))
 	if night_lamp_pool==null:
 		night_lamp_pool=make_lamp_pool(PackedColorArray([Color(1.0,0.82,0.43,0.52),Color(1.0,0.70,0.37,0.23),Color(1.0,0.62,0.30,0.0)]))
 	var visible:=Rect2i(from,to-from)
+	if donggang_lit:
+		for cell:Vector2i in DonggangHarborArt.LANTERN_CELLS:
+			if visible.has_point(cell):draw_night_lamp(cell,0.84,Vector2(100,64))
+	if tide_lit:
+		for cell:Vector2i in tide.LANTERNS:
+			if visible.has_point(cell) and tide.lantern_lit(now,cell,reduced_motion or photograph_mode):
+				draw_night_lamp(cell,lerpf(0.45,0.87,strength),Vector2(94,62))
+	if haikou_lit:
+		for cell:Vector2i in HaikouWind.SEATS.values():
+			if visible.has_point(cell):draw_night_lamp(cell,lerpf(0.42,0.8,strength),Vector2(74,48))
+		for site:String in HaikouWind.SITES:
+			var flag_cell:Vector2i=HaikouWind.SITE_CELLS[site]
+			if visible.has_point(flag_cell) and haikou.get("sites",{}).get(site,{}).get("done",false):
+				draw_night_lamp(flag_cell,lerpf(0.44,0.88,strength),Vector2(104,64))
+	if magong_lit:
+		for site:String in MagongFireworks.SITES:
+			var rack_cell:Vector2i=MagongFireworks.SITE_CELLS[site]
+			if visible.has_point(rack_cell) and MagongArt.lantern_of(magong,site).lit:
+				draw_night_lamp(rack_cell,lerpf(0.5,0.9,strength),Vector2(150,64),Color(MagongFireworks.COLOR_RGB[MagongArt.lantern_of(magong,site).color],0.8))
+	if strength<=0.0:return
 	var objects:Dictionary=data.get("objects",{})
 	for key:String in objects:
 		var kind:String=objects[key].get("type","")
-		if kind not in ["lamp","lantern_post",World.STAR_GARDEN_LAMP,Industry.SPORE_LAMP,Industry.PAPER_TEA_LAMP]:continue
+		if kind not in ["lamp","lantern_post",World.STAR_GARDEN_LAMP,Industry.SPORE_LAMP,Industry.PAPER_TEA_LAMP,World.PINGXI_WISH.LAMP,tide.REWARD]:continue
 		if kind in Industry.SWITCHABLE_LAMPS and objects[key].get("lamp_off",false):continue
 		var cell:=World.cell(key)
 		if not visible.has_point(cell):continue
@@ -2697,6 +3814,10 @@ func draw_night_ground(size:Vector2,from:Vector2i,to:Vector2i) -> void:
 		elif kind==Industry.PAPER_TEA_LAMP:
 			# Constant warm pool: scaled only by the shared night strength, no time-based term.
 			draw_night_lamp(cell,strength,Vector2(66,40),Color(1.0,1.0,1.0,0.88))
+		elif kind==World.PINGXI_WISH.LAMP:
+			draw_night_lamp(cell,strength,Vector2(56,36),Color(1.0,0.90,0.78,0.75))
+		elif kind==tide.REWARD:
+			draw_night_lamp(cell,strength,Vector2(82,52))
 		else:
 			draw_night_lamp(cell,strength)
 	if region_id()==World.REGIONS.HOME:
@@ -2705,6 +3826,9 @@ func draw_night_ground(size:Vector2,from:Vector2i,to:Vector2i) -> void:
 	var dock:=World.RESIDENT_GOALS.VOYAGE_LAMP_CELL
 	if region_id()==World.REGIONS.HOME and data.get(World.RESIDENT_GOALS.DOCK_LIGHT,false) and visible.has_point(dock):
 		draw_night_lamp(dock,strength)
+	if region_id()==World.DADAOCHENG_STREET.REGION and World.dadaocheng_new_year_live(data):
+		for cell:Vector2i in World.DADAOCHENG_NEW_YEAR.SITE_CELLS.values():
+			if visible.has_point(cell):draw_night_lamp(cell,strength,Vector2(88,58),Color(1.0,1.08,0.79))
 
 static func make_lamp_pool(colors:PackedColorArray) -> GradientTexture2D:
 	var ramp:=Gradient.new()
@@ -2721,6 +3845,7 @@ func draw_night_lamp(cell:Vector2i,strength:float,pool_size:=Vector2(104,60),tin
 	var center:=screen(Vector2(cell)+Vector2(0.5,0.65))
 	tint.a*=strength
 	draw_texture_rect(pool if pool else night_lamp_pool,Rect2(center-pool_size/2.0,pool_size),false,tint)
+
 
 func draw_weather(size:Vector2) -> void:
 	var info:Dictionary=weather_info()
@@ -2779,6 +3904,26 @@ func draw_drifting_weather(size:Vector2,snow:bool) -> void:
 static func build_tint(style: String) -> Color:
 	return {"tea_house":Color("d1dca5"),"coast":Color("a3dbe8")}.get(style,Color.WHITE)
 
+func draw_year_greenhouse_marker(visible:Rect2i)->void:
+	var chamber:Dictionary=data.get(World.YEAR_GREENHOUSE.VIEW_KEY,{})
+	var marker:String=chamber.get("marker","")
+	if marker.is_empty():return
+	var tile:=World.cell(marker)
+	if not visible.has_point(tile):return
+	var at:=screen(Vector2(tile)).round()+Vector2(-5,-4)
+	var sign:=Rect2(at,Vector2(42,14))
+	draw_rect(sign.grow(2),Color("50362e"))
+	draw_rect(sign.grow(1),Color("ae794c"))
+	draw_rect(sign,Color("f8e9bc"))
+	var index:=0
+	for season:String in World.YEAR_GREENHOUSE.CROP_FOR:
+		var icon:=MarketItemArt.icon(World.YEAR_GREENHOUSE.CROP_FOR[season])
+		if icon:draw_texture_rect(icon,Rect2(at+Vector2(1+index*10,2),Vector2(10,10)),false)
+		index+=1
+	var player:Dictionary=data.get("players",{}).get(player_id,{})
+	if not player.is_empty() and Vector2(player.x,player.y).distance_squared_to(Vector2(tile)+Vector2(0.5,0.5))<=25.0:
+		world_label(at+Vector2(21,-12),"四季同窗溫室","")
+
 func roof_sprite(at:Vector2,alpha:=1.0,kind:="roof",style:="") -> void:
 	if kind==World.TERRACOTTA_ROOF.KIND:
 		preload("res://scripts/terracotta_roof_art.gd").draw_roof(self,at,alpha)
@@ -2833,6 +3978,19 @@ func draw_public_mill(at:Vector2)->void:
 
 func draw_sheep_comfort(at:Vector2,frame:int) -> void:
 	draw_texture_rect_region(preload("res://assets/ui-inventory/sheep-comfort.png"),Rect2(at.round(),Vector2(32,32)),Rect2(frame*32,0,32,32))
+
+func draw_tea_exhibit_station(at:Vector2,station:String)->void:
+	match station:
+		"start":FurnitureArt.draw_sprite(self,at,"sign")
+		"kiln":TeaArt.draw_site(self,at,"kiln")
+		"rack":FurnitureArt.draw_sprite(self,at,"chest")
+		"leaf":TeaArt.draw_site(self,at,"roast")
+		"table":
+			FurnitureArt.draw_sprite(self,at,"table")
+			TeaRevisitArt.draw_teaware(self,at+Vector2(0,-8))
+			var activity:Dictionary=data.get(World.TEA_EXHIBIT.VIEW_KEY,{})
+			var served:Array=activity.get("served",[])
+			if not served.is_empty():TeaRevisitArt.draw_steam(self,at+Vector2(20,-1),elapsed,reduced_motion)
 
 func draw_festival_visitor(at:Vector2,id:String) -> void:
 	var feet:=at+Vector2(16,24)
@@ -3231,6 +4389,7 @@ func draw_build_placement_art(at:Vector2) -> void:
 			World.WALL_FIXTURES.LIFEBUOY:draw_texture(LIFEBUOY_ART,at+Vector2(4,-30),tint)
 			World.WALL_FIXTURES.BARK_FRAME:BarkFrameArt.draw(self,at+Vector2(0,-26),"",tint)
 			World.WALL_FIXTURES.HOME_SIGN:draw_texture(HOME_SIGN_ART,at+Vector2(0,-24),tint)
+			World.WALL_FIXTURES.DOOR_PLAQUE:_draw_door_plaque(at,data.get("players",{}).get(player_id,{}).get(World.XINGANG_PLAQUE.FIELD,"00"),tint)
 			World.WALL_FIXTURES.TOOL_BOARD:draw_texture(TOOL_BOARD_ART,at+Vector2(1,-27),tint)
 			World.POSTCARDS.RACK:draw_texture(POSTCARD_RACK_ART,at+Vector2(0,-12),tint)
 			World.OAR_SIGN.KIND:draw_texture(OAR_SIGN_ART,at+Vector2(1,-15),tint)
@@ -3310,6 +4469,20 @@ func water_chime_age(object_key:String) -> float:
 		water_chime_rings.erase(object_key)
 		return -1.0
 	return age
+## The tile door leaf starts above the shorter edge door. An open leaf shows the tile edge.
+func _draw_door_plaque(at:Vector2,design:Variant,tint:=Color.WHITE)->void:
+	var cell:=draw_cell(at+Vector2(16,16))
+	var tile:Variant=data.get("objects",{}).get(World.key(cell+Vector2i.UP))
+	var legacy:bool=tile is Dictionary and tile.get("type")=="door"
+	var support:Dictionary=tile if legacy else data.get("edges",{}).get(World.WALL_FIXTURES.north_edge_id(cell),{})
+	var open:bool=support.get("open",false)
+	var texture:=World.XINGANG_PLAQUE.mounted_icon(design)
+	var y:float=-31 if legacy else -13
+	if open:
+		draw_texture_rect(texture,Rect2(at+Vector2(6,y+1),Vector2(4,14)),false,tint)
+	else:
+		draw_texture(texture,at+Vector2(8,y),tint)
+
 const LIFEBUOY_ART=preload("res://assets/ui-life/wall-lifebuoy.png")
 const HOME_SIGN_ART=preload("res://assets/ui-life/handcarved-home-sign.png")
 const TOOL_BOARD_ART=preload("res://assets/ui-life/wall-tool-board.png")
@@ -3319,7 +4492,7 @@ const OAR_SIGN_ART=preload("res://assets/ui-life/wooden-oar-sign.png")
 const CoastAwningArt=preload("res://scripts/coast_awning_art.gd")
 const PavilionArt=preload("res://scripts/imperfect_tea_pavilion_art.gd")
 ## Drawn in the ground pass / canopy pass instead of the walker row loop.
-const PASS_DRAWN_OBJECTS:=[Industry.COAST_AWNING,Industry.INDIGO_CUSHION,Industry.IMPERFECT_TEA_PAVILION]
+const PASS_DRAWN_OBJECTS:=[Industry.COAST_AWNING,Industry.INDIGO_CUSHION,Industry.IMPERFECT_TEA_PAVILION,World.MARKET_MERCH.WOVEN_MAT]
 const REGISTER_WIDE=preload("res://assets/ui-life/whitewood-register.png")
 const REGISTER_LONG=preload("res://assets/ui-life/whitewood-register-vertical.png")
 const MUSHROOM_TABLE_ART=preload("res://assets/ui-life/mushroom-cap-table.png")
@@ -3516,7 +4689,7 @@ func draw_hollow_bed(at:Vector2,key:String)->void:
 		for section:Rect2 in [Rect2(0,0,17,52),Rect2(17,0,30,52),Rect2(47,0,17,52),Rect2(0,52,64,26)]:
 			var edge:=section.size.x==17
 			draw_texture_rect_region(HOLLOW_BED_ART,Rect2(top+section.position,section.size),section,Color(1,1,1,0.43) if edge else Color.WHITE)
-		if character_art:character_art.draw_sleeping_head(self,top+Vector2(32,29))
+		if character_art:character_art.draw_sleeping_head(self,top+Vector2(32,29),data.players.get(sleeper,{}).get(World.AVATAR.FIELD,{}))
 	if data.get("objects",{}).has(focused_label) and World.key(World.station_anchor(data.objects,World.cell(focused_label)))==key:
 		var title:="起身" if sleeper==player_id else ("有人在休息" if not sleeper.is_empty() else "樹洞小床")
 		world_label(at+Vector2(68,35),title,focused_label,true)
@@ -3535,7 +4708,7 @@ func draw_bamboo_lounger(at:Vector2,lounger:Dictionary)->void:
 		var blanket:=Rect2(top+Vector2(7,28),Vector2(16,28)) if vertical else Rect2(top+Vector2(30,10),Vector2(26,16))
 		draw_rect(blanket,Color("b9cfc7"))
 		draw_rect(Rect2(blanket.position,Vector2(blanket.size.x,2)) if vertical else Rect2(blanket.position,Vector2(2,blanket.size.y)),Color("d8e6df"))
-		if character_art:character_art.draw_sleeping_head(self,top+head)
+		if character_art:character_art.draw_sleeping_head(self,top+head,data.players.get(rester,{}).get(World.AVATAR.FIELD,{}))
 	if data.get("objects",{}).has(focused_label) and World.key(World.station_anchor(data.objects,World.cell(focused_label)))==key:
 		var title:="起身" if rester==player_id else ("有人在休息" if not rester.is_empty() else "竹編躺椅")
 		world_label(at+Vector2(35 if vertical else 67,12),title,focused_label,true)
@@ -3605,6 +4778,13 @@ func draw_stone_workbench(at:Vector2,vertical:bool,tint:=Color.WHITE) -> void:
 		draw_stone_bench_rects(at+(Vector2(0,32) if vertical else Vector2(32,0)))
 
 func object_sprite(at:Vector2,kind:String,object_data:Dictionary={}) -> void:
+	if kind==World.FLOWER_PARADE.KEEPSAKE:
+		var bloom:=str(object_data.get("parade_bloom","bluebell"))
+		draw_flower_cart(at,{bloom:1},32)
+		var cart_key:=World.key(draw_cell(at))
+		if not object_data.is_empty() and focused_label==cart_key:
+			world_label(at+Vector2(16,-17),"小花車・換花",cart_key)
+		return
 	if kind==Industry.STONE_WORKBENCH:
 		if Industry.square_part(object_data)>0:return
 		var stone_vertical:=Industry.is_vertical(object_data)
@@ -3971,6 +5151,9 @@ func object_sprite(at:Vector2,kind:String,object_data:Dictionary={}) -> void:
 		var sign_key:=World.key(draw_cell(at+Vector2(16,16)))
 		if focused_label==sign_key:world_label(at+Vector2(16,-26),"讀門牌",sign_key)
 		return
+	if kind==World.WALL_FIXTURES.DOOR_PLAQUE:
+		_draw_door_plaque(at,object_data.get(World.XINGANG_PLAQUE.FIELD,"00"))
+		return
 	if kind==World.WALL_FIXTURES.TOOL_BOARD:
 		if Industry.square_part(object_data)==0:
 			draw_texture(TOOL_BOARD_ART,at+Vector2(1,-27))
@@ -4312,12 +5495,65 @@ func object_sprite(at:Vector2,kind:String,object_data:Dictionary={}) -> void:
 		var lamp_key:=World.key(draw_cell(at))
 		if focused_label==lamp_key:world_label(at+Vector2(16,-24),"開燈" if is_off else "關燈",lamp_key)
 		return
-	if kind in ["ore_display","flower_pot"] and FurnitureArt.draw_sprite(self,at,kind):return
+	if kind==World.DONGSHI_OYSTER.KEEPSAKE:
+		draw_swaying_keepsake(at)
+		return
+	if kind==World.PINGXI_WISH.LAMP:
+		FurnitureArt.draw_sprite(self,at,kind)
+		return
+	if kind==World.NANLIAO_KITE_ART.CHARM:
+		World.NANLIAO_KITE_ART.draw_charm(self,at,0.0 if reduced_motion or photograph_mode else sin(elapsed*2.2)*3.0)
+		return
+	if kind==World.NANLIAO_TIDE.REWARD:
+		FurnitureArt.draw_sprite(self,at,kind)
+		return
+	if kind==World.WANGAN_STAR_NIGHT.REWARD:
+		draw_texture_rect(World.WANGAN_STAR_NIGHT_VENUE.chart_texture(), Rect2(at + Vector2(0,-7), Vector2(32,32)), false)
+		var chart_key := World.key(draw_cell(at))
+		if focused_label == chart_key:
+			world_label(at + Vector2(16,-19), "展開星圖", chart_key)
+		return
+	if kind==World.LANYANG_CANAL_DAY.REWARD:
+		draw_texture_rect(World.LANYANG_CANAL_DAY_VENUE.model_icon(),Rect2(at+Vector2(0,-6),Vector2(32,32)),false)
+		return
+	if kind==XingangPottery.PLAQUE_ITEM:
+		draw_texture(World.XINGANG_PLAQUE.icon(object_data.get(World.XINGANG_PLAQUE.FIELD,"00")),at+Vector2(0,-6))
+		return
+	if kind==PinglinStreet.MAT_ITEM:
+		draw_texture_rect(PinglinArt.icon(),Rect2(at+Vector2(0,-6),Vector2(32,28)),false)
+		return
+	if kind==World.XINPU_DAY.REWARD:
+		draw_texture(XinpuYardArt.basket_icon(),at+Vector2(0,-6))
+		return
+	if kind=="chishang_rice_basket":
+		draw_texture(MarketItemArt.chishang_rice_basket_icon(),at+Vector2(0,-6))
+		return
+	if kind==SanyiDay.REWARD or kind==FuchengDay.REWARD:
+		draw_texture(MarketItemArt.icon(kind),at+Vector2(0,-6))
+		return
+	if kind==YuanliDay.REWARD:
+		draw_texture(YuanliArt.placed_sprite(),at+Vector2(0,-6))
+		return
+	if kind==MagongFireworks.REWARD:
+		draw_texture(MagongArt.lamp_placed(),at+Vector2(0,-6))
+		return
+	if kind==World.DONGGANG_SHIPWRIGHT.REWARD:
+		draw_texture(DonggangHarborArt.icon(),at+Vector2(0,-6))
+		var boat_key:=World.key(draw_cell(at))
+		if focused_label==boat_key:world_label(at+Vector2(16,-19),World.DONGGANG_SHIPWRIGHT.REWARD_NAME,boat_key)
+		return
+	if kind==World.QIGU_BIRD_DAY.REWARD:
+		draw_texture_rect(QiguArt.plaque(),Rect2(at+Vector2(0,-6),Vector2(32,28)),false)
+		return
+	if (FurnitureArt.HUAZHAI_LANTERNS.has(kind) or FurnitureArt.MARKET_FURNITURE.has(kind) or kind in ["ore_display","flower_pot","river_sachet","river_woven_sachet",World.JIBEI_WEIR.KEEPSAKE,World.SALT_MIRROR.KEEPSAKE,World.MINE_LANTERN.KEEPSAKE,World.TEA_EXHIBIT.KEEPSAKE]) and FurnitureArt.draw_sprite(self,at,kind):return
 	# T071 紀念票兌換裝飾：程式繪製的 32px 圖，預覽美術與一般繪製都畫（其他家具在一般
 	# 繪製也有自己的圖形）。
 	if SouvenirArt.has_kind(kind) and SouvenirArt.draw(self,at,kind):return
 	# T066 居民紀念小物（十二種）：同樣是程式繪製的 32px 圖。
-	if KeepsakeArt.has_kind(kind) and KeepsakeArt.draw(self,at,kind):return
+	if KeepsakeArt.has_kind(kind) and KeepsakeArt.draw(self,at,kind):
+		if kind==GuestRoomRules.GUEST_PLAQUE and focused_label==World.key(draw_cell(at)):
+			world_label(at+Vector2(16,-26),"房間名牌",focused_label)
+		return
 	var pigment:String=object_data.get("dye","")
 	if Industry.FURNITURE_DYES.has(pigment):
 		var palette:=Color(0.66,0.9,1.35) if pigment=="blue_dye" else Color(1.18,0.79,0.54)
@@ -4425,21 +5661,27 @@ func draw_player_headwear(foot:Vector2,person:Dictionary,facing:=Vector2i.DOWN) 
 	elif bool(person.get(World.RESIDENT_GOALS.COURIER_CAP_KEY,false)):LuoluoCap.draw(self,foot,facing)
 
 func draw_seated_player(foot:Vector2,person:Dictionary,facing:=Vector2i.DOWN,nod:=0.0) -> void:
-	character_art.draw_seated(self,foot,bool(person.get("blue_outfit",false)),"",facing,nod,bool(person.get(World.RESIDENT_GOALS.APRON_KEY,false)))
+	character_art.draw_seated(self,foot,bool(person.get("blue_outfit",false)),"",facing,nod,bool(person.get(World.RESIDENT_GOALS.APRON_KEY,false)),person.get(World.AVATAR.FIELD,{}))
 	var head_offset:=CharacterSprites.FOOT.y-CharacterSprites.SEATED_FOOT.y
 	draw_player_headwear(foot+Vector2(0,head_offset+nod),person,facing)
 
-func draw_low_seated_player(foot:Vector2,person:Dictionary) -> void:
-	character_art.draw_low_seated(self,foot,bool(person.get("blue_outfit",false)),bool(person.get(World.RESIDENT_GOALS.APRON_KEY,false)))
-	draw_player_headwear(foot+Vector2(0,CharacterSprites.FOOT.y-CharacterSprites.LOW_SEATED_FOOT.y),person)
+func draw_low_seated_player(foot:Vector2,person:Dictionary,facing:=Vector2i.DOWN) -> void:
+	character_art.draw_low_seated(self,foot,bool(person.get("blue_outfit",false)),bool(person.get(World.RESIDENT_GOALS.APRON_KEY,false)),person.get(World.AVATAR.FIELD,{}),facing)
+	draw_player_headwear(foot+Vector2(0,CharacterSprites.FOOT.y-CharacterSprites.LOW_SEATED_FOOT.y),person,facing)
 
-func person_sprite(at:Vector2,shirt:Color,style:="guest",facing:=Vector2i.DOWN,phase:=0.0,walking_now:=false,blue_workwear:=false,milu_apron:=false,cart_push:=0.0,resident_idle:=false) -> void:
+func person_sprite(at:Vector2,shirt:Color,style:="guest",facing:=Vector2i.DOWN,phase:=0.0,walking_now:=false,blue_workwear:=false,milu_apron:=false,cart_push:=0.0,resident_idle:=false,look:Dictionary={}) -> void:
 	character_label_obstacles.append(LabelLayout.body_rect(at))
 	if resident_idle and not walking_now:
 		var visitor:=screen(display_positions[player_id]) if display_positions.has(player_id) else Vector2.ZERO
 		facing=ResidentIdle.facing(style,facing,at,visitor,display_positions.has(player_id),elapsed,reduced_motion or photograph_mode)
-	if character_art:
-		character_art.draw_person(self,at,shirt,style,facing,phase,walking_now,reduced_motion,blue_workwear,milu_apron,cart_push)
+	var art:=character_art
+	if art==null and not CharacterSprites.look_is_default(look):
+		if classic_avatar_art==null:
+			classic_avatar_art=CharacterSprites.new()
+			classic_avatar_art.setup()
+		art=classic_avatar_art
+	if art:
+		art.draw_person(self,at,shirt,style,facing,phase,walking_now,reduced_motion,blue_workwear,milu_apron,cart_push,look)
 		return
 	Art.person(self,at,Color("648eaa") if blue_workwear else shirt,style,facing,phase,walking_now,reduced_motion,milu_apron)
 
@@ -4458,24 +5700,28 @@ func board(at:Vector2) -> void:
 
 func shop(at:Vector2) -> void:
 	var sign:Dictionary=data.get("own_xiaoli_shop",{})
+	var xiaoli_away:=World.Village.resident_cell(data,"xiaoli")!=World.Village.NPCS.xiaoli.cell
+	var deliver_here:=focused_label=="shop" and World.winter_delivery_recipient(data)=="xiaoli"
 	if village_art:
 		village_art.draw_prop(self,at,8)
 		if character_art:
-			person_sprite(at+Vector2(16,27),Color("b9a66d"),"xiaoli",Vector2i.DOWN,0.0,false,false,false,0.0,true)
+			if not xiaoli_away:person_sprite(at+Vector2(16,27),Color("b9a66d"),"xiaoli",Vector2i.DOWN,0.0,false,false,false,0.0,true)
 			village_art.draw_shop_occluders(self,at)
 		CommunityArt.draw_shop_detail(self,at,data)
-		if sign.is_empty():world_label(at+Vector2(16,-39),"小栗・渡口小店" if data.get("picnic",false) else ("小栗・種子攤" if character_art else "種子攤"),"shop")
+		if deliver_here:world_label(at+Vector2(16,-39),"把湯圓交給小栗","shop")
+		elif sign.is_empty():world_label(at+Vector2(16,-39),"渡口小店" if xiaoli_away else ("小栗・渡口小店" if data.get("picnic",false) else ("小栗・種子攤" if character_art else "種子攤")),"shop")
 		else:draw_xiaoli_shop_sign(at+Vector2(16,-54),str(sign.name))
 		return
 	draw_rect(Rect2(at+Vector2(-8,12),Vector2(48,19)),Color("a57b55"))
 	draw_rect(Rect2(at+Vector2(-8,9),Vector2(48,6)),Color("d9b17a"))
 	draw_rect(Rect2(at+Vector2(-7,-16),Vector2(3,27)),Color("96734c"))
 	draw_rect(Rect2(at+Vector2(34,-16),Vector2(3,27)),Color("96734c"))
-	person_sprite(at+Vector2(15,11),Color("8faf8c"))
+	if not xiaoli_away:person_sprite(at+Vector2(15,11),Color("8faf8c"))
 	draw_rect(Rect2(at+Vector2(-9,-27),Vector2(48,11)),Color("db987d"))
 	for j in range(4):draw_rect(Rect2(at+Vector2(-9+j*12,-27),Vector2(6,11)),Color("f2dfb9"))
 	draw_rect(Rect2(at+Vector2(-2,6),Vector2(10,7)),Color("e7c47f"))
-	if sign.is_empty():world_label(at+Vector2(16,-37),"種子攤","shop")
+	if deliver_here:world_label(at+Vector2(16,-37),"把湯圓交給小栗","shop")
+	elif sign.is_empty():world_label(at+Vector2(16,-37),"種子攤","shop")
 	else:draw_xiaoli_shop_sign(at+Vector2(16,-48),str(sign.name))
 
 func draw_xiaoli_shop_sign(anchor:Vector2,title:String) -> void:
@@ -4486,7 +5732,9 @@ func draw_xiaoli_shop_sign(anchor:Vector2,title:String) -> void:
 	var origin:=(anchor-Vector2(width*0.5,0)).round()
 	draw_texture_rect(SHOP_ART.sign_texture(),Rect2(origin,Vector2(width,21)),false)
 	draw_string(font,origin+Vector2(8,14),title,HORIZONTAL_ALIGNMENT_CENTER,width-16,font_size,Color("f9efd6"))
-	if focused_label=="shop":world_label(anchor+Vector2(0,-5),"小栗","shop")
+	if focused_label=="shop":
+		var xiaoli_away:=World.Village.resident_cell(data,"xiaoli")!=World.Village.NPCS.xiaoli.cell
+		world_label(anchor+Vector2(0,-5),"渡口小店" if xiaoli_away else "小栗","shop")
 
 func draw_rabbit_basket(at:Vector2) -> void:
 	var rabbit:Dictionary=data.get("players",{}).get(player_id,{}).get(World.Rabbit.FIELD,{})
@@ -4667,6 +5915,19 @@ func label_box() -> StyleBoxFlat:
 	box.set_corner_radius_all(4)
 	return box
 
+func draw_dragon_bank(at:Vector2,site:String)->void:
+	var still:=reduced_motion or photograph_mode
+	DragonBankArt.draw_stand(self,at,site,elapsed,still)
+	match site:
+		"snacks":DragonBankArt.draw_visitor(self,at+Vector2(43,28),0,elapsed,still)
+		"crafts":DragonBankArt.draw_visitor(self,at+Vector2(-8,32),1,elapsed,still)
+		"host":
+			DragonBankArt.draw_visitor(self,at+Vector2(9,34),2,elapsed,still)
+			DragonBankArt.draw_visitor(self,at+Vector2(36,39),3,elapsed,still)
+	var marker:=World.DRAGON_BANK.PREFIX+site
+	if focused_label==marker:
+		world_label(at+Vector2(16,-29),World.DRAGON_BANK.TITLES[site],marker)
+
 func lanyang_cell_occupied(p:Vector2i) -> bool:
 	var key:=World.key(p)
 	for field in ["objects","crops","ground","roofs","forest"]:
@@ -4679,6 +5940,131 @@ func lanyang_gardener_cell() -> Vector2i:
 	return Vector2i(-1,-1)
 
 ## Beimen salt pans: the 20 flat pans (after ground, before tall rows).
+func draw_salt_mirror_stations() -> void:
+	var points:=World.SALT_MIRROR_VENUE.points(data)
+	var activity:Dictionary=data.get(World.SALT_MIRROR.VIEW_KEY,{})
+	var lit:bool=activity.get("stage","") in ["ready","watched"]
+	for id:String in points:
+		var at:=screen(points[id])
+		var index:=int(id.trim_prefix(World.SALT_MIRROR_VENUE.PREFIX))
+		var texture:Texture2D=preload("res://assets/ui-life/paper-tea-lamp.png")
+		if lit:
+			draw_circle(at+Vector2(0,-2),12.0,Color("efbc6255"))
+		draw_texture_rect(texture,Rect2(at+Vector2(-12,-17),Vector2(24,24)),false)
+		if focused_label==id:
+			world_label(at+Vector2(0,-21),World.SALT_MIRROR.POOL_NAMES[index],id)
+
+func _draw_lighthouse_shore(visible_size: Vector2) -> void:
+	if not data.get("picnic",false):return
+	if not Rect2(Vector2.ZERO,visible_size).grow(220).has_point(screen(Vector2(50,56))):return
+	var venue := World.WANGAN_LIGHTHOUSE_VENUE
+	var art := preload("res://scripts/wangan_lighthouse_art.gd")
+	var sites := venue.safe_cells(data)
+	var own: Dictionary = data.get(World.WANGAN_LIGHTHOUSE.VIEW_KEY, {})
+	var shared: Dictionary = data.get(venue.PUBLIC_KEY, {})
+	var lights: Array = own.get("points", []) if own.get("phase") == "replay" else shared.get("checked", [])
+	var points := venue.points(data)
+	for i in range(3):
+		var site := "lamp%d" % i
+		if not sites.has(site):continue
+		var id := venue.PREFIX + site
+		var feet := screen(Vector2(sites[site]) + Vector2(0.5, 0.8)).round()
+		if not Rect2(Vector2.ZERO,visible_size).grow(96).has_point(feet):continue
+		var lit: bool = i < lights.size() and lights[i]
+		if i == 2:art.tower(self, feet, 62.0, lit)
+		else:art.shore_lamp(self, feet, lit)
+		if points.has(id):world_label(feet - Vector2(0, 70 if i == 2 else 34), venue.TITLES[site], id)
+	if sites.has("dock") and points.has(venue.PREFIX+"dock"):
+		var feet := screen(Vector2(sites.dock) + Vector2(0.5, 0.6)).round()
+		draw_texture_rect(HARVEST_PENNANTS, Rect2(feet-Vector2(28,24),Vector2(56,20)),false)
+		world_label(feet - Vector2(0,31), venue.TITLES.dock, venue.PREFIX+"dock")
+	if shared.get("launched", false):
+		var sailing := clampf(float(shared.get("boat_progress", 0.0)), 0.0, 1.0)
+		var sea_pos := Vector2(57.5, 59.45).lerp(Vector2(49.55, 59.14), sailing)
+		var bob := 0.0 if reduced_motion or photograph_mode or sailing >= 1.0 else roundf(sin(elapsed * 3.0))
+		var feet := screen(sea_pos).round() + Vector2(0, bob)
+		var frame := Rect2(48, 0, 48, 48)
+		draw_texture_rect_region(art.BOATS, Rect2(feet-Vector2(32,46),Vector2(64,64)),frame)
+
+func _draw_star_night_station(visible_size: Vector2) -> void:
+	var venue := World.WANGAN_STAR_NIGHT_VENUE
+	if not Rect2(Vector2.ZERO,visible_size).grow(180).has_point(screen(Vector2(49,56))):return
+	var point: Variant = venue.points(data).get(venue.POINT)
+	if point == null:return
+	var at := screen(point).round()
+	var indoors := venue.indoors(data)
+	var public: Dictionary = data.get(World.WANGAN_STAR_NIGHT.PUBLIC_KEY, {})
+	if indoors:
+		draw_texture_rect(NEW_YEAR_STALL, Rect2(at + Vector2(-25,-41), Vector2(50,54)), false, Color(0.81,0.89,1.0))
+	else:
+		draw_texture_rect(HARVEST_TABLE, Rect2(at + Vector2(-24,-13), Vector2(48,29)), false)
+	draw_texture_rect(venue.chart_texture(), Rect2(at + Vector2(-12,-18), Vector2(24,24)), false)
+	if not indoors and public.get("watching", false):
+		for index in 3:
+			var glow := 0.78 if reduced_motion or photograph_mode else 0.68 + 0.25 * sin(elapsed * 1.6 + index * 1.7)
+			var star := at + Vector2(10 + index * 14, 20 + absi(index-1) * 6)
+			draw_rect(Rect2(star-Vector2(2,1),Vector2(5,3)),Color(1.0,0.91,0.62,glow))
+			draw_rect(Rect2(star-Vector2(0,3),Vector2(1,7)),Color(1.0,0.91,0.62,glow))
+	world_label(at - Vector2(0,43 if indoors else 29), "觀星棚" if indoors else "南岸觀景台", venue.POINT)
+
+func draw_beimen_tasting() -> void:
+	var venue := World.BEIMEN_TASTING_VENUE
+	var points := venue.points(data)
+	var festival: Dictionary = data.get(World.BEIMEN_TASTING.VIEW_KEY, {})
+	for id: String in points:
+		if id == venue.HOST_POINT:continue
+		var site := id.trim_prefix(venue.PREFIX)
+		var at := screen(points[id])
+		if site == "flag":
+			draw_texture_rect(HARVEST_PENNANTS, Rect2(at + Vector2(-22, -17), Vector2(44, 16)), false)
+		else:
+			if site == "exchange" and festival.get("can_perform", false):
+				draw_texture_rect(WarmLanternArt.pool("harvest"), Rect2(at + Vector2(-32, -23), Vector2(64, 38)), false, Color(1, 0.79, 0.54, 0.75))
+			draw_texture_rect(HARVEST_TABLE, Rect2(at + Vector2(-24, -21), Vector2(48, 29)), false)
+			draw_texture_rect(MOON_CAKES, Rect2(at + Vector2(-12, -19), Vector2(18, 18)), false)
+			if site == "exchange":
+				draw_texture_rect(WarmLanternArt.LAMP, Rect2(at + Vector2(9, -26), Vector2(12, 18)), false)
+		world_label(at + Vector2(0, -32), venue.LABELS[site], id)
+
+func _observe_beimen_host(snapshot: Dictionary, reset: bool) -> void:
+	var host: Dictionary = snapshot.get(World.BEIMEN_TASTING_HOST.ID, {})
+	if host.is_empty():
+		beimen_host_pose = {}
+		return
+	var position: Vector2 = host.position
+	var start := position
+	if not reset and not reduced_motion and not beimen_host_pose.is_empty() and position.distance_squared_to(beimen_host_pose.position) < 0.81:
+		start = _resident_visual_position(beimen_host_pose)
+	beimen_host_pose = {"position": position, "visual_from": start, "visual_at": elapsed}
+
+func _draw_beimen_host(row: int) -> void:
+	if beimen_host_pose.is_empty() or floori(beimen_host_pose.position.y) != row:return
+	var host: Dictionary = data[World.BEIMEN_TASTING_HOST.ID]
+	var position: Vector2 = beimen_host_pose.position if reduced_motion or photograph_mode else _resident_visual_position(beimen_host_pose)
+	var feet := screen(position + Vector2(0.0, 0.2)).round()
+	var moving: bool = host.pose == "walk"
+	if moving and not reduced_motion and not photograph_mode:
+		feet.y -= roundf(absf(sin(elapsed * 12.0)) * 2.0)
+	var texture: Texture2D
+	var facing: Vector2i = host.facing
+	if host.name == "阿曬":
+		var pose := "front"
+		if moving:
+			if facing.x > 0:pose = "right"
+			elif facing.x < 0:pose = "left"
+			elif facing.y < 0:pose = "back"
+		texture = SaltWorldArt.SaltArt.resident_texture(pose)
+	else:
+		texture = preload("res://scripts/beimen_tasting_art.gd").map_sprite()
+	if texture == null:return
+	var mirror: bool = host.name == "海蘭" and moving and facing.x < 0
+	var zoom := view_zoom()
+	draw_set_transform(feet * zoom, 0.0, Vector2(-zoom if mirror else zoom, zoom))
+	draw_texture_rect(texture, Rect2(-16, -48, 32, 48), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * zoom)
+	character_label_obstacles.append(LabelLayout.body_rect(feet))
+	world_label(feet + Vector2(0, -52), host.name, World.BEIMEN_TASTING_VENUE.HOST_POINT)
+
 func draw_salt_pans() -> void:
 	for entry in SaltWorldArt.draw_pans(self,screen(Vector2.ZERO),data,elapsed,reduced_motion):
 		if entry[1]==focused_label:world_label(entry[0],SaltWorldArt.site_title(entry[1]),entry[1])
@@ -4689,6 +6075,9 @@ func draw_salt_row(y:int) -> void:
 	for entry in SaltWorldArt.draw_row(self,screen(Vector2.ZERO),y,data,elapsed,reduced_motion):
 		var id:String=entry[1]
 		var title:=SaltWorldArt.site_title(id)
+		if id=="salt:worker" and World.BEIMEN_TASTING_VENUE.worker_away(data):
+			world_label(entry[0]+Vector2(0,22),"鹽田留言簿",id)
+			continue
 		if id=="transfer":
 			var gate:=World.TRANSIT.point_at(region_id(),World.SALT_PAN.TRANSFER)
 			id="transit:"+gate if not gate.is_empty() else "travel"
@@ -4704,25 +6093,159 @@ func draw_salt_row(y:int) -> void:
 
 ## Tianwei nursery: tall props/residents on row `y` plus their labels. Residents
 ## (阿蕾, 星禾) always carry a name; stations only when focused.
+func draw_dadaocheng_prop(at:Vector2,p:Vector2i,market:bool)->void:
+	var street=World.DADAOCHENG_STREET
+	var still:=reduced_motion or photograph_mode
+	DadaochengArt.draw_props(self,at,p,0.0 if still else elapsed)
+	if p==street.STATION:
+		LanyangArt.draw_exit(self,at)
+		world_label(at+Vector2(16,-19),"大稻埕轉乘","transit:transfer")
+	var can_collect:bool=p==World.DADAOCHENG_NEW_YEAR.SITE_CELLS.deliver and data.get(World.DADAOCHENG_NEW_YEAR.VIEW_KEY,{}).get("can_claim",false)
+	if (market or can_collect) and draw_dadaocheng_market(at,p,still):return
+	var site:Variant=street.SITES.find_key(p)
+	if site==null:return
+	var id:String=street.POINT_PREFIX+str(site)
+	if site!="dock":
+		var vendor:int={"tea":0,"goods":1,"cloth":3}[site]
+		DragonBankArt.draw_visitor(self,at+Vector2(16,24),vendor,elapsed,still)
+	world_label(at+Vector2(16,-29 if site!="dock" else -12),street.CASE[site].label,id)
+
+## 東石蚵殼吊飾 placed in a home: swings about its rope mount (top-centre) by about ±1.5px at the
+## hem. Same camera-aware idiom as tree(): rotate around the pivot, scale by view_zoom(), then
+## restore the base zoom transform. Reduced motion / photograph mode skip the transform entirely.
+func draw_swaying_keepsake(at:Vector2) -> void:
+	if reduced_motion or photograph_mode:
+		DongshiHarborArt.draw_pendant(self,at)
+		return
+	var pivot:=at+Vector2(16,2)
+	var angle:=snappedf(0.05*sin(elapsed*1.7+at.x*0.031+at.y*0.017),0.005)
+	var zoom_scale:=Vector2.ONE*view_zoom()
+	draw_set_transform((pivot-pivot.rotated(angle))*zoom_scale,angle,zoom_scale)
+	DongshiHarborArt.draw_pendant(self,at)
+	draw_set_transform(Vector2.ZERO,0.0,zoom_scale)
+
+## 嘉義・東石漁港: row-sorted props for cell `p`, the transfer marker and the three site labels.
+func draw_dongshi_prop(at:Vector2,p:Vector2i)->void:
+	var still:=reduced_motion or photograph_mode
+	var oyster:Variant=data.get(World.DONGSHI_OYSTER.VIEW_KEY,{})
+	DongshiHarborArt.draw_props(self,at,p,0.0 if still else elapsed,oyster if oyster is Dictionary else {},still)
+	if p==DongshiHarbor.STATION:
+		LanyangArt.draw_exit(self,at)
+		var gate:=World.TRANSIT.point_at(region_id(),p)
+		var gates:Dictionary=World.TRANSIT.points(region_id()) if not gate.is_empty() else {}
+		var caption:String=str(gates[gate].label) if gates.has(gate) else "東石轉乘"
+		world_label(at+Vector2(16,-19),caption,"transit:"+gate if not gate.is_empty() else "transit:transfer")
+	var site:Variant=DongshiHarbor.SITES.find_key(p)
+	if site==null:return
+	var site_name:=str(site)
+	world_label(at+Vector2(16,DongshiHarborArt.LABEL_LIFT.get(site_name,-12)),DongshiHarbor.LABELS[site_name],DongshiHarbor.POINT_PREFIX+site_name)
+
+func draw_dadaocheng_market(at:Vector2,p:Vector2i,still:bool)->bool:
+	var event=World.DADAOCHENG_NEW_YEAR
+	var station:Variant=event.SITE_CELLS.find_key(p)
+	match station:
+		"board":
+			draw_texture(NEW_YEAR_STALL,at+Vector2(-19,-40))
+		"pack":
+			FurnitureArt.draw_sprite(self,at,"table")
+			draw_texture(NEW_YEAR_BASKET,at+Vector2(0,-12))
+		"stock","deliver":
+			DragonBankArt.draw_visitor(self,at+Vector2(16,22),1 if station=="stock" else 3,elapsed,still)
+			draw_texture(NEW_YEAR_BASKET,at+Vector2(20,0))
+		_:
+			return false
+	var id:String=event.KEY+":"+str(station)
+	var title:String={"board":"年貨夜市委託","stock":"南北貨備貨攤","pack":"包籃桌","deliver":"送禮與種子"}[station]
+	world_label(at+Vector2(16,-48 if station=="board" else -32),title,id)
+	return true
+
+func draw_jibei_prop(at:Vector2,p:Vector2i)->void:
+	var shore:=World.JIBEI_SHORE
+	var venue:=World.JIBEI_VENUE
+	if JibeiCoastArt.ScatteredProps.has(p):
+		JibeiCoastArt.draw_prop(self,at,int(JibeiCoastArt.ScatteredProps[p]),36)
+	var station:=venue.station_at_cell(p)
+	if station=="board":
+		JibeiCoastArt.draw_prop(self,at,2,44)
+		JibeiCoastArt.draw_flags(self,at+Vector2(-23,-42),elapsed,reduced_motion)
+	elif station=="model":
+		JibeiCoastArt.draw_prop(self,at,3,43)
+	elif station.begins_with("field"):
+		JibeiCoastArt.draw_prop(self,at,0,26)
+	elif p==shore.HARBOR:
+		FurnitureArt.draw_sprite(self,at,"sign")
+		if focused_label=="transit:harbor":
+			world_label(at+Vector2(16,-20),"吉貝碼頭",focused_label)
+	if p==shore.BOARD+Vector2i(1,-1):
+		person_sprite(at+Vector2(16,23),Color("93b9ad"),"achao",Vector2i.DOWN,elapsed,false)
+	var marker:=venue.PREFIX+station
+	if not station.is_empty() and marker==focused_label:
+		world_label(at+Vector2(16,-17),venue.TITLES[station],marker)
+
 func draw_flower_row(y:int) -> void:
-	for entry in FlowerWorldArt.draw_row(self,screen(Vector2.ZERO),y,data,elapsed,reduced_motion):
+	draw_flower_parade_row(y)
+	var farmer_away:=bool(data.get(World.WANGAN_HARVEST_AWAY_KEY,false))
+	for entry in FlowerWorldArt.draw_row(self,screen(Vector2.ZERO),y,data,elapsed,reduced_motion,farmer_away):
 		var site:String=entry[1]
 		var id:="flower:"+site
 		if site=="transfer":
 			var gate:=World.TRANSIT.point_at(region_id(),World.FLOWER_NURSERY.TRANSFER)
 			id="transit:"+gate if not gate.is_empty() else "travel"
 		if id==focused_label or site in FlowerWorldArt.RESIDENT_SITES:
-			world_label(entry[0],str(FlowerWorldArt.SITE_LABELS.get(site,"")),id)
+			world_label(entry[0],"花圃留言簿" if farmer_away and site=="farmer" else str(FlowerWorldArt.SITE_LABELS.get(site,"")),id)
 
-const INTERACTIVE_OBJECTS:=[World.WALL_FIXTURES.BARK_FRAME,World.WALL_FIXTURES.HOME_SIGN,World.WALL_FIXTURES.TOOL_BOARD,"chest","private_chest","supply_box",Industry.ACORN_CABINET,Industry.TEA_SNACK_SHELF,"bench","bed",Industry.CEDAR_BED,"inn_quilt_bed","inn_stone_footbath","door","stove","sprinkler","medium_sprinkler","large_sprinkler","water_tank","water_pump","sawmill","charcoal_kiln","forester","conveyor","waterworks","mine_drill","mill","seed_maker","loom","glass_furnace","small_smelter",Industry.KITCHEN_STOVE,"clay_kiln","dye_table","assembly_table","animal_collector","sketch_easel","guest_wardrobe","inn_lattice_wardrobe",World.RESIDENT_GOALS.COAST_WARDROBE,World.RESIDENT_GOALS.FOREST_WARDROBE,"wood_mailbox",Industry.MUSHROOM_POST,"rope_rack",World.POSTCARDS.RACK,World.OAR_SIGN.KIND,"fish_display","author_sign","author_shelf","expedition_tent","diversion_gate","water_tower","water_share_plaque","mine_lantern","tea_ware","salt_basket","long_bench","master_bench","spring_stone_bench",World.RESIDENT_GOALS.COTTON_SOFA,World.RESIDENT_GOALS.BAMBOO_BENCH,"sign","festival_memorial_bell","keepsake_lingpopo_memorial","ceramic_eave_chime","shell_chime","inn_welcome_sign","inn_tea_table","inn_luggage_rack","crop_observation_desk",Industry.LEAF_DESK,World.RESIDENT_GOALS.GARDEN_CHAIR,Industry.MUSHROOM_STOOL,Industry.WOOD_CHAIR,Industry.INDIGO_CUSHION,Industry.SEED_CABINET,Industry.AQUARIUM,Industry.VINE_ARCH,Industry.POT_RACK,Industry.NURSERY_BOX,Industry.COAST_FISH_COUNTER,Industry.COAST_REGISTER,Industry.COAST_CART,Industry.HOLLOW_BED,Industry.MUSHROOM_TABLE,Industry.BAMBOO_TEA_TABLE,Industry.TEA_DISPLAY_CABINET,Industry.BEACH_CHAIR,Industry.RIVERSIDE_SCREEN,Industry.BAMBOO_LOUNGER,Industry.SHELL_TABLE,Industry.ROUNDED_TABLE,Industry.GRID_BOOKCASE,"table",Industry.STONE_WORKBENCH]
+func draw_flower_parade_row(y:int)->void:
+	var venue:=World.FLOWER_PARADE_VENUE
+	var activity:Dictionary=data.get(World.FLOWER_PARADE.VIEW_KEY,{})
+	if not activity.get("available",false):return
+	var stage:=str(activity.get("stage","idle"))
+	var points:=venue.points(data)
+	for marker:String in points:
+		var site:=marker.trim_prefix(venue.PREFIX)
+		var cell:Vector2i=venue.CELLS[site]
+		if cell.y!=y:continue
+		var at:=screen(Vector2(cell))
+		if site=="board":
+			FurnitureArt.draw_sprite(self,at,"sign")
+		elif site=="finish" and stage in ["rolling","arrived","celebrated"]:
+			FurnitureArt.draw_sprite(self,at,"bench")
+		if marker==focused_label:
+			world_label(at+Vector2(16,-17),venue.TITLES[site],marker)
+	if stage=="idle":return
+	var position:=venue.cart_position(float(activity.get("progress",0.0)))
+	if floori(position.y+0.5)!=y:return
+	var at:=screen(position).round()
+	var blooms:Dictionary=activity.get("flowers",{})
+	draw_flower_cart(at,blooms,48)
+	if stage=="rolling":
+		draw_festival_visitor(at+Vector2(43,6),"chacha")
+
+func draw_flower_cart(at:Vector2,blooms:Dictionary,extent:int)->void:
+	var cart:Texture2D=preload("res://assets/life-art/festival-scenes/tianwei-flower-cart.png")
+	var size:=Vector2(extent,extent)
+	draw_texture_rect(cart,Rect2(at+Vector2((32.0-extent)/2.0,32.0-extent),size),false)
+	var index:=0
+	for flower:String in World.FLOWER_PARADE_VENUE.FLOWERS:
+		if int(blooms.get(flower,0))<=0:continue
+		var icon:Texture2D=preload("res://scripts/inventory_item_art.gd").icon(flower)
+		if icon!=null:
+			var sprig:=16.0 if extent>32 else 13.0
+			var center:=at+Vector2(14+index*8,7 if extent>32 else 9)
+			draw_texture_rect(icon,Rect2(center-Vector2(sprig,sprig)*0.5,Vector2(sprig,sprig)),false)
+		index+=1
+
+const INTERACTIVE_OBJECTS:=[World.DONGGANG_SHIPWRIGHT.REWARD,World.WANGAN_STAR_NIGHT.REWARD,World.FLOWER_PARADE.KEEPSAKE,World.WALL_FIXTURES.BARK_FRAME,World.WALL_FIXTURES.HOME_SIGN,World.WALL_FIXTURES.TOOL_BOARD,"chest","private_chest","supply_box",Industry.ACORN_CABINET,Industry.TEA_SNACK_SHELF,"bench","bed",Industry.CEDAR_BED,"inn_quilt_bed","inn_stone_footbath","door","stove","sprinkler","medium_sprinkler","large_sprinkler","water_tank","water_pump","sawmill","charcoal_kiln","forester","conveyor","waterworks","mine_drill","mill","seed_maker","loom","glass_furnace","small_smelter",Industry.KITCHEN_STOVE,"clay_kiln","dye_table","assembly_table","animal_collector","sketch_easel","guest_wardrobe","inn_lattice_wardrobe",World.RESIDENT_GOALS.COAST_WARDROBE,World.RESIDENT_GOALS.FOREST_WARDROBE,"wood_mailbox",Industry.MUSHROOM_POST,"rope_rack",World.POSTCARDS.RACK,World.OAR_SIGN.KIND,"fish_display","author_sign","author_shelf","expedition_tent","diversion_gate","water_tower","water_share_plaque","mine_lantern","tea_ware","salt_basket","long_bench","master_bench","spring_stone_bench",World.RESIDENT_GOALS.COTTON_SOFA,World.RESIDENT_GOALS.BAMBOO_BENCH,"sign","festival_memorial_bell","keepsake_lingpopo_memorial","ceramic_eave_chime","shell_chime","inn_welcome_sign","inn_tea_table","inn_luggage_rack","crop_observation_desk",Industry.LEAF_DESK,World.RESIDENT_GOALS.GARDEN_CHAIR,Industry.MUSHROOM_STOOL,Industry.WOOD_CHAIR,Industry.INDIGO_CUSHION,Industry.SEED_CABINET,Industry.AQUARIUM,Industry.VINE_ARCH,Industry.POT_RACK,Industry.NURSERY_BOX,Industry.COAST_FISH_COUNTER,Industry.COAST_REGISTER,Industry.COAST_CART,Industry.HOLLOW_BED,Industry.MUSHROOM_TABLE,Industry.BAMBOO_TEA_TABLE,Industry.TEA_DISPLAY_CABINET,Industry.BEACH_CHAIR,Industry.RIVERSIDE_SCREEN,Industry.BAMBOO_LOUNGER,Industry.SHELL_TABLE,Industry.ROUNDED_TABLE,Industry.GRID_BOOKCASE,"table",Industry.STONE_WORKBENCH]
 
 ## Beimen focus: SaltWorldArt.focus plus the 第 40 章儲滷槽 cell ("salt:brine_tank"),
 ## same rule (strict nearest within SaltWorldArt.RADIUS; ties keep the earlier site).
 ## Once SaltWorldArt.sites() lists the tank itself this adds nothing.
 func salt_focus(position:Vector2) -> String:
 	var transit_points:Dictionary=World.TRANSIT.points(region_id())
-	var key:=SaltWorldArt.focus(position,transit_points,data.get("objects",{}),INTERACTIVE_OBJECTS)
+	var event_points:=World.SALT_MIRROR_VENUE.points(data)
+	event_points.merge(World.BEIMEN_TASTING_VENUE.points(data))
+	var key:=SaltWorldArt.focus(position,transit_points,data.get("objects",{}),INTERACTIVE_OBJECTS,event_points)
 	var sites:=SaltWorldArt.sites()
+	sites.merge(event_points)
 	if key==SaltWorldArt.BRINE_TANK_SITE or sites.has(SaltWorldArt.BRINE_TANK_SITE):return key
 	var tank:=position.distance_to(Vector2(World.SALT_BRINE.TANK)+Vector2(0.5,0.5))
 	if tank>=SaltWorldArt.RADIUS:return key
@@ -4742,10 +6265,26 @@ func interaction_focus() -> String:
 	if LeafMatArt.own_mat_cell(data,player_id).x>=0:return "leaf_mat"
 	if region_id()==World.MINES.MUD_REGION and World.MINES.mud_engaged(data.players.get(player_id,{}),float(data.time)):
 		return "mine_mud"
+	if region_id()==World.JIBEI_SHORE.REGION:
+		var visitor:Dictionary=data.get("players",{}).get(player_id,{})
+		if visitor.is_empty():return ""
+		var pos:=Vector2(visitor.x,visitor.y)
+		var points:=World.JIBEI_VENUE.points(data)
+		for stop:String in World.TRANSIT.points(region_id()):
+			var ferry:Dictionary=World.TRANSIT.points(region_id())[stop]
+			points["transit:"+stop]=Vector2(ferry.cell)+Vector2(0.5,0.5)
+		var nearest:=""
+		var reach:=World.JIBEI_VENUE.REACH
+		for point:String in points:
+			var gap:=pos.distance_to(points[point])
+			if gap<reach:
+				nearest=point
+				reach=gap
+		return nearest
 	if region_id()==World.FLOWER_NURSERY.REGION:
 		var flower_visitor:Dictionary=data.get("players",{}).get(player_id,{})
 		if flower_visitor.is_empty():return ""
-		return FlowerWorldArt.focus(Vector2(flower_visitor.x,flower_visitor.y),World.TRANSIT.points(region_id()),data.get("objects",{}),INTERACTIVE_OBJECTS)
+		return FlowerWorldArt.focus(Vector2(flower_visitor.x,flower_visitor.y),World.TRANSIT.points(region_id()),data.get("objects",{}),INTERACTIVE_OBJECTS,World.FLOWER_PARADE_VENUE.points(data))
 	if region_id()==World.SALT_PAN.REGION:
 		var salt_visitor:Dictionary=data.get("players",{}).get(player_id,{})
 		if salt_visitor.is_empty():return ""
@@ -4771,6 +6310,13 @@ func interaction_focus() -> String:
 			if distance<=radius:
 				radius=distance
 				closest="transit:"+str(gate)
+		if not inside_house and not inside_pottery:
+			var exhibit_points:=World.TEA_EXHIBIT_VENUE.points(data)
+			for point:String in exhibit_points:
+				var distance:=position.distance_to(exhibit_points[point])
+				if distance<radius:
+					radius=distance
+					closest=point
 		var tea_sites:Dictionary={} if inside_house or inside_pottery else tea_points(region_id(),data)
 		for cell:Vector2i in tea_sites:
 			var distance:=position.distance_to(Vector2(cell)+Vector2(0.5,0.5))
@@ -4817,6 +6363,101 @@ func interaction_focus() -> String:
 	if home and ShowcaseUI.view_target(self)!=ShowcaseUI.NO_CELL:return ShowcaseUI.PLOT_POINT
 	# Match the interaction order and range in main.gd.
 	var points:Dictionary={"board":Vector2(40.5,29.5),"shop":Vector2(43.5,29.5),"animal":Vector2(45.7,33.8)} if home else {}
+	if home and data.has(World.RESIDENT_GOALS.MURAL_KEY):
+		points[World.RESIDENT_GOALS.MURAL_POINT]=World.RESIDENT_GOALS.MURAL_DISPLAY
+	if region_id()==World.DADAOCHENG_STREET.REGION:
+		points=World.dadaocheng_points(data,pos)
+	elif region_id()==DongshiHarbor.REGION:
+		points=DongshiHarbor.points(pos)
+	elif region_id()==World.XINSHE_MARKET.REGION:
+		points=World.XINSHE_MARKET.points(pos)
+		points.merge(World.XINSHE_FAIR_VENUE.points(data))
+		points.merge(World.xinshe_workshop_points(data))
+	elif region_id()==World.PINGXI_STREET.REGION:
+		points=World.PINGXI_STREET.points(pos)
+	elif region_id()==World.MADOU.REGION:
+		points=World.MADOU.points(pos)
+	elif region_id()==World.QIGU.REGION:
+		points=World.QIGU.points(pos,data)
+	elif region_id()==XingangPottery.REGION:
+		points=XingangPottery.points(pos,data)
+	elif region_id()==PinglinStreet.REGION:
+		points=PinglinStreet.points(pos)
+		# Residents join after the stations, so an equal distance keeps the brew/share station.
+		points.merge(PinglinStreet.resident_points(data,pos))
+	elif region_id()==World.MEINONG_FARM.REGION:
+		points=World.MEINONG_FARM.points(pos)
+	elif region_id()==World.NANLIAO_HARBOR.REGION:
+		points=World.NANLIAO_HARBOR.points(pos)
+		points.merge(World.NANLIAO_TIDE.points(data,pos,World.NANLIAO_HARBOR.REACH))
+	elif region_id()==XinpuTransit.XINPU_REGION:
+		for site:String in XinpuTransit.XINPU_ORDER:
+			var site_center:=Vector2(XinpuTransit.XINPU_SITES[site])+Vector2(0.5,0.5)
+			if pos.distance_to(site_center)<=2.6:points["xinpu:"+site]=site_center
+		points.merge(XinpuFarmer.points(data,pos))
+	elif region_id()==XinpuTransit.YUANLI_REGION:
+		for site:String in XinpuTransit.YUANLI_ORDER:
+			var weave_center:=Vector2(XinpuTransit.YUANLI_SITES[site])+Vector2(0.5,0.5)
+			if pos.distance_to(weave_center)<=YuanliDay.REACH:points[YuanliDay.POINT_PREFIX+site]=weave_center
+	elif region_id()==XinpuTransit.HAIKOU_REGION:
+		for site:String in XinpuTransit.HAIKOU_ORDER:
+			var coast_center:=Vector2(XinpuTransit.HAIKOU_SITES[site])+Vector2(0.5,0.5)
+			if pos.distance_to(coast_center)<=HaikouWind.REACH:points[HaikouWind.POINT_PREFIX+site]=coast_center
+		for haikou_seat_key:String in HaikouWind.SEATS:
+			var haikou_seat_center:=Vector2(HaikouWind.SEATS[haikou_seat_key])+Vector2(0.5,0.5)
+			if pos.distance_to(haikou_seat_center)<=HaikouWind.REACH:points[HaikouWind.POINT_PREFIX+"seat:"+haikou_seat_key]=haikou_seat_center
+	elif region_id()==XinpuTransit.MAGONG_REGION:
+		for magong_site:String in MagongFireworks.SITE_CELLS:
+			var magong_center:=Vector2(MagongFireworks.SITE_CELLS[magong_site])+Vector2(0.5,0.5)
+			if pos.distance_to(magong_center)<=MagongFireworks.REACH:points[MagongFireworks.POINT_PREFIX+magong_site]=magong_center
+		for magong_spot:String in MagongFireworks.WATCH_SPOTS:
+			var spot_center:=Vector2(MagongFireworks.WATCH_SPOTS[magong_spot])+Vector2(0.5,0.5)
+			if pos.distance_to(spot_center)<=MagongFireworks.WATCH_REACH:points[MagongFireworks.POINT_PREFIX+"watch:"+magong_spot]=spot_center
+		for stall_id:String in MagongFireworks.STALL_IDS:
+			var stall_center:=Vector2(MagongFireworks.stall_cell(stall_id))+Vector2(0.5,0.5)
+			if pos.distance_to(stall_center)<=MagongFireworks.STALL_REACH:points[MagongFireworks.POINT_PREFIX+"stall:"+stall_id]=stall_center
+		var host_center:=Vector2(MagongFireworks.HOST_CELL)+Vector2(0.5,0.5)
+		if pos.distance_to(host_center)<=MagongFireworks.REACH:points[MagongFireworks.POINT_PREFIX+"host"]=host_center
+	elif region_id()==LukangEggDay.REGION:
+		for lukang_site:String in LukangEggDay.SITE_CELLS:
+			var lukang_center:=Vector2(LukangEggDay.SITE_CELLS[lukang_site])+Vector2(0.5,0.5)
+			if pos.distance_to(lukang_center)<=LukangEggDay.REACH:points[LukangEggDay.POINT_PREFIX+lukang_site]=lukang_center
+		var lukang_host:=Vector2(LukangEggDay.HOST_CELL)+Vector2(0.5,0.5)
+		if pos.distance_to(lukang_host)<=LukangEggDay.REACH:points[LukangEggDay.POINT_PREFIX+"host"]=lukang_host
+	elif region_id()==XinpuTransit.DONGGANG_REGION:
+		for site:String in XinpuTransit.DONGGANG_ORDER:
+			var site_center:=Vector2(XinpuTransit.DONGGANG_SITES[site])+Vector2(0.5,0.5)
+			if pos.distance_to(site_center)<=2.6:points["donggang:"+site]=site_center
+		points.merge(DonggangHost.points(data,pos))
+	elif region_id()==ChishangValley.REGION:
+		for site:String in ChishangValley.SITES:
+			var valley_center:=Vector2(ChishangValley.SITES[site])+Vector2(0.5,0.5)
+			if pos.distance_to(valley_center)<=ChishangValley.REACH:points[ChishangValley.POINT_PREFIX+site]=valley_center
+		var pose:=chishang_host_pose(float(data.time))
+		if not pose.is_empty():points[ChishangValley.POINT_PREFIX+"host"]=pose.position
+		# Station rail key matches world_label above; the generic travel point may also exist.
+	elif region_id()==SanyiStreet.REGION:
+		for carving_site:String in SanyiStreet.SITE_ORDER:
+			var carving_center:=Vector2(SanyiStreet.SITES[carving_site])+Vector2(0.5,0.5)
+			if pos.distance_to(carving_center)<=SanyiStreet.REACH:points[SanyiStreet.POINT_PREFIX+carving_site]=carving_center
+	elif region_id()==FuchengStreet.REGION:
+		points.merge(FuchengStreet.points(pos))
+	var errand_center:=Vector2(World.PORT_ERRAND.SITE)+Vector2(0.5,0.5)
+	if home and int(data.get(World.PORT_ERRAND.VIEW_KEY,{}).get("step",0))==1 and pos.distance_to(errand_center)<=World.PORT_ERRAND.REACH:
+		points[World.PORT_ERRAND.POINT]=errand_center
+	if home and World.wangan_chime_fair_site(data):
+		points[World.WANGAN_CHIME_FAIR.ACTION]=Vector2(World.WANGAN_CHIME_CELL)+Vector2(0.5,0.5)
+	if home:points.merge(World.WANGAN_DRIFT_VENUE.points(data))
+	if home:points.merge(World.WANGAN_SEED_FAIR.points(data,pos))
+	if home:points.merge(RepairUI.points(data))
+	if home:points.merge(World.wangan_late_stall_points(data))
+	if home and World.wangan_harvest_show_site(data) and World.harvest_show_cell(data)==World.WANGAN_HARVEST_CELL:
+		points[World.WANGAN_HARVEST_SHOW.ACTION]=Vector2(World.WANGAN_HARVEST_CELL)+Vector2(0.5,0.5)
+	var harvest_host:=World.wangan_harvest_host_position(data)
+	if home and harvest_host.is_finite():points[World.WANGAN_HARVEST_HOST_POINT]=harvest_host
+	if home:points.merge(World.wangan_harvest_resident_points(data))
+	if home:points.merge(World.WANGAN_LIGHTHOUSE_VENUE.points(data))
+	if home:points.merge(World.WANGAN_STAR_NIGHT_VENUE.points(data))
 	if home and data.get(World.MILL_RESTORATION.SITE_VISIBLE,false):
 		points[World.MILL_RESTORATION.POINT]=Vector2(World.MILL_RESTORATION.DOOR)+Vector2(0.5,0.5)
 	points.merge(PartyCartArt.points(data))
@@ -4824,9 +6465,10 @@ func interaction_focus() -> String:
 	if region_id()==World.Fox.REGION:points.merge(World.Fox.points(data.get("players",{}).get(player_id,{})))
 	if region_id()==World.REGIONS.LANYANG:
 		points["gardener"]=Vector2(World.LANYANG_LIFE.SERVICE)+Vector2(0.5,0.5)
-		for p in World.LANYANG_LIFE.BLOCKAGES:
-			if not data.get("lanyang_life",{}).get("cleared",{}).has(World.key(p)):
-				points["ditch:"+World.key(p)]=Vector2(p)+Vector2(0.5,0.5)
+		points.merge(World.LANYANG_CANAL_DAY_VENUE.points(data))
+		points.merge(DragonBoatUI.points(data))
+		points.merge(World.DRAGON_BANK.points(data))
+		points.merge(World.LANYANG_LIFE.blockage_points(data.get("lanyang_life", {}), pos))
 		if data.get("lanyang_life",{}).get("repaired",false):
 			for p in World.HISTORY_MEMORY.OBSERVATIONS:points["memory:"+World.key(p)]=Vector2(p)+Vector2(0.5,0.5)
 	if mining:
@@ -4834,6 +6476,7 @@ func interaction_focus() -> String:
 		for p in World.JINGUASHI.NODES:points["mine:"+World.key(p)]=Vector2(p)+Vector2(0.5,0.5)
 		points["bobo_sort"]=Vector2(bobo_sites.table)+Vector2(0.5,0.5)
 		points[GoldPanArt.POINT]=Vector2(World.GOLD_PANNING.SITE)+Vector2(0.5,0.5)
+		points.merge(World.MINE_LANTERN_VENUE.points(data))
 		points[OreRouteArt.POINT]=Vector2(OreRouteSelect.cart_point_cell(data))+Vector2(0.5,0.5)
 	if depth>0:
 		var survey_point:Vector2i=World.MINE_SURVEY.POINTS[depth]
@@ -4849,6 +6492,7 @@ func interaction_focus() -> String:
 			points["mine_mud"]=Vector2(mud_cell)+Vector2(0.5,0.5)
 		points.merge(GuardianUI.points(data,data.players.get(player_id,{}),region_id(),int(data.get("mine_depths",{}).get("unlocked",1))))
 		points.merge(ShyUI.points(data,data.players.get(player_id,{}),region_id(),int(data.get("mine_depths",{}).get("unlocked",1))))
+		points.merge(CrabUI.points(data,data.players.get(player_id,{})))
 		points.merge(World.PORTER.interaction_points(data,data.players.get(player_id,{})))
 		points.merge(World.MEADOW_ADVENTURE.interaction_points(data,data.players.get(player_id,{})))
 		for p in World.MINES.NODES:points["extract:"+World.key(p)]=Vector2(p)+Vector2(0.5,0.5)
@@ -4867,9 +6511,9 @@ func interaction_focus() -> String:
 		points["companion_dog"]=Vector2(World.Dog.SITE)+Vector2(0.5,0.5)
 	# 既有居民、走近型居民、物件的加入順序與 main.gd 的互動點一致（等距時名牌與互動對象相同）。
 	for resident in World.Village.ids_for_region(region_id()):
-		if resident=="xiaoli":continue
-		var resident_cell:Vector2i=World.Village.resident_cell(data,resident)
-		points[resident]=Vector2(resident_cell)+Vector2(0.5,0.5)
+		if resident=="xiaoli" and World.Village.resident_cell(data,resident)==World.Village.NPCS.xiaoli.cell:continue
+		var supper:Dictionary=supper_poses.get(resident,{})
+		points[resident]=supper.get("position",Vector2(World.Village.daily_resident_cell(data,resident))+Vector2(0.5,0.5))
 	if region_id()==World.REGIONS.HOME:points["aru_park"]=Vector2(World.RESIDENT_GOALS.ARU_PARK_VIEW)+Vector2(0.5,0.5)
 	var forest_tree:=World.forest_mushroom_tree(data,pos)
 	if forest_tree!=World.FOREST_MUSHROOM.NO_TREE:
@@ -4918,16 +6562,21 @@ func interaction_focus() -> String:
 	if home:points.merge(SpringGardenArt.points(data))
 	# 暖燈夜：three lantern stations (lighting / celebrated only); main.gd must keep this order.
 	if home:points.merge(WarmLanternArt.points(data))
+	if home:HuazhaiFestivalArt.add_points(data,points)
+	if home:points.merge(World.MOON_SUPPER_VENUE.points(data))
 	if home:points.merge(CookingRelayArt.points(data))
 	if home:points.merge(LostChicksArt.points(data))
 	for key in data.objects:
 		var object:Dictionary=data.objects[key]
-		if object.type in INTERACTIVE_OBJECTS or (object.type in Industry.SWITCHABLE_LAMPS and object.get("owner")==player_id):
+		var plaque_open:bool=object.type==GuestRoomRules.GUEST_PLAQUE and GuestRoomRules.guest_plaque_visible(data,key,player_id)
+		if plaque_open or object.type in INTERACTIVE_OBJECTS or (object.type in Industry.SWITCHABLE_LAMPS and object.get("owner")==player_id):
 			points[key]=Vector2(World.cell(key))+Vector2(0.5,0.5)
 	if home:points["quarry"]=Vector2(54.5,25.5)
 	if home:points["copper"]=Vector2(World.COPPER_CELL)+Vector2(0.5,0.5)
 	points.merge(World.crop_detail_points(data,player_id,pos,region_id()))
 	if home:points.merge(World.edge_door_points(data,pos))
+	# 府城七夕走動主持人最後才加入：一般「最近者」規則，等距時保留紙藝攤／茶攤／小舞台等原有點（與 main._interact 相同）。
+	if region_id()==FuchengStreet.REGION:points.merge(FuchengQixiUI.host_points(fucheng_hosts(),pos))
 	var closest:=""
 	var distance:=3.2
 	for key in points:
@@ -4936,6 +6585,7 @@ func interaction_focus() -> String:
 			distance=candidate
 			closest=key
 	var found:String=OreRouteSelect.preferred_interaction(data,pos,closest,points) if mining else closest
+	if home:found=World.winter_delivery_focus(data,pos,found)
 	# T12: same fallback as main._interact; the open pavilion never hides another point.
 	return found if not found.is_empty() else World.PAVILION.focus(data.objects,pos)
 
@@ -4959,6 +6609,35 @@ static func tea_site_label(site:String)->String:
 func market_stall_rect(cell:Vector2i) -> Rect2:
 	var feet:=screen(Vector2(cell))+Vector2(16,30)
 	return Rect2((feet-Vector2(FlowerSceneArt.market_anchor())).round(),Vector2(FlowerSceneArt.MARKET_SIZE))
+
+func draw_shop_street(visible:Rect2i) -> void:
+	var street:Dictionary=data.get(World.SHOP_STREET.VIEW_KEY,{})
+	if not street.get("ready",false):return
+	var open:bool=street.get("open",false)
+	var start:Vector2i=World.SHOP_STREET.PAVING_START
+	if open and visible.intersects(Rect2i(start-Vector2i(1,3),Vector2i(9,5))):
+		for x:float in [0.0,2.5,5.0]:
+			JibeiCoastArt.draw_flags(self,screen(Vector2(start)+Vector2(x,-1.7)),elapsed,reduced_motion or photograph_mode)
+	if selected=="build" and not photograph_mode:
+		for tile:Vector2i in World.SHOP_STREET.paving_cells():
+			if visible.has_point(tile) and data.ground.get(World.key(tile),{}).get("type","") not in World.SHOP_STREET.PAVING_KINDS:
+				draw_rect(Rect2(screen(Vector2(tile))+Vector2(3,3),Vector2(26,26)),Color("c2d6a8b0"),false,1)
+	var built:Array=street.get("built",[])
+	for category:String in World.SHOP_STREET.STOPS:
+		var stop:Dictionary=World.SHOP_STREET.STOPS[category]
+		var site:Vector2i=stop.cell
+		if not visible.has_point(site):continue
+		var at:=screen(Vector2(site))
+		if category not in built:
+			if selected=="build" and not photograph_mode:
+				draw_rect(Rect2(at+Vector2(2,2),Vector2(28,28)),Color("d9bc7980"),false,1)
+			continue
+		var icon:=MarketItemArt.icon({"produce":"radish","dish":"soup","flower":World.MARKET_MERCH.BOUQUET}[category])
+		if icon:
+			var tag:=Rect2(at+Vector2(20,-13),Vector2(15,15))
+			draw_rect(tag.grow(2),Color("573d2f"))
+			draw_rect(tag,Color("fff0ca") if open else Color("dccca8"))
+			draw_texture_rect(icon,tag,false)
 
 func draw_market_stall(at:Vector2,cell:Vector2i) -> void:
 	var rect:=market_stall_rect(cell)
@@ -5035,12 +6714,17 @@ func market_guests() -> Array:
 	var result:=[]
 	var cart_spots:=[Vector2(-0.4,2.1),Vector2(2.5,2.1),Vector2(0.9,2.7)]
 	var planned:=MarketVisitors.plan(own,float(data.get("time",0.0)))
+	var street_open:bool=data.get(World.SHOP_STREET.VIEW_KEY,{}).get("open",false)
+	var street_stops:Array=World.SHOP_STREET.STOPS.values()
 	for index in planned.size():
 		var destination:Vector2i=stops[index%stops.size()]
 		var guest:Dictionary=planned[index]
 		var entry:=guest.duplicate()
 		var offset:Vector2=guest.offset if destination==plaza else cart_spots[int(guest.slot)]
 		entry["position"]=Vector2(destination)+offset
+		if destination==plaza and street_open:
+			var frontage:Vector2i=street_stops[int(guest.slot)].cell
+			entry.position=Vector2(frontage)+Vector2(0.5,1.5)
 		if destination!=plaza:
 			var tile:=Vector2i(entry.position.floor())
 			var river:bool=tile.x in [55,56] and not (World.STONE_WORKSHOP.bridge_open(data) and tile.y in [29,30,31])
@@ -5133,6 +6817,24 @@ func active_emote(actor:String)->Dictionary:
 	var emote:Dictionary=player_emotes.get(actor,{})
 	return emote if int(emote.get("until",0))>Time.get_ticks_msec() and emote.get("region")==region_id() else {}
 
+func _draw_porter_rock(rock:Dictionary)->void:
+	if rock.phase==World.PORTER.RockPhase.RETREAT:
+		var start:=screen(World.PORTER.route_start(rock.stage)).round()
+		var marker:=Color("#bde3aa")
+		draw_circle(start,12.0,Color(marker,0.25))
+		draw_arc(start,12.0,0.0,TAU,24,marker,2.0)
+		return
+	if rock.phase!=World.PORTER.RockPhase.WARNING:return
+	var center:=screen(rock.center).round()
+	var radius:=roundf(World.PORTER.ROCK_RADIUS*TILE)
+	var ink:=Color("#ffad6c")
+	var fill:=0.24 if reduced_motion else 0.24+0.04*sin(elapsed*5.0)
+	draw_circle(center,radius,Color(ink,fill))
+	draw_arc(center,radius,0.0,TAU,32,ink,2.0)
+	var remaining:=clampf((float(rock.strike_at)-float(data.time))/World.PORTER.ROCK_WARNING_SECONDS,0.0,1.0)
+	if remaining>0.0:
+		draw_arc(center,radius+4.0,-PI*0.5,-PI*0.5+TAU*remaining,32,Color("#fff0be"),2.0)
+
 func _draw_guardian_strike(run:Dictionary)->void:
 	var trial:=World.GUARDIAN_TRIAL
 	var bounds:Array=run.bounds
@@ -5165,9 +6867,115 @@ func _draw_meadow_ring(radius:float,edge:Color,fill_alpha:float)->void:
 	draw_polyline(outline,Color("#513028",edge.a),5.0)
 	draw_polyline(outline,edge,2.0)
 
-func world_label(anchor:Vector2,title:String,id:String,side:=false,fixed_position:=false) -> void:
+# 試航碼頭上的船模：只畫在碼頭站點格，貼圖以 color|flag|lit 快取；快照欄位缺漏時用預設木色、無旗、不亮燈。
+func _draw_donggang_model(at:Vector2,shared:Dictionary)->void:
+	var color:=str(shared.get("color","wood"))
+	var flag:=str(shared.get("flag",""))
+	var lit:bool=shared.get("watching",false)==true
+	var key:="%s|%s|%s"%[color,flag,lit]
+	if not donggang_models.has(key):donggang_models[key]=DonggangHarborArt.model(color,flag,lit)
+	var model:Texture2D=donggang_models[key]
+	if model==null:return
+	var model_size:=model.get_size()
+	draw_texture(model,Vector2(at.x+16.0-model_size.x*0.5,at.y+30.0-model_size.y).round())
+
+## 風停後的修繕小日 (home, picnic): public snapshot -> cell map, once-only animation triggers, site art and overlay.
+func _repair_track() -> Dictionary:
+	var pub:Variant=data.get(RepairDay.PUBLIC_KEY,{})
+	if not pub is Dictionary or pub.is_empty():return {}
+	var sign_info:Dictionary=pub.get("sign",{}) if pub.get("sign",{}) is Dictionary else {}
+	var done:=1 if bool(sign_info.get("done",false)) else 0
+	if repair_sign_done==0 and done==1:repair_sign_at=elapsed
+	repair_sign_done=done
+	var vane_info:Dictionary=pub.get("vane",{}) if pub.get("vane",{}) is Dictionary else {}
+	var spins:=int(vane_info.get("spins",0))
+	if repair_spins>=0 and spins>repair_spins:repair_vane_at=elapsed
+	repair_spins=spins
+	if str(pub.get("phase",""))=="gust":
+		var gust_day:=int(pub.get("wind_day",-1))
+		if gust_day!=repair_gust_seen:
+			repair_gust_seen=gust_day
+			repair_gust_at=elapsed
+	return pub
+
+func _repair_cells(pub:Dictionary) -> Dictionary:
+	var out:={}
+	if pub.is_empty():return out
+	var sites:Variant=pub.get("sites",{})
+	if not sites is Dictionary:return out
+	for site:String in RepairDay.SITE_IDS:
+		var raw:Variant=sites.get(site,null)
+		if not raw is Array or raw.size()<2:continue
+		var cell:=Vector2i(int(raw[0]),int(raw[1]))
+		if site.begins_with("rope"):
+			var ropes:Variant=pub.get("ropes",[])
+			var index:=int(site.trim_prefix("rope"))
+			if not ropes is Array or index>=ropes.size() or str(ropes[index])!="ground":continue
+		if not out.has(cell):out[cell]=site
+	return out
+
+func _repair_cell_of(pub:Dictionary,site:String) -> Vector2i:
+	var raw:Variant=pub.get("sites",{}).get(site,null) if pub.get("sites",{}) is Dictionary else null
+	if raw is Array and raw.size()>=2:return Vector2i(int(raw[0]),int(raw[1]))
+	return RepairDay.NONE
+
+func _draw_repair_site(site:String,at:Vector2,pub:Dictionary) -> void:
+	var calm:=reduced_motion or photograph_mode
+	var phase:=str(pub.get("phase",""))
+	match site:
+		"sign":
+			var info:Dictionary=pub.get("sign",{}) if pub.get("sign",{}) is Dictionary else {}
+			var angle:=RepairArt.sign_angle(bool(info.get("tilted",false)),elapsed-repair_sign_at,calm)
+			RepairArt.draw_sign(self,at+Vector2(16,30),str(info.get("color",RepairDay.COLOR_FADED)),angle)
+			if phase in ["gust","waiting"]:draw_texture(RepairArt.closed_notice_texture(),at+Vector2(24,-2))
+			world_label(at+Vector2(16,-26),RepairDay.SITE_LABELS.sign,RepairDay.POINT_PREFIX+"sign")
+		"vane":
+			var vane:Dictionary=pub.get("vane",{}) if pub.get("vane",{}) is Dictionary else {}
+			var cranking:=not calm and elapsed-repair_vane_at<RepairArt.VANE_CRANK_SECONDS
+			draw_texture(RepairArt.vane_frame_for(elapsed-repair_vane_at) if cranking else RepairArt.vane_frame(0),at+Vector2(0,-17))
+			world_label(at+Vector2(16,-26),RepairDay.SITE_LABELS.vane,RepairDay.POINT_PREFIX+"vane")
+		"shed":
+			var stowed:=0
+			var ropes:Variant=pub.get("ropes",[])
+			if ropes is Array:
+				for rope_state in ropes:
+					if str(rope_state)=="stowed":stowed+=1
+			draw_texture(RepairArt.shed_texture(stowed,bool(pub.get("snack",false))),at+Vector2(-16,-17))
+			world_label(at+Vector2(16,-26),RepairDay.SITE_LABELS.shed,RepairDay.POINT_PREFIX+"shed")
+		_:
+			draw_texture(RepairArt.rope_coil_texture(),at+Vector2(6,12))
+			world_label(at+Vector2(16,2),RepairDay.SITE_LABELS.get(site,"散落的繩具"),RepairDay.POINT_PREFIX+site)
+
+func _draw_repair_overlay(pub:Dictionary,size:Vector2) -> void:
+	var calm:=reduced_motion or photograph_mode
+	if bool(pub.get("pennants",false)):
+		var sign_cell:=_repair_cell_of(pub,"sign")
+		var vane_cell:=_repair_cell_of(pub,"vane")
+		var shed_cell:=_repair_cell_of(pub,"shed")
+		if sign_cell!=RepairDay.NONE and vane_cell!=RepairDay.NONE and shed_cell!=RepairDay.NONE:
+			var a:=screen(Vector2(sign_cell))+Vector2(16,-12)
+			var b:=screen(Vector2(shed_cell))+Vector2(16,-14)
+			var c:=screen(Vector2(vane_cell))+Vector2(16,-12)
+			RepairArt.draw_pennants(self,a,b,elapsed,calm)
+			RepairArt.draw_pennants(self,b,c,elapsed+0.7,calm)
+	var carrying:={}
+	var own:Variant=data.get(RepairDay.VIEW_KEY,{})
+	if own is Dictionary and int(own.get("carrying",-1))>=0:carrying[player_id]=true
+	var carriers:Variant=pub.get("carriers",{})
+	if carriers is Dictionary:
+		for slot in carriers:
+			carrying[str(carriers[slot])]=true
+	for who in carrying:
+		if not data.players.has(who):continue
+		var person:Dictionary=data.players[who]
+		var feet:Vector2=display_positions.get(who,Vector2(float(person.get("x",0.0)),float(person.get("y",0.0))))
+		draw_texture(RepairArt.rope_carry_texture(),screen(feet).round()+Vector2(-8,-56))
+	if str(pub.get("phase",""))=="gust" and elapsed-repair_gust_at<RepairArt.GUST_SECONDS:
+		RepairArt.draw_gust(self,Rect2(Vector2.ZERO,size),elapsed-repair_gust_at,calm)
+
+func world_label(anchor:Vector2,title:String,id:String,side:=false,fixed_position:=false,show_badge:=true) -> void:
 	if photograph_mode:return
-	world_labels.append({"anchor":anchor.round(),"title":title,"id":id,"side":side,"fixed_position":fixed_position})
+	world_labels.append({"anchor":anchor.round(),"title":title,"id":id,"side":side,"fixed_position":fixed_position,"show_badge":show_badge})
 
 func draw_farm_feedback(operation:Dictionary) -> void:
 	var progress:=clampf((elapsed-float(operation.started))/FarmFeedback.DURATION,0.0,1.0)
@@ -5272,7 +7080,7 @@ func draw_gather_pickups()->void:
 		var drop:Dictionary=data.gather_drops[tile]
 		var items:Array=drop.items.keys()
 		var seconds_left:=ceili(float(drop.get("public_at",0.0))-now)
-		if seconds_left>0 and now>=float(drop.ready_at) and own_position.distance_squared_to(Vector2(cell)+Vector2(0.5,0.5))<=4.0:
+		if seconds_left>0 and now>=float(drop.ready_at) and own_position.distance_to(Vector2(cell)+Vector2(0.5,0.5))<=World.GATHER_PICKUP_RADIUS:
 			world_label(center+Vector2(0,-30),"保留中 · %d 秒"%seconds_left,"gather-reservation:"+tile)
 		var phase:=clampf(1.0-(float(drop.ready_at)-now)/World.GATHER_DROP_DELAY,0.0,1.0)
 		for index in items.size():
@@ -5351,8 +7159,8 @@ func world_label_placements(viewport:Rect2) -> Array[Dictionary]:
 				if entry.id=="" and Vector2(entry.anchor).distance_to(local_foot+Vector2(0,-40))<2.0:continue
 			if compact and not active and (data.get("objects",{}).has(entry.id) or entry.id==""):continue
 			var title:String=farm_label_title(entry) if compact and active else entry.title
-			var key_width:float=interaction_badge_width() if active else 0.0
-			var width:float=world_label_title_width(title)+(key_width+3 if active else 0)
+			var show_badge:bool=active and entry.get("show_badge",true)
+			var width:float=world_label_title_width(title)+(interaction_badge_width()+3 if show_badge else 0)
 			var anchor:Vector2=entry.anchor
 			var at:=Vector2(anchor.x if entry.side else roundf(anchor.x-width/2.0),anchor.y-height)
 			var box:=Rect2(at,Vector2(width,height))
@@ -5386,6 +7194,12 @@ func world_label_placements(viewport:Rect2) -> Array[Dictionary]:
 				# Keep the mushroom, its ring and the ready marker visible: the prompt steps off them.
 				obstacles=placed.duplicate()
 				obstacles.append(ShyArt.ring_rect(screen(Vector2(Shy.MUSHROOM)).round()+ShyUI.FOOT_OFFSET))
+			elif entry.id in [CrabUI.POINT,CrabUI.CART_POINT]:
+				# Keep the crab (with its ground ring and marker) and the cart visible: prompts step off them.
+				obstacles=placed.duplicate()
+				var crab_now:=CrabUI.record_of(data,player_id)
+				obstacles.append(CrabArt.cue_rect(screen(Vector2(Crab.crab_cell(crab_now))).round()+CrabUI.FOOT_OFFSET))
+				obstacles.append(CrabArt.cart_rect(screen(Vector2(Crab.CART)).round()+CrabUI.FOOT_OFFSET))
 			elif entry.id==ShowcaseUI.POINT:
 				obstacles=placed.duplicate()
 				for tile in ShowcaseUI.pieces(data):
@@ -5424,7 +7238,7 @@ func world_label_placements(viewport:Rect2) -> Array[Dictionary]:
 					box=spot.rect
 				if hidden_under_card(box):continue
 			placed.append(box)
-			result.append({"id":entry.id,"rect":box,"title":title,"active":active})
+			result.append({"id":entry.id,"rect":box,"title":title,"active":active,"show_badge":show_badge})
 	return result
 
 func hidden_under_card(box:Rect2) -> bool:
@@ -5499,10 +7313,10 @@ func world_label_font_size() -> int:
 	return roundi((18 if view_zoom()==1.0 else 28)*label_text_scale)
 
 func world_label_title_width(title:String) -> float:
-	return ceilf(font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,world_label_font_size()).x/view_zoom())+8.0
+	return ceilf(nameplate_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,world_label_font_size()).x/view_zoom())+8.0
 
 func world_label_height() -> float:
-	return ceilf(font.get_height(world_label_font_size())/view_zoom())+4.0
+	return ceilf(nameplate_font.get_height(world_label_font_size())/view_zoom())+4.0
 
 func interaction_badge_font_size() -> int:
 	return maxi(10,roundi(10.0*view_zoom()*label_text_scale))
@@ -5510,25 +7324,64 @@ func interaction_badge_font_size() -> int:
 func interaction_badge_width() -> float:
 	return maxf(13,ceilf(font.get_string_size(interaction_key_label,HORIZONTAL_ALIGNMENT_LEFT,-1,interaction_badge_font_size()).x/view_zoom())+6.0)
 
+func draw_meinong_resident(feet:Vector2,look:int,pose:String,t:float,face:int)->void:
+	var residents := ["lingpopo","aru","xiaoli","achao","mianmian","luoluo","diandian"]
+	var resident: String = residents[look%residents.size()]
+	var direction := Vector2i(face,0)
+	if pose=="eat" and character_art:
+		# Take small intermittent sips. Preserve the still pose in reduced-motion mode.
+		var nod := 2.0 if not (reduced_motion or photograph_mode) and fposmod(t,4.0)<0.65 else 0.0
+		character_art.draw_seated(self,feet,false,resident,direction,nod)
+		return
+	person_sprite(feet,Color("577b83"),resident,direction,t,false,false,false,0.0,true)
+
+func draw_meinong_harvest(roots:Array,year:int,still:bool)->void:
+	if roots!=meinong_previous_roots:
+		if not still and year==meinong_year and meinong_previous_roots.size()==6 and roots.size()==6:
+			for i in roots.size():
+				if roots[i]=="" and meinong_previous_roots[i]!="":
+					meinong_harvest_fx[i]={"started":elapsed,"size":meinong_previous_roots[i]}
+		else:
+			meinong_harvest_fx.clear()
+		meinong_previous_roots=roots.duplicate()
+	meinong_year=year
+	if still:
+		meinong_harvest_fx.clear()
+		return
+	for i:int in meinong_harvest_fx.keys():
+		var effect:Dictionary=meinong_harvest_fx[i]
+		var progress:float=(elapsed-float(effect.started))/0.42
+		if progress>=1.0:
+			meinong_harvest_fx.erase(i)
+			continue
+		var sprite:=MeinongArt.icon(str(effect.size))
+		var origin:=screen(Vector2(World.MEINONG_FARM.RADISHES[i])+Vector2(0.5,0.6))
+		var rise:=sin(progress*PI)*16.0+progress*11.0
+		var fade:=1.0-smoothstep(0.5,1.0,progress)
+		var at:=(origin-Vector2(13.0,19.0+rise)).round()
+		draw_texture_rect(sprite,Rect2(at,Vector2(26,26)),false,Color(1,1,1,fade))
+
 func draw_world_labels() -> void:
 	var scale_value:=view_zoom()
 	var font_size:=world_label_font_size()
-	var baseline:=font.get_ascent(font_size)
+	var baseline:=nameplate_font.get_ascent(font_size)
 	# Render Chinese at its final screen size instead of enlarging a small
 	# rasterized glyph along with the pixel-art world.
 	draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
 	for entry in world_label_placements(Rect2(Vector2.ZERO,get_viewport_rect().size/view_zoom())):
 		var source_box:Rect2=entry.rect
 		var box:=Rect2((source_box.position*scale_value).round(),(source_box.size*scale_value).round())
-		var pos:=(box.position+Vector2(4*scale_value,(box.size.y-font.get_height(font_size))/2.0+baseline)).round()
+		var pos:=(box.position+Vector2(4*scale_value,(box.size.y-nameplate_font.get_height(font_size))/2.0+baseline)).round()
 		if entry.active:
 			draw_rect(box.grow(2),Color("624730"))
 			draw_rect(box,Color("fff0ce"))
-			draw_string(font,pos,entry.title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color("3e3428"))
+			draw_string(nameplate_font,pos,entry.title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color("3e3428"))
 		else:
-			draw_string_outline(font,pos,entry.title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,2 if font_size<=22 else 3,Color("35402d"))
-			draw_string(font,pos,entry.title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color("fff6de"))
-		if entry.active:
+			var ink:=Color("293529")
+			draw_rect(box.grow_individual(-2,0,-2,0),ink)
+			draw_rect(box.grow_individual(0,-2,0,-2),ink)
+			draw_string(nameplate_font,pos,entry.title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color("fff6de"))
+		if entry.show_badge:
 			var key_width:=interaction_badge_width()*scale_value
 			var key_font_size:=interaction_badge_font_size()
 			var key_height:=ceilf(font.get_height(key_font_size)+2.0*scale_value)

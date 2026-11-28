@@ -68,6 +68,10 @@ static func open(app)->void:
 		spin.step=1;spin.custom_minimum_size=Vector2(142,40);row.add_child(spin);ui[field]=spin
 		spin.value_changed.connect(func(value):
 			var draft:Dictionary=app.modal.get_meta("auto_freight_draft");draft[field]=int(value);refresh(app))
+		for step in [-1,1]:
+			var delta:int=step
+			var nudge:=Helpers.action(app,row,String(spin.name)+("Minus" if delta<0 else "Plus"),"－" if delta<0 else "＋",func():spin.value=spin.value+delta)
+			nudge.custom_minimum_size=Vector2(40,40);ui[field+("_minus" if delta<0 else "_plus")]=nudge
 	ui.rule=Helpers.text(app,body,"",15);ui.rule.name="AutoFreightRule";ui.rule.custom_minimum_size.y=24
 	var controls:=HBoxContainer.new();controls.add_theme_constant_override("separation",10);body.add_child(controls)
 	ui.save=Helpers.action(app,controls,"AutoSave","記下運送安排",func():save(app))
@@ -76,8 +80,21 @@ static func open(app)->void:
 	for key in ["save","toggle","clear"]:
 		ui[key].custom_minimum_size.y=42;ui[key].size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	ui.hint=Helpers.text(app,body,"",14);ui.hint.name="AutoFreightHint";ui.hint.custom_minimum_size.y=40
+	var modal_scroll=app.modal.find_child("ModalScroll",true,false)
+	if modal_scroll is ScrollContainer:modal_scroll.follow_focus=true
 	refresh(app)
+	if app.controller_navigation:focus_primary.call_deferred(app)
 	app._layout_preview.call_deferred()
+
+static func focus_primary(app)->bool:
+	if not is_instance_valid(app) or not app.controller_navigation or not is_instance_valid(app.modal) or not app.modal.has_meta("auto_freight_ui"):return false
+	var ui:Dictionary=app.modal.get_meta("auto_freight_ui")
+	for key in ["save","toggle"]:
+		var button=ui.get(key)
+		if button is BaseButton and is_instance_valid(button) and not button.disabled and button.is_visible_in_tree():
+			button.grab_focus()
+			return true
+	return false
 
 static func endpoint(app,parent:Control,ui:Dictionary,key:String,title:String,icon:String)->void:
 	var card:=PanelContainer.new();card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -152,6 +169,21 @@ static func refresh(app)->void:
 		if draft.item==item:ui["ore_"+item].add_theme_stylebox_override("disabled",Pixel.texture_style("button_pressed",3,0))
 		else:ui["ore_"+item].remove_theme_stylebox_override("disabled")
 	ui.reserve.editable=editable;ui.batch.editable=editable
+	var pad:bool=app.controller_navigation
+	for key in ["reserve","batch"]:
+		var spin:SpinBox=ui[key]
+		var minus:Button=ui[key+"_minus"]
+		var plus:Button=ui[key+"_plus"]
+		minus.disabled=not editable or spin.value<=spin.min_value
+		plus.disabled=not editable or spin.value>=spin.max_value
+		var line:=spin.get_line_edit()
+		var wanted:=Control.FOCUS_CLICK if pad else Control.FOCUS_ALL
+		if line.focus_mode!=wanted:
+			var had_focus:=line.has_focus()
+			line.focus_mode=wanted
+			if pad and had_focus:
+				var landing:=plus if not plus.disabled else minus
+				if not landing.disabled:landing.grab_focus.call_deferred()
 	ui.save.disabled=not editable or not choices_valid
 	var dirty:bool=not route.is_empty() and (draft.source!=route.source.cell or draft.target!=route.target.cell or draft.item!=route.item or int(draft.reserve)!=int(route.reserve) or int(draft.batch)!=int(route.batch))
 	ui.toggle.text="暫停後續寄運" if enabled else "開始定期寄運"
@@ -170,6 +202,18 @@ static func refresh(app)->void:
 	if job.get("status")=="draft":hint="手動貨單優先；請先完成寄運或卸空並取消貨單。"
 	if job.get("status")=="held":hint="上一車仍在等你：回渡口公告板領回後，才會再派新車。"
 	ui.hint.text=hint
-	var context:="在第四、五層礦務站安排寄運。" if not mine else ("走近礦務站才能更改。" if not near else ("既有安排在第 %s 層；回該層暫停後才能更改。"%str(route.get("region","")).trim_prefix("mine_") if enabled and not same_layer else "收料箱 → 礦務站 → 渡口私人箱；Esc 返回島上。"))
+	if pad:
+		var owner_focus=app.modal.get_viewport().gui_get_focus_owner()
+		if owner_focus is BaseButton and owner_focus.disabled and app.modal.is_ancestor_of(owner_focus):
+			var order:Array=[ui.toggle,ui.save,ui.clear,app.modal.find_child("AutoManual",true,false)]
+			# A quantity nudge that hit its bound hands focus to its sibling in the same row.
+			for key in ["reserve","batch"]:
+				if owner_focus==ui[key+"_minus"]:order.push_front(ui[key+"_plus"])
+				elif owner_focus==ui[key+"_plus"]:order.push_front(ui[key+"_minus"])
+			for candidate in order:
+				if candidate is BaseButton and not candidate.disabled and candidate.is_visible_in_tree():
+					candidate.grab_focus.call_deferred()
+					break
+	var context:="在第四、五層礦務站安排寄運。" if not mine else ("走近礦務站才能更改。" if not near else ("既有安排在第 %s 層；回該層暫停後才能更改。"%str(route.get("region","")).trim_prefix("mine_") if enabled and not same_layer else "收料箱 → 礦務站 → 渡口私人箱 · B／Esc 返回"))
 	if is_instance_valid(app.modal_feedback) and app.modal.get_meta("auto_context","")!=context:
 		app.modal.set_meta("auto_context",context);app.modal_feedback.text=context;app.modal_feedback.remove_theme_color_override("font_color")

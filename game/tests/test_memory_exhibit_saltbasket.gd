@@ -315,6 +315,8 @@ func order_a() -> World:
 	if not expect(repair_gates(w,ALPHA),"alpha repairs the gates"):return null
 	expect(hint(w,ALPHA)==Exhibit.HINT_SALT_NOT_DONE_NOT_READY,"gates repaired, no rake yet: not done, not ready")
 	if not expect(hand_rake(w,ALPHA),"alpha rakes by hand"):return null
+	expect(hint(w,ALPHA)==Exhibit.HINT_SALT_RETURN and hint(w,BETA)==Exhibit.HINT_SALT_NOT_DONE_NOT_READY,"the exhibit gives Alpha her return invitation and Beta the first-harvest hint")
+	w.state.salt_pan.players[ALPHA].erase("first_rake_day") # Pre-update save, for the original day-one recap.
 	expect(hint(w,ALPHA)==Exhibit.HINT_SALT_NOT_DONE and hint(w,BETA)==Exhibit.HINT_SALT_NOT_DONE_NOT_READY,"hints: alpha ready / beta not ready, batch not sent")
 	expect(Exhibit.personal_hint(w.state,ALPHA)==Exhibit.HINT_REVISIT_LOCKED and Exhibit.personal_hint_for(w.state,"jinguashi",ALPHA)==Exhibit.HINT_JG_LOCKED and Exhibit.personal_hint_for(w.state,"tea_pottery",ALPHA)==Exhibit.HINT_TEA_NOT_DONE,"plaque / lantern / tea hints untouched by salt progress")
 	put(w,ALPHA,NEAR,"home")
@@ -469,6 +471,7 @@ func order_b() -> void:
 	w.add_player(ALPHA,"Alpha")
 	w.add_player(BETA,"Beta")
 	if not expect(arrive(w,ALPHA) and repair_gates(w,ALPHA) and hand_rake(w,ALPHA),"order B: alpha reaches 北門, repairs the gates and rakes"):return
+	w.state.salt_pan.players[ALPHA].erase("first_rake_day")
 	if not expect(earn_batch(w,ALPHA),"order B: batch sent before the festival (day 1)"):return
 	put(w,ALPHA,NEAR,"home")
 	expect(not Exhibit.unlocked(w.state) and Exhibit.on_display_ids(w.state).is_empty() and Exhibit.public(w.state)=={},"order B: batch sent but festival closed -> nothing shown")
@@ -514,6 +517,8 @@ func earn_comparison(w:World,token:String) -> bool:
 	if not w.step(Tea.SHIPPING_SECONDS,true) or not tea(w,token,"tea_sell","home",Tea.RECEIVER) or not tea(w,token,"tea_discuss",Tea.MAOKONG,Tea.TEA_NPC):return false
 	if not tea(w,token,"tea_pick",Tea.MAOKONG,Tea.TEA_NODES[2]) or not tea(w,token,"tea_roast",Tea.MAOKONG,Tea.ROASTER,"deep"):return false
 	if not w.step(Tea.ROAST_SECONDS.deep,true) or not tea(w,token,"tea_take",Tea.MAOKONG,Tea.ROASTER):return false
+	# This established downstream fixture represents a comparison saved before return dates were tracked.
+	w.state.tea_ceramics.players[token].erase("comparison_day")
 	return Tea.own_record(w.state,token).comparison_complete==true
 
 func earn_tea_order(w:World,token:String) -> bool:
@@ -614,7 +619,9 @@ func check_others_unchanged() -> void:
 	expect(Exhibit.on_display_ids(w.state)==["lanyang","jinguashi","tea_pottery"],"three exhibits before the salt story")
 	expect((before.tea_pottery.pages as Array).size()==4 and (before.lanyang.row_a.lines as Array).size()==7,"plaque and tea ware cards as in their own suites")
 	expect(Exhibit.personal_hint_for(w.state,"beimen",ALPHA)==Exhibit.HINT_SALT_LOCKED,"salt hint locked before the gates")
-	if not expect(arrive(w,ALPHA) and repair_gates(w,ALPHA) and hand_rake(w,ALPHA) and earn_batch(w,ALPHA) and earn_claim(w,ALPHA),"salt story earned and basket claimed on the same day"):return
+	if not expect(arrive(w,ALPHA) and repair_gates(w,ALPHA) and hand_rake(w,ALPHA),"salt story fixture earns the first hand harvest"):return
+	w.state.salt_pan.players[ALPHA].erase("first_rake_day")
+	if not expect(earn_batch(w,ALPHA) and earn_claim(w,ALPHA),"pre-update harvest supports stock and basket claim on the same day"):return
 	put(w,ALPHA,NEAR,"home")
 	var after:=snapshot_of(w)
 	expect(var_to_bytes(before)==var_to_bytes(after),"plaque, lantern and tea ware outputs byte-identical before and after the salt story")

@@ -1,5 +1,23 @@
 extends Control
+
+const FIRST_REPAIR_ROUTE := "first_repair"
 const World=preload("res://scripts/world.gd")
+const Transit=preload("res://scripts/transit.gd")
+const XinpuArt=preload("res://scripts/xinpu_yard_art.gd")
+const YuanliArt=preload("res://scripts/yuanli_weaving_art.gd")
+const HaikouArt=preload("res://scripts/haikou_wind_art.gd")
+const MagongArt=preload("res://scripts/magong_fireworks_art.gd")
+const LukangArt=preload("res://scripts/lukang_egg_day_art.gd")
+const DonggangArt=preload("res://scripts/donggang_harbor_art.gd")
+const DonggangHost=preload("res://scripts/donggang_shipwright_host.gd")
+const Xingang=preload("res://scripts/xingang_pottery.gd")
+const Pinglin=preload("res://scripts/pinglin_tea_street.gd")
+const Chishang=preload("res://scripts/chishang_valley.gd")
+const ChishangArt=preload("res://scripts/chishang_valley_art.gd")
+const Sanyi=preload("res://scripts/sanyi_workshop.gd")
+const SanyiArt=preload("res://scripts/sanyi_workshop_art.gd")
+const Fucheng=preload("res://scripts/fucheng_blessing_street.gd")
+const FuchengArt=preload("res://scripts/fucheng_blessing_street_art.gd")
 const Shell=preload("res://scripts/life_ui_shell.gd")
 const Items=preload("res://scripts/inventory_item_art.gd")
 const TransitArt=preload("res://scripts/transit_art.gd")
@@ -21,6 +39,7 @@ const Flower=World.FLOWER_NURSERY
 const Springs=World.WARM_SPRINGS
 const Bamboo=World.REGIONS.Bamboo
 const StarGarden=World.REGIONS.StarGarden
+const Jibei=World.REGIONS.Jibei
 const Memory=World.WANGAN_MEMORY
 const Coast=World.WANGAN_COAST
 const MineLayout := preload("res://scripts/mine_layout.gd")
@@ -58,8 +77,11 @@ static func letter_target(s:Dictionary,owner:String) -> Dictionary:
 	if cell!=World.CHAPTER_ONE.NO_PLOT_CELL:
 		var in_plot:=Opening.plot_rect().has_point(cell)
 		var hint:=str(personal.text)
+		if personal.get("id") == "fund_seed":hint += " · 渡口出貨箱"
 		if in_plot and not hint.contains(Opening.PLOT_TAG):hint+=" · "+Opening.PLOT_TAG
 		return {"at":Vector2(cell)+Vector2(0.5,0.5),"text":"第一件事："+hint,"plot":in_plot,"personal":true}
+	if personal.get("id") == "fund_seed":
+		return {"text": "第一件事：" + str(personal.text), "personal": true}
 	var step:Dictionary=World.CHAPTER_ONE.next_step(s)
 	var at:=Vector2(step.cell)+Vector2(0.5,0.5)
 	if step.id=="ship":
@@ -200,10 +222,16 @@ var oar_cells:=Rect2i()
 var reduced_motion:=false
 var oar_pin_tween:Tween
 var oar_pin_pulse:=0.0
+var map_signal_candidate:=Vector2i(-1,-1)
+var map_signal_player_center:=Vector2.ZERO
+var map_signal_mode:=false
+signal map_signal_position(cell:Vector2i)
 var home_route:=""
+var festival_pin:=Vector2i(-1,-1)
 var home_route_cells:Array[Vector2i]=[]
 var home_route_stamp:Array=[]
 signal home_route_hint(message:String)
+const QIGU_MAP_HEIGHT:=374.0
 func _ready() -> void:
 	custom_minimum_size=Vector2(560,420)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -211,10 +239,61 @@ func _ready() -> void:
 func update_world(snapshot:Dictionary,id:String) -> void:
 	data=snapshot
 	own_id=id
+	var display_height:=QIGU_MAP_HEIGHT if snapshot.get("region_id")==World.QIGU.REGION else 420.0
+	if custom_minimum_size.y!=display_height:custom_minimum_size.y=display_height
 	if oar_world!=null:
 		oar_world.state=snapshot
 		oar_world._region=str(snapshot.get("region_id","home"))
 	refresh_home_route()
+	refresh_qigu_route()
+	queue_redraw()
+
+## 七股候鳥日路線（與一般 highlight_festival 分開）。空字串或未知站點＝清除。
+var qigu_route_site:=""
+var qigu_route_cells:Array[Vector2i]=[]
+var qigu_route_stamp:Array=[]
+
+func select_qigu_route(site:String)->void:
+	qigu_route_site=site if World.QIGU.SITES.has(site) else ""
+	qigu_route_stamp.clear()
+	refresh_qigu_route()
+	queue_redraw()
+
+func refresh_qigu_route()->void:
+	if qigu_route_site.is_empty() or data.get("region_id","home")!=World.QIGU.REGION:
+		qigu_route_cells.clear()
+		qigu_route_stamp.clear()
+		return
+	var viewer:Dictionary=data.get("players",{}).get(own_id,{})
+	if viewer.is_empty():
+		qigu_route_cells.clear()
+		qigu_route_stamp.clear()
+		return
+	var start:=Vector2i(Vector2(viewer.x,viewer.y).floor())
+	var stamp:=[start,qigu_route_site,own_id]
+	if stamp==qigu_route_stamp:return
+	qigu_route_stamp=stamp
+	qigu_route_cells=World.QIGU.walk_route(start,qigu_route_site)
+
+func draw_qigu_route(base:Vector2,zoom:float)->void:
+	if qigu_route_site.is_empty():return
+	var goal:Vector2i=World.QIGU.SITES[qigu_route_site]
+	var ring:=base+(Vector2(goal)+Vector2(0.5,0.5))*zoom
+	draw_arc(ring,12.0,0.0,TAU,24,Color("365352"),3.0,true)
+	draw_arc(ring,12.0,0.0,TAU,24,Color("edc85f"),1.5,true)
+	if qigu_route_cells.size()>=2:
+		var points:=PackedVector2Array()
+		for cell:Vector2i in qigu_route_cells:points.append(base+(Vector2(cell)+Vector2(0.5,0.5))*zoom)
+		draw_polyline(points,Color("365352"),5.0)
+		draw_polyline(points,Color("edc85f"),2.0)
+		# 路點：每 6 格一個小方塊，終點加大。
+		for i in range(6,points.size()-1,6):
+			draw_rect(Rect2(points[i]-Vector2(3,3),Vector2(6,6)),Color("365352"))
+		draw_circle(points[-1],5.0,Color("365352"))
+		draw_circle(points[-1],3.0,Color("ffe6a2"))
+
+func highlight_festival(cell:Vector2i)->void:
+	festival_pin=cell
 	queue_redraw()
 
 func select_home_route(destination:String)->void:
@@ -223,18 +302,86 @@ func select_home_route(destination:String)->void:
 	refresh_home_route()
 	queue_redraw()
 
+func _loan_route_cell() -> Vector2i:
+	if home_route=="tiller":return World.PUBLIC_TILLER.loan_cell(data)
+	if home_route=="practice_ore" and data.get("picnic",false):return World.COPPER_CELL
+	return World.PUBLIC_TILLER.NO_SITE
+
+func _festival_destination() -> Dictionary:
+	if home_route == FIRST_REPAIR_ROUTE and not data.get("board", false):
+		return {"cell": World.CHAPTER_ONE.STEPS.works.cell, "name": "渡口公告板"}
+	if home_route==World.YEAR_GREENHOUSE.VIEW_KEY:
+		var marker:String=data.get(World.YEAR_GREENHOUSE.VIEW_KEY,{}).get("marker","")
+		return {"cell":World.cell(marker),"name":"四季同窗溫室"} if not marker.is_empty() else {}
+	if home_route.begins_with(World.ROAD_PROJECT.ROUTE_PREFIX):
+		return World.ROAD_PROJECT.STOPS.get(home_route.trim_prefix(World.ROAD_PROJECT.ROUTE_PREFIX),{})
+	if home_route==World.SHOP_STREET.VIEW_KEY or home_route.begins_with(World.SHOP_STREET.VIEW_KEY+":"):
+		if not data.get(World.SHOP_STREET.VIEW_KEY,{}).get("ready",false):return {}
+		var target:=home_route.get_slice(":",1)
+		if target=="lane":
+			return {"cell":World.SHOP_STREET.PAVING_START+Vector2i(3,0),"name":"商店街步道"}
+		var stop:Dictionary=World.SHOP_STREET.STOPS.get(target,{})
+		var stall:=World.MARKET.active_cell(data)
+		return stop if not stop.is_empty() else ({"cell":stall,"name":"望安市集攤位"} if stall!=World.MARKET.NO_CELL else {})
+	if not data.get("picnic", false):return {}
+	if home_route==World.WINTER_SOLSTICE.KEY:
+		var table:=World.COMMUNITY.table_cell(data)
+		return {"cell":table,"name":"紅白圓仔日・渡口共餐桌"} if table!=World.COMMUNITY.NO_CELL else {}
+	if home_route.begins_with(World.WINTER_SOLSTICE.KEY+":"):
+		var guest:=home_route.trim_prefix(World.WINTER_SOLSTICE.KEY+":")
+		if guest.is_empty() or guest!=World.winter_delivery_recipient(data):return {}
+		return {"cell":World.Village.resident_cell(data,guest),"name":"送湯圓給"+World.WINTER_SOLSTICE.RESIDENTS[guest]}
+	if home_route==World.MOON_SUPPER.KEY:
+		var table:=World.COMMUNITY.table_cell(data)
+		return {"cell":table,"name":"柚香月宴・渡口長桌"} if table!=World.COMMUNITY.NO_CELL else {}
+	if home_route.begins_with(World.MOON_SUPPER_VENUE.PREFIX):
+		var station:=home_route.trim_prefix(World.MOON_SUPPER_VENUE.PREFIX)
+		if World.MOON_SUPPER_VENUE.site_open(data,station):
+			return {"cell":World.MOON_SUPPER_VENUE.SITES[station],"name":World.MOON_SUPPER_VENUE.TITLES[station]}
+		return {}
+	if home_route==World.WANGAN_CHIME_FAIR.KEY and data.get("picnic",false):
+		return {"cell":World.WANGAN_CHIME_CELL,"name":"棧橋風鈴交換桌"}
+	if home_route==World.WANGAN_DRIFT_POST.KEY and data.get("picnic",false):
+		var page:Dictionary=data.get(World.WANGAN_DRIFT_POST.VIEW_KEY,{})
+		var desk:=World.WANGAN_DRIFT_VENUE.decode(page.get("desk"))
+		return {"cell":desk if desk.x>=0 else World.WANGAN_DRIFT_VENUE.cell_for(data),"name":"風鈴漂流郵局"}
+	if home_route==World.WANGAN_HARVEST_SHOW.KEY:
+		return {"cell":World.harvest_show_cell(data),"name":"秋收展桌"}
+	if home_route==World.WANGAN_LIGHTHOUSE.KEY:
+		return World.WANGAN_LIGHTHOUSE_VENUE.route_target(data)
+	if home_route==World.WANGAN_STAR_NIGHT.KEY:
+		return World.WANGAN_STAR_NIGHT_VENUE.route_target(data)
+	if not home_route.begins_with("huazhai:"):return {}
+	var target := home_route.trim_prefix("huazhai:")
+	if target == "board":
+		return {"cell": World.HUAZHAI.BOARD, "name": "花宅燈路・渡口公告板"}
+	if target == "stall":
+		return {"cell": World.HUAZHAI.STALL_CELL, "name": "手作燈攤"}
+	var stop := int(target) if target.is_valid_int() else 0
+	if World.HUAZHAI.STATION_CELLS.has(stop):
+		return {"cell": World.HUAZHAI.STATION_CELLS[stop], "name": World.HUAZHAI.STOPS[stop].title}
+	return {}
+
 func refresh_home_route()->void:
 	if home_route.is_empty() or data.get("region_id","home")!="home":
 		home_route_cells.clear()
 		home_route_hint.emit("選一個地點，看看可以怎麼走。")
+		return
+	if home_route == FIRST_REPAIR_ROUTE and data.get("board", false):
+		home_route_cells.clear()
+		home_route_hint.emit("渡口公告板已修好。")
 		return
 	var viewer:Dictionary=data.get("players",{}).get(own_id,{})
 	if viewer.is_empty():return
 	var start:=Vector2i(Vector2(viewer.x,viewer.y).floor())
 	var bridge:=World.STONE_WORKSHOP.bridge_open(data)
 	var mill_visible:bool=data.get(World.MILL_RESTORATION.SITE_VISIBLE,false)
-	var loan_cell:=World.PUBLIC_TILLER.loan_cell(data) if home_route=="tiller" else World.PUBLIC_TILLER.NO_SITE
-	var signature:=[start,own_id,bridge,mill_visible,loan_cell,hash(data.get("objects",{})),hash(data.get("edges",{})),
+	var loan_cell:=_loan_route_cell()
+	var festival := _festival_destination()
+	if home_route==World.PORT_ERRAND.ACTION:
+		var inspecting:=int(data.get(World.PORT_ERRAND.VIEW_KEY,{}).get("step",0))==1
+		festival={"cell":World.PORT_ERRAND.SITE if inspecting else World.PORT_ERRAND.BOARD,"name":"棧橋巡查點" if inspecting else "渡口公告板"}
+	var signature:=[start,own_id,bridge,mill_visible,loan_cell,festival.get("cell"),hash(data.get("objects",{})),hash(data.get("edges",{})),
 		hash(data.get("ground",{})),hash(data.get("forest",{})),hash(data.get("removed",{}))]
 	if signature==home_route_stamp:return
 	home_route_stamp=signature
@@ -247,8 +394,25 @@ func refresh_home_route()->void:
 	elif home_route=="mill":
 		summary="渡口磨坊" if mill_visible else "公告板・磨坊代辦"
 		goals.append(World.MILL_RESTORATION.APPROACH if mill_visible else World.MILL_RESTORATION.BOARD+Vector2i.DOWN)
-	elif home_route=="tiller":
-		summary="公告板借用處" if loan_cell==World.PUBLIC_TILLER.DESK else "渡口農機架"
+	elif home_route == FIRST_REPAIR_ROUTE:
+		if not festival.is_empty():
+			summary = festival.name
+			for offset: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+				goals.append(festival.cell + offset)
+	elif home_route==World.YEAR_GREENHOUSE.VIEW_KEY:
+		summary="四季同窗溫室"
+		if not festival.is_empty():
+			for dy in range(-3,4):
+				for dx in range(-3,4):
+					if absi(dx)+absi(dy)==3:goals.append(festival.cell+Vector2i(dx,dy))
+	elif home_route.begins_with(World.ROAD_PROJECT.ROUTE_PREFIX) or home_route.begins_with(World.SHOP_STREET.VIEW_KEY) or home_route==World.PORT_ERRAND.ACTION or home_route.begins_with("huazhai:") or home_route==World.MOON_SUPPER.KEY or home_route.begins_with(World.MOON_SUPPER_VENUE.PREFIX) or home_route==World.WINTER_SOLSTICE.KEY or home_route.begins_with(World.WINTER_SOLSTICE.KEY+":") or home_route in [World.WANGAN_CHIME_FAIR.KEY,World.WANGAN_DRIFT_POST.KEY,World.WANGAN_HARVEST_SHOW.KEY,World.WANGAN_STAR_NIGHT.KEY]:
+		summary = str(festival.get("name", "花宅燈路" if home_route.begins_with("huazhai:") else "柚香月宴"))
+		if not festival.is_empty():
+			for offset: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.ZERO]:
+				goals.append(festival.cell + offset)
+	elif home_route=="tiller" or home_route=="practice_ore":
+		if home_route=="practice_ore":summary="渡口練習礦料點"
+		else:summary="公告板借用處" if loan_cell==World.PUBLIC_TILLER.DESK else "渡口農機架"
 		if loan_cell!=World.PUBLIC_TILLER.NO_SITE:
 			for offset:Vector2i in [Vector2i.UP,Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT]:goals.append(loan_cell+offset)
 	else:
@@ -281,7 +445,28 @@ func configure_oar(site:Vector2i,editable:bool)->void:
 	queue_redraw()
 
 func _gui_input(event:InputEvent)->void:
-	if oar_world==null or oar_scale<=0.0:return
+	if oar_scale<=0.0:return
+	if map_signal_mode and oar_world==null:
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+			var cell:=Vector2i(((event.position-oar_base)/oar_scale).floor())
+			if try_signal_cell(cell):grab_focus()
+			accept_event()
+			return
+		if not event.is_pressed():return
+		var step:=Vector2i.ZERO
+		if event.is_action_pressed("ui_left"):step=Vector2i.LEFT
+		elif event.is_action_pressed("ui_right"):step=Vector2i.RIGHT
+		elif event.is_action_pressed("ui_up"):step=Vector2i.UP
+		elif event.is_action_pressed("ui_down"):step=Vector2i.DOWN
+		if step==Vector2i.ZERO:return
+		var cell:=map_signal_candidate if map_signal_candidate!=Vector2i(-1,-1) else Vector2i(map_signal_player_center.floor())
+		if not oar_cells.has_point(cell):cell=Vector2i(map_signal_player_center.floor())
+		while true:
+			cell+=step
+			if not oar_cells.has_point(cell) or try_signal_cell(cell):break
+		accept_event()
+		return
+	if oar_world==null:return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 		var cell:=Vector2i(((event.position-oar_base)/oar_scale).floor())
 		if try_oar_cell(cell):grab_focus()
@@ -321,6 +506,63 @@ func set_oar_pin_pulse(value:float)->void:
 	oar_pin_pulse=value
 	queue_redraw()
 
+func _signal_cell_valid(cell:Vector2i)->bool:
+	if not oar_cells.has_point(cell):return false
+	if (Vector2(cell)+Vector2(0.5,0.5)-map_signal_player_center).length()>4.0:return false
+	var region:=str(data.get("region_id","home"))
+	if not World.land(cell,region):return false
+	return not (World.home_water(cell,World.STONE_WORKSHOP.bridge_open(data)) if region==World.REGIONS.HOME else World.REGIONS.water(cell,region))
+
+func try_signal_cell(cell:Vector2i)->bool:
+	if not map_signal_mode:return false
+	if not _signal_cell_valid(cell):return false
+	if cell!=map_signal_candidate and reduced_motion:
+		if oar_pin_tween:oar_pin_tween.kill()
+		set_oar_pin_pulse(0.0)
+	elif cell!=map_signal_candidate:
+		if oar_pin_tween:oar_pin_tween.kill()
+		set_oar_pin_pulse(1.0)
+		oar_pin_tween=create_tween()
+		oar_pin_tween.tween_method(set_oar_pin_pulse,1.0,0.0,0.32)
+	map_signal_candidate=cell
+	map_signal_position.emit(cell)
+	queue_redraw()
+	return true
+
+func activate_map_signal(player_pos:Vector2)->void:
+	map_signal_player_center=player_pos
+	map_signal_mode=true
+	mouse_filter=Control.MOUSE_FILTER_STOP
+	focus_mode=Control.FOCUS_ALL
+	var start:=Vector2i(player_pos.floor())
+	map_signal_candidate=Vector2i(-1,-1)
+	if _signal_cell_valid(start):
+		map_signal_candidate=start
+		map_signal_position.emit(start)
+	else:
+		for r in range(1,6):
+			var found:=false
+			for dy in range(-r,r+1):
+				for dx in range(-r,r+1):
+					if absi(dx)+absi(dy)==r:
+						var c:=start+Vector2i(dx,dy)
+						if _signal_cell_valid(c):
+							map_signal_candidate=c
+							map_signal_position.emit(c)
+							found=true
+							break
+				if found:break
+			if found:break
+	queue_redraw()
+
+func deactivate_map_signal()->void:
+	map_signal_mode=false
+	map_signal_candidate=Vector2i(-1,-1)
+	if oar_world==null:
+		mouse_filter=Control.MOUSE_FILTER_IGNORE
+		focus_mode=Control.FOCUS_NONE
+	queue_redraw()
+
 func _draw() -> void:
 	if data.is_empty() or font==null:return
 	var region:=str(data.get("region_id","home"))
@@ -342,6 +584,63 @@ func _draw() -> void:
 		return
 	if region==Springs.REGION:
 		draw_springs_map(origin,viewer)
+		return
+	if region==Jibei.REGION:
+		draw_jibei_map(origin,viewer)
+		return
+	if region==World.DADAOCHENG_STREET.REGION:
+		draw_dadaocheng_map(origin)
+		return
+	if region==World.DONGSHI_HARBOR.REGION:
+		draw_dongshi_map(origin)
+		return
+	if region==Xingang.REGION:
+		draw_xingang_map(origin)
+		return
+	if region==Pinglin.REGION:
+		draw_pinglin_map(origin)
+		return
+	if region==World.XINSHE_MARKET.REGION:
+		draw_xinshe_map(origin)
+		return
+	if region==World.PINGXI_STREET.REGION:
+		draw_pingxi_map(origin)
+		return
+	if region in [World.MADOU.REGION,World.QIGU.REGION]:
+		draw_southern_coast_map(origin,region==World.QIGU.REGION)
+		return
+	if region==World.MEINONG_FARM.REGION:
+		draw_meinong_map(origin)
+		return
+	if region==World.NANLIAO_HARBOR.REGION:
+		draw_nanliao_map(origin)
+		return
+	if region==Transit.XINPU_REGION:
+		draw_xinpu_map(origin)
+		return
+	if region==Transit.YUANLI_REGION:
+		draw_yuanli_map(origin)
+		return
+	if region==Transit.DONGGANG_REGION:
+		draw_donggang_map(origin)
+		return
+	if region==Transit.HAIKOU_REGION:
+		draw_haikou_map(origin)
+		return
+	if region==Transit.CHISHANG_REGION:
+		draw_chishang_map(origin)
+		return
+	if region==Transit.SANYI_REGION:
+		draw_sanyi_map(origin)
+		return
+	if region==Transit.FUCHENG_REGION:
+		draw_fucheng_map(origin)
+		return
+	if region==Transit.MAGONG_REGION:
+		draw_magong_map(origin)
+		return
+	if region==Transit.LUKANG_REGION:
+		draw_lukang_map(origin)
 		return
 	draw_rect(Rect2(origin,Vector2(560,420)),Color("92c6be"))
 	for y in range(World.SIZE.y):
@@ -398,13 +697,44 @@ func _draw() -> void:
 	# Landmarks are separate from player markers so nobody's location is hidden.
 	if region=="home":
 		draw_home_route(origin)
-		if home_route=="tiller":
-			var loan_cell:=World.PUBLIC_TILLER.loan_cell(data)
-			if loan_cell!=World.PUBLIC_TILLER.NO_SITE:
-				var loan_pin:=origin+(Vector2(loan_cell)+Vector2(0.5,0.5))*SCALE
-				draw_circle(loan_pin,6,Color("34554d"))
-				draw_circle(loan_pin,4,Color("e9bf60"))
-				draw_texture_rect(Items.icon(World.PUBLIC_TILLER.ITEM),Rect2(loan_pin+Vector2(8,0),Vector2(22,22)),false)
+		if home_route.begins_with(World.ROAD_PROJECT.ROUTE_PREFIX):
+			var plan:Dictionary=data.get(World.ROAD_PROJECT.VIEW_KEY,{})
+			for id:String in World.ROAD_PROJECT.STOPS:
+				var station:Vector2i=World.ROAD_PROJECT.STOPS[id].cell
+				var mark:=origin+(Vector2(station)+Vector2(0.5,0.5))*SCALE
+				draw_circle(mark,5,Color("35473e"))
+				draw_circle(mark,3,Color("50c4a7") if id in plan.get("connected",[]) else Color("eec889"))
+		if home_route.begins_with(World.SHOP_STREET.VIEW_KEY):
+			for tile:Vector2i in World.SHOP_STREET.paving_cells():
+				draw_rect(Rect2(origin+Vector2(tile)*SCALE,Vector2(SCALE,SCALE)),Color("baa776"))
+			for id:String in World.SHOP_STREET.STOPS:
+				var tile:Vector2i=World.SHOP_STREET.STOPS[id].cell
+				var mark:=origin+(Vector2(tile)+Vector2(0.5,0.5))*SCALE
+				draw_circle(mark,4,Color("553a2e"))
+				draw_circle(mark,2,Color("ebd298"))
+		var festival := _festival_destination()
+		if not festival.is_empty():
+			var festival_pin := origin + (Vector2(festival.cell) + Vector2(0.5, 0.5)) * SCALE
+			draw_circle(festival_pin, 6, Color("65412c"))
+			draw_circle(festival_pin, 4, Color("f5c875"))
+		var seed_fair:=World.WANGAN_SEED_FAIR
+		var fair_stops:Dictionary=data.get(seed_fair.VIEW_KEY,{}).get("sites",{})
+		for role:String in seed_fair.ROLES:
+			if not fair_stops.has(role):continue
+			var tile:Vector2i=fair_stops[role]
+			var site:=origin+(Vector2(tile)+Vector2(0.5,0.5))*SCALE
+			draw_circle(site,4.0,Color("f4e9cf"))
+			draw_circle(site,2.5,Color("446947"))
+			if tile==festival_pin and (role=="desk" or tile!=fair_stops.get("desk")):
+				draw_arc(site,8.0,0.0,TAU,20,Color("8b482e"),1.8,true)
+				draw_string(font,site+Vector2(10,21),str(seed_fair.ROLES_TITLE[role]),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("3d5c3f"))
+		var loan_cell:=_loan_route_cell()
+		if loan_cell!=World.PUBLIC_TILLER.NO_SITE:
+			var loan_pin:=origin+(Vector2(loan_cell)+Vector2(0.5,0.5))*SCALE
+			draw_circle(loan_pin,6,Color("34554d"))
+			draw_circle(loan_pin,4,Color("e9bf60"))
+			var loan_item:=World.PUBLIC_TILLER.ITEM if home_route=="tiller" else "reinforced_pick"
+			draw_texture_rect(Items.icon(loan_item),Rect2(loan_pin+Vector2(8,0),Vector2(22,22)),false)
 		var grove:=World.WOODLAND.GROVE
 		var grove_mark:=origin+Vector2(grove.end.x-0.5,grove.get_center().y+0.5)*SCALE
 		mark(grove_mark,Color("527e4f"),false)
@@ -476,11 +806,12 @@ func _draw() -> void:
 	if region=="home":
 		var letter:=letter_target(data,own_id)
 		if letter.personal or not data.get("picnic",false):
-			var point:=origin+Vector2(letter.at)*SCALE
-			if letter.personal:
-				draw_circle(point,7.0,Color("986742"),false,2.0)
-				draw_circle(point,5.0,Color("fff0ad"),false,2.0)
-			draw_texture_rect(Shell.icon("letter"),Rect2(point-Vector2(12,38 if letter.plot else 30),Vector2(24,24)),false)
+			if letter.has("at"):
+				var point:=origin+Vector2(letter.at)*SCALE
+				if letter.personal:
+					draw_circle(point,7.0,Color("986742"),false,2.0)
+					draw_circle(point,5.0,Color("fff0ad"),false,2.0)
+				draw_texture_rect(Shell.icon("letter"),Rect2(point-Vector2(12,38 if letter.plot else 30),Vector2(24,24)),false)
 			draw_string(font,origin+Vector2(12,26),str(letter.text),HORIZONTAL_ALIGNMENT_LEFT,530,15,Color("35533f"))
 		draw_string(font,origin+Vector2(12,47),"澎湖・望安 · 風鈴渡口",HORIZONTAL_ALIGNMENT_LEFT,270,15,Color("35533f"))
 		draw_string(font,origin+Vector2(285,47),"潭門港與網垵口地景縮編",HORIZONTAL_ALIGNMENT_RIGHT,255,14,Color("5d543b"))
@@ -513,6 +844,19 @@ func _draw() -> void:
 		var area_title:String={"home":"澎湖・望安・風鈴渡口","lanyang":"宜蘭・蘭陽試作田／水圳與木橋","jinguashi":"新北・金瓜石山城／坑口與運礦軌道","beimen":"臺南・北門鹽田／東岸釣點","tianwei":"彰化・田尾合作花圃","bamboo_grove":"臺北・貓空霧竹溪谷","star_garden":"彰化・星芽庭園"}.get(region,"")
 		draw_string(font,origin+Vector2(12,47),area_title,HORIZONTAL_ALIGNMENT_LEFT,530,13,Color("35533f"))
 	if region=="lanyang":
+		if data.get("picnic",false):
+			var dock_pin:=origin+(Vector2(World.DRAGON_BOAT.DOCK)+Vector2(0.5,0.5))*SCALE
+			draw_circle(dock_pin,5.0,Color("b3623d"))
+			draw_string(font,dock_pin-Vector2(70,8),"端午河岸",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("633f2c"))
+		var sites:=World.DRAGON_BANK.sites(data)
+		if not sites.is_empty():
+			var icons:Dictionary={"snacks":"festival_rice_dumpling","crafts":"river_sachet","host":"dragon_boat_model"}
+			var label_names:Array[String]=[]
+			for site:String in sites:
+				var spot:=origin+(Vector2(sites[site])+Vector2(0.5,0.5))*SCALE
+				draw_texture_rect(Items.icon(icons[site]),Rect2(spot-Vector2(8,17),Vector2(16,16)),false)
+				label_names.append(World.DRAGON_BANK.TITLES[site])
+			draw_string(font,origin+Vector2(12,78),"端午正場　"+"・".join(label_names),HORIZONTAL_ALIGNMENT_LEFT,520,14,Color("633f2c"))
 		var water_at:=origin+Vector2(33.5,26.5)*SCALE
 		draw_texture_rect(Items.icon("loach"),Rect2(water_at-Vector2(12,12),Vector2(24,24)),false)
 		draw_string(font,water_at+Vector2(15,5),"水圳釣點",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("244847"))
@@ -547,7 +891,6 @@ func _draw() -> void:
 		draw_string(font,origin+Vector2(12,355),clue,HORIZONTAL_ALIGNMENT_LEFT,530,14,Color("244847"))
 	if show_resources:
 		draw_string(font,origin+Vector2(12,334),"採集標記 · 深綠 林木　藍灰 石材　金棕 纖維",HORIZONTAL_ALIGNMENT_LEFT,530,14,Color("244847"))
-	draw_string(font,origin+Vector2(12,415),"紅點是你 · 藍點是朋友 · 棕色是農田與建物",HORIZONTAL_ALIGNMENT_LEFT,530,14,Color("35533f"))
 	if has_walkway:
 		draw_rect(Rect2(origin+Vector2(433,405),Vector2(10,10)),TRANSIT_WALKWAY_COLOR)
 		draw_string(font,origin+Vector2(449,415),"公共步道",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("35533f"))
@@ -823,7 +1166,589 @@ func draw_springs_map(origin:Vector2,viewer:Dictionary) -> void:
 	draw_string(font,origin+Vector2(18,400),"紅點是你 · 藍點是同一區域的朋友",HORIZONTAL_ALIGNMENT_LEFT,524,14,Color("324b3e"))
 	draw_map_signals(origin,base,scale_value,area)
 
+## 吉貝退潮海岸（第 19 章退潮祭）：港口、公告板、岸邊模型與三處石滬觀察點。
+static func jibei_sites() -> Array:
+	var gate:Dictionary=World.TRANSIT.points(Jibei.REGION).get("harbor",{})
+	var sites:=[[Jibei.HARBOR,str(gate.get("label","吉貝港口"))+"・回渡口"],[Jibei.BOARD,"退潮祭公告板"],[Jibei.MODEL,"岸邊石滬模型"]]
+	for index in Jibei.STOPS.size():sites.append([Jibei.STOPS[index],Jibei.STOP_LABELS[index]])
+	return sites
+
+func draw_dadaocheng_map(origin:Vector2)->void:
+	var street=World.DADAOCHENG_STREET
+	var area:Rect2i=street.BOUNDS
+	var scale_value:=12.0
+	var base:=origin+Vector2(88,68)-Vector2(area.position)*scale_value
+	var ink:=Color("384d49")
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	draw_rect(Rect2(base+Vector2(area.position)*scale_value,Vector2(area.size)*scale_value),Color("d9c69e"))
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var cell:=Vector2i(x,y)
+			var tint:=Color("c9b593")
+			if street.water(cell):tint=Color("72a6a5")
+			elif not street.land(cell):continue
+			elif street.blocked(cell):tint=Color("9a5145")
+			elif street.pier(cell):tint=Color("a67652")
+			elif street.LANE.has_point(cell):tint=Color("dfc49d")
+			draw_rect(Rect2(base+Vector2(cell)*scale_value,Vector2.ONE*scale_value),tint)
+	var markers:Array=[[street.STATION,"轉乘回瑞芳"]]
+	for site:String in street.SITES:
+		if World.dadaocheng_new_year_live(data) and site in ["goods","cloth"]:continue
+		markers.append([street.SITES[site],street.CASE[site].label])
+	if World.dadaocheng_new_year_live(data):
+		var market=World.DADAOCHENG_NEW_YEAR
+		for station:String in market.SITE_CELLS:
+			var title:String={"board":"委託攤","stock":"備貨攤","pack":"包籃桌","deliver":"送禮攤"}[station]
+			markers.append([market.SITE_CELLS[station],title])
+	for index in markers.size():
+		var marker:Array=markers[index]
+		draw_wangan_number(base+(Vector2(marker[0])+Vector2(0.5,0.5))*scale_value,index+1)
+		var at:=origin+Vector2(38+float(index%3)*168,332+floorf(float(index)/3.0)*22)
+		draw_string(font,at,"%d  %s"%[index+1,marker[1]],HORIZONTAL_ALIGNMENT_LEFT,159,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*scale_value,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,36),"大稻埕・迪化街和河岸（地景縮編）",HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,61),"碼頭在西邊，三間街屋在東側，走近後可聽店家介紹。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,400),"紅點是你，藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,scale_value,area)
+
+## 嘉義・東石漁港（第 19 章第一階段）：站牌、觀景船、蚵架、工作棚與市集棚底座。地景縮編，位置為簡化標示。
+func draw_southern_coast_map(origin:Vector2,wetlands:bool)->void:
+	var destination := World.QIGU if wetlands else World.MADOU
+	var area:Rect2i=destination.BOUNDS
+	var plot_height:=194.0 if wetlands else 236.0
+	var first_legend_y:=283.0 if wetlands else 325.0
+	var zoom := minf(486.0/float(area.size.x),plot_height/float(area.size.y))
+	var base := origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink := Color("304e3b")
+	var palette := {"grass":Color("a9bd86"),"water":Color("7faeb3"),"orchard":Color("77945e"),"path":Color("d2b693"),"yard":Color("d9b38e"),
+		"mudflat":Color("a99280"),"reeds":Color("9aa66b"),"deck":Color("bb8a65")}
+	draw_rect(Rect2(origin,Vector2(560,QIGU_MAP_HEIGHT if wetlands else 420.0)),Color("f1e0bc"))
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var cell:=Vector2i(x,y)
+			var color:Color=palette.get(destination.terrain(cell),palette.grass)
+			if destination.blocked(cell) and destination.land(cell):color=color.darkened(0.14)
+			draw_rect(Rect2(base+Vector2(cell)*zoom,Vector2.ONE*zoom),color)
+	var stops := [[destination.STATION,"濕地站牌・回北門" if wetlands else "柚園站牌・回北門／往府城"]]
+	for site:String in destination.ORDER:stops.append([destination.SITES[site],destination.LABELS[site]])
+	if wetlands:draw_qigu_route(base,zoom)
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,first_legend_y+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	if wetlands:
+		if not qigu_route_site.is_empty():
+			var route_text:="→ %d %s　"%[destination.ORDER.find(qigu_route_site)+2,destination.LABELS[qigu_route_site]]
+			route_text+="步行 %d 格"%(qigu_route_cells.size()-1) if qigu_route_cells.size()>1 else ("已在這裡" if qigu_route_cells.size()==1 else "目前沒有路")
+			draw_string(font,origin+Vector2(288,first_legend_y+60),route_text,HORIZONTAL_ALIGNMENT_LEFT,238,14,Color("7a3d2b"))
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	if wetlands and area.has_point(festival_pin):
+		draw_arc(base+(Vector2(festival_pin)+Vector2(0.5,0.5))*zoom,10.0,0.0,TAU,20,Color("965640"),2.0,true)
+	draw_string(font,origin+Vector2(26,35),destination.NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"沿步道看鳥，日落前到夕陽木棧。" if wetlands else "先挑三排果，再往東裝箱、送去轉運台。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,first_legend_y+80),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_xingang_map(origin:Vector2)->void:
+	var area:Rect2i=Xingang.BOUNDS
+	var zoom:=minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var base:=origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink:=Color("304e3b")
+	var palette:={"grass":Color("a9bd86"),"water":Color("7faeb3"),"path":Color("d2b693"),"yard":Color("d9b38e")}
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var cell:=Vector2i(x,y)
+			var color:Color=palette.get(Xingang.terrain(cell),palette.grass)
+			if Xingang.blocked(cell) and Xingang.land(cell):color=color.darkened(0.14)
+			draw_rect(Rect2(base+Vector2(cell)*zoom,Vector2.ONE*zoom),color)
+	var stops:=[[Xingang.STATION,"陶坊站牌・回東石"]]
+	for site:String in Xingang.ORDER:stops.append([Xingang.SITES[site],Xingang.LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),Xingang.NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"沿巷子走到窯房，再到老陶坊的記憶牆。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友 · 公共院落不可施工",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_pinglin_map(origin:Vector2)->void:
+	var area:Rect2i=Pinglin.BOUNDS
+	var zoom:=minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var base:=origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink:=Color("304e3b")
+	var palette:={"grass":Color("a9bd86"),"water":Color("7faeb3"),"path":Color("d2b693"),"courtyard":Color("d9cbb4"),"shore":Color("b9b5a8")}
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var cell:=Vector2i(x,y)
+			var color:Color=palette.get(Pinglin.terrain(cell),palette.grass)
+			if Pinglin.blocked(cell) and Pinglin.land(cell):color=color.darkened(0.14)
+			draw_rect(Rect2(base+Vector2(cell)*zoom,Vector2.ONE*zoom),color)
+	var stops:=[[Pinglin.STATION,"茶街站牌・回貓空"]]
+	for site:String in Pinglin.ORDER:stops.append([Pinglin.SITES[site],Pinglin.LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),Pinglin.NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"沿主街走到老茶行的石板院，再到溪邊的河岸茶席。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友 · 公共茶街不可施工",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_meinong_map(origin:Vector2)->void:
+	var farm := World.MEINONG_FARM
+	var area:Rect2i = farm.BOUNDS
+	var zoom := minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var inset := origin+Vector2((560.0-area.size.x*zoom)*0.5,66.0)
+	var base := inset-Vector2(area.position)*zoom
+	var ink := Color("304e3b")
+	var palette := {"grass":Color("a4b987"),"water":Color("79a8ae"),"field":Color("b98963"),"path":Color("c3a682"),"yard":Color("d7bc91")}
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var cell:=Vector2i(x,y)
+			var color:Color=palette.get(farm.terrain(cell),palette.grass)
+			if farm.blocked(cell) and farm.land(cell):color=color.darkened(0.20)
+			draw_rect(Rect2(base+Vector2(cell)*zoom,Vector2.ONE*zoom),color)
+	var stops := [[farm.STATION,"庄口站牌・回北門"]]
+	for site:String in farm.ORDER:stops.append([farm.SITES[site],farm.LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),farm.NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"過水圳到兩畦蘿蔔田，往東是分籃桌、湯灶和曬棚。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_nanliao_map(origin: Vector2) -> void:
+	var harbor := World.NANLIAO_HARBOR
+	var tide := World.NANLIAO_TIDE
+	var angling:Dictionary=data.get(tide.VIEW_KEY,{})
+	var area: Rect2i = harbor.BOUNDS
+	var scale_value := minf(492.0 / float(area.size.x), 255.0 / float(area.size.y))
+	var offset := origin + Vector2((560.0 - float(area.size.x) * scale_value) * 0.5, 66)
+	var base := offset - Vector2(area.position) * scale_value
+	var ink := Color("304e3b")
+	var colors := {"water":Color("78afbb"),"sand":Color("c9b993"),"path":Color("cbb08a"),
+		"grass":Color("a3b886"),"field":Color("91b182"),"stones":Color("a89b85"),"pier":Color("b0794e"),"outside":Color("a69f83")}
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var cell := Vector2i(x,y)
+			var color: Color = colors.get(harbor.terrain(cell), colors.grass)
+			if harbor.blocked(cell) and harbor.land(cell):color = color.darkened(0.22)
+			draw_rect(Rect2(base + Vector2(cell) * scale_value, Vector2.ONE * scale_value),color)
+	var stops := [[harbor.STATION,"港區接駁・回鶯歌"]]
+	for site: String in harbor.ORDER:stops.append([harbor.SITES[site],harbor.LABELS[site]])
+	stops.append([tide.BOARD,"暮潮借竿桌"])
+	var tide_pin:=tide.target(int(angling.get("year",1)))
+	if angling.get("phase") in ["invite","open"]:
+		stops.append([tide_pin.pin,"%s釣點"%tide_pin.zone])
+	for i in stops.size():
+		var stop: Array = stops[i]
+		draw_wangan_number(base + (Vector2(stop[0]) + Vector2(0.5,0.5)) * scale_value,i + 1)
+		var at := origin + Vector2(36 + float(i % 2) * 250,344 + floorf(float(i) * 0.5) * 20)
+		draw_string(font,at,"%d  %s" % [i + 1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,246,14,ink)
+	for id: String in data.players:
+		var person: Dictionary = data.players[id]
+		mark(base + Vector2(person.x,person.y) * scale_value,Color("c96755") if id == own_id else Color("537ea4"),true)
+	if area.has_point(festival_pin):
+		var marked:=base+(Vector2(festival_pin)+Vector2(0.5,0.5))*scale_value
+		draw_arc(marked,9.0,0.0,TAU,20,Color("965640"),2.0,true)
+	draw_string(font,origin + Vector2(26,35),harbor.NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	var subtitle:="從站牌往海邊走，經過工坊與草地。"
+	if angling.get("phase") in ["invite","open"]:subtitle="暮潮釣會・今年%s，到%s找釣點。"%[tide_pin.tide,tide_pin.zone]
+	if festival_pin==tide.WATCH:subtitle="觀燈席在木棧橋旁，18:30 魚燈依序亮起。"
+	draw_string(font,origin + Vector2(26,58),subtitle,HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin + Vector2(26,407),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,scale_value,area)
+
+func draw_xinpu_map(origin:Vector2)->void:
+	var area:Rect2i=Transit.XINPU_BOUNDS
+	var zoom:=minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var base:=origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink:=Color("304e3b")
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	# 與場景同一張曬場美術，縮放到 48x32 格的範圍。
+	draw_texture_rect(XinpuArt.texture(),Rect2(base+Vector2(area.position)*zoom,Vector2(area.size)*zoom),false)
+	var stops:=[[Transit.XINPU_STATION,"曬場站牌・回南寮"]]
+	for site:String in Transit.XINPU_ORDER:stops.append([Transit.XINPU_SITES[site],Transit.XINPU_LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),Transit.XINPU_NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"從站牌往東，依序走過削皮台、曬柿架和避雨棚。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_yuanli_map(origin:Vector2)->void:
+	var area:Rect2i=Transit.YUANLI_BOUNDS
+	var zoom:=minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var base:=origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink:=Color("304e3b")
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	# 與場景同一張編席庄美術，縮放到 48x32 格的範圍。
+	draw_texture_rect(YuanliArt.texture(),Rect2(base+Vector2(area.position)*zoom,Vector2(area.size)*zoom),false)
+	var stops:=[[Transit.YUANLI_STATION,"編席庄站牌・回南寮"]]
+	for site:String in Transit.YUANLI_ORDER:stops.append([Transit.YUANLI_SITES[site],Transit.YUANLI_LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),Transit.YUANLI_NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"海線南下的縮時路線；從站牌往東，經過曬草場、備料架到工寮織架。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_haikou_map(origin:Vector2)->void:
+	var area:Rect2i=Transit.HAIKOU_BOUNDS
+	var zoom:=minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var base:=origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink:=Color("304e3b")
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	# 與場景同一張海口美術。
+	draw_texture_rect_region(HaikouArt.texture(),Rect2(base+Vector2(area.position)*zoom,Vector2(area.size)*zoom),Rect2(0,0,HaikouArt.W,HaikouArt.H))
+	var stops:=[[Transit.HAIKOU_STATION,"海口漁港站牌・回東港"]]
+	for site:String in Transit.HAIKOU_ORDER:stops.append([Transit.HAIKOU_SITES[site],Transit.HAIKOU_LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),Transit.HAIKOU_NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"海線南下的縮時路線；西邊是海，海堤可走，往東到工坊與站牌。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_magong_map(origin:Vector2)->void:
+	var area:Rect2i=Transit.MAGONG_BOUNDS
+	var zoom:=minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var base:=origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink:=Color("304e3b")
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	# 與場景同一張港灣美術。
+	draw_texture_rect_region(MagongArt.texture(),Rect2(base+Vector2(area.position)*zoom,Vector2(area.size)*zoom),Rect2(0,0,MagongArt.W,MagongArt.H))
+	var rules=Transit.Magong
+	var stops:=[[Transit.MAGONG_STATION,"馬公港邊渡船站・回望安"],[rules.SITE_CELLS["board"],rules.SITE_LABELS["board"]]]
+	for site:String in rules.SITES:stops.append([rules.SITE_CELLS[site],rules.SITE_LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	# 黃昏小攤：方形布棚記號＋「攤」字標示，與編號圓牌（看板、燈架）區隔；只在花火夜營業。
+	var awning_colors:=[Color("d9574a"),Color("3f87b8"),Color("e6b043")]
+	for k in rules.STALL_IDS.size():
+		var stall_id:String=rules.STALL_IDS[k]
+		var spot:=base+(Vector2(rules.stall_cell(stall_id))+Vector2(0.5,0.5))*zoom
+		draw_rect(Rect2(spot-Vector2(5,4),Vector2(10,8)),Color("3a2a1a"))
+		draw_rect(Rect2(spot-Vector2(4,3),Vector2(8,4)),awning_colors[k%awning_colors.size()])
+		var row:int=stops.size()+k
+		var legend:=origin+Vector2(36+(row%2)*252,325+floori(row/2.0)*20)
+		draw_rect(Rect2(legend+Vector2(0,-11),Vector2(12,10)),Color("3a2a1a"))
+		draw_rect(Rect2(legend+Vector2(1,-10),Vector2(10,4)),awning_colors[k%awning_colors.size()])
+		draw_string(font,legend+Vector2(18,0),"攤  %s"%rules.STALL_OFFERS[stall_id]["name"],HORIZONTAL_ALIGNMENT_LEFT,220,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),Transit.MAGONG_NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"望安北上的縮時航程；北邊街屋、南邊港灣，沿海堤步道走到燈架和觀景處。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_lukang_map(origin:Vector2)->void:
+	var area:Rect2i=Transit.LUKANG_BOUNDS
+	var zoom:=minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var base:=origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink:=Color("304e3b")
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	# 與場景同一張老街美術。
+	draw_texture_rect_region(LukangArt.texture(),Rect2(base+Vector2(area.position)*zoom,Vector2(area.size)*zoom),Rect2(0,0,LukangArt.W,LukangArt.H))
+	var rules=Transit.Lukang
+	var stops:=[[Transit.LUKANG_STATION,"花鄉接駁站牌・回田尾"]]
+	for site:String in ["board","west","east","taste","gong"]:stops.append([rules.SITE_CELLS[site],rules.SITE_LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),Transit.LUKANG_NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"紅磚主街、西側曲巷與合院廣場；立蛋桌、試飲攤與銅鑼只在民俗日擺出。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_chishang_map(origin:Vector2)->void:
+	var area:Rect2i=Chishang.BOUNDS
+	var zoom:=minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var base:=origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink:=Color("304e3b")
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	ChishangArt.draw_map_ground(self,Rect2(base+Vector2(area.position)*zoom,Vector2(area.size)*zoom))
+	var stops:=[[Chishang.STATION,Chishang.STATION_NAME]]
+	for site:String in ["guide","thresh","kitchen","table"]:stops.append([Chishang.SITES[site],Chishang.SITE_LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),Chishang.REGION_NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"從站牌沿田路走過導覽牌、打穀棚、田邊灶和長桌。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_sanyi_map(origin:Vector2)->void:
+	var area:Rect2i=Sanyi.BOUNDS
+	var zoom:=minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var base:=origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink:=Color("304e3b")
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	SanyiArt.draw_map_ground(self,Rect2(base+Vector2(area.position)*zoom,Vector2(area.size)*zoom))
+	var stops:=[[Sanyi.STATION,Sanyi.STATION_LABEL]]
+	for site:String in Sanyi.SITE_ORDER:stops.append([Sanyi.SITES[site],Sanyi.SITE_LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),Sanyi.REGION_NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"山線南下的縮時路線；從站牌沿主街往東，經過導覽牌、木紋工坊到窗牌展示架。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_fucheng_map(origin:Vector2)->void:
+	var area:Rect2i=Fucheng.BOUNDS
+	var zoom:=minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var base:=origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink:=Color("304e3b")
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	FuchengArt.draw_map_ground(self,Rect2(base+Vector2(area.position)*zoom,Vector2(area.size)*zoom))
+	var stops:=[[Fucheng.STATION,Fucheng.STATION_LABEL]]
+	for site:String in Fucheng.SITE_ORDER:stops.append([Fucheng.SITES[site],Fucheng.SITE_LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),Fucheng.REGION_NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"從站牌沿石板巷往東：導覽牌、紙藝攤、茶攤，小舞台在東邊南側前庭。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_donggang_map(origin:Vector2)->void:
+	var area:Rect2i=Transit.DONGGANG_BOUNDS
+	var zoom:=minf(486.0/float(area.size.x),236.0/float(area.size.y))
+	var base:=origin+Vector2((560.0-area.size.x*zoom)*0.5,66)-Vector2(area.position)*zoom
+	var ink:=Color("304e3b")
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	# 與場景同一張碼頭美術，縮放到 48x32 格的範圍。
+	draw_texture_rect(DonggangArt.texture(),Rect2(base+Vector2(area.position)*zoom,Vector2(area.size)*zoom),false)
+	var stops:=[[Transit.DONGGANG_STATION,"造船碼頭站牌・回美濃"]]
+	for site:String in Transit.DONGGANG_ORDER:stops.append([Transit.DONGGANG_SITES[site],Transit.DONGGANG_LABELS[site]])
+	for i in stops.size():
+		var stop:Array=stops[i]
+		draw_wangan_number(base+(Vector2(stop[0])+Vector2(0.5,0.5))*zoom,i+1)
+		draw_string(font,origin+Vector2(36+(i%2)*252,325+floori(i/2.0)*20),"%d  %s"%[i+1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	var host:=DonggangHost.visit(data)
+	if not host.is_empty():
+		var spot:=base+DonggangHost.position_of(host)*zoom
+		var badge:=spot+Vector2(0,16)
+		draw_line(spot,badge,ink,1.0)
+		draw_wangan_number(badge,stops.size()+1)
+		draw_string(font,origin+Vector2(288,365),"%d  船匠・%s"%[stops.size()+1,host.name],HORIZONTAL_ALIGNMENT_LEFT,238,14,ink)
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,35),Transit.DONGGANG_NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,58),"從站牌往東，依序走過導覽牌、上漆台、旗幟架和試航碼頭。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,zoom,area)
+
+func draw_pingxi_map(origin: Vector2) -> void:
+	var street := World.PINGXI_STREET
+	var area: Rect2i = street.BOUNDS
+	var scale_value := minf(492.0 / float(area.size.x), 270.0 / float(area.size.y))
+	var offset := origin + Vector2((560.0 - float(area.size.x) * scale_value) * 0.5, 66)
+	var base := offset - Vector2(area.position) * scale_value
+	var ink := Color("304e3b")
+	var colors := {"hill":Color("91a981"),"grass":Color("a4b98a"),"path":Color("d7b38c"),
+		"plaza":Color("b7ac99"),"rail":Color("7c6b5a"),"river":Color("7bb5c0"),"cliff":Color("787e69")}
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var cell := Vector2i(x,y)
+			var color: Color = colors[street.terrain(cell)]
+			if street.blocked(cell) and street.land(cell):color = color.darkened(0.21)
+			draw_rect(Rect2(base + Vector2(cell) * scale_value,Vector2.ONE * scale_value),color)
+	var stops := [[street.STATION,"十分站・回瑞芳"]]
+	for site: String in street.ORDER:
+		stops.append([street.SITES[site],street.LABELS[site]])
+	for i in stops.size():
+		var stop: Array = stops[i]
+		draw_wangan_number(base + (Vector2(stop[0]) + Vector2(0.5,0.5)) * scale_value,i + 1)
+		var at := origin + Vector2(36 + float(i % 2) * 250,350 + floorf(float(i) * 0.5) * 21)
+		draw_string(font,at,"%d  %s" % [i + 1,stop[1]],HORIZONTAL_ALIGNMENT_LEFT,246,14,ink)
+	for id: String in data.players:
+		var person: Dictionary = data.players[id]
+		mark(base + Vector2(person.x,person.y) * scale_value,Color("c96755") if id == own_id else Color("537ea4"),true)
+	draw_string(font,origin + Vector2(26,35),street.NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin + Vector2(26,58),"沿老街走到紙燈舖與河岸，鐵道在步行區外。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin + Vector2(26,401),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,scale_value,area)
+
+func draw_xinshe_map(origin: Vector2) -> void:
+	var market := World.XINSHE_MARKET
+	var area: Rect2i = market.BOUNDS
+	var scale_value := minf(480.0 / float(area.size.x), 264.0 / float(area.size.y))
+	var map_pos := origin + Vector2((560.0 - float(area.size.x) * scale_value) * 0.5, 70.0)
+	var base := map_pos - Vector2(area.position) * scale_value
+	var ink := Color("304e3b")
+	var tints := {"hill":Color("91aa72"), "grass":Color("a2b67a"), "path":Color("dbc18c"),
+		"flowers":Color("c98d9d"), "yard":Color("d5af85"), "cliff":Color("9a7d62")}
+	draw_rect(Rect2(origin, Vector2(560, 420)), Color("f1e0bc"))
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var cell := Vector2i(x, y)
+			if not market.land(cell):continue
+			var color: Color = tints.get(market.terrain(cell), Color("929f69"))
+			if market.blocked(cell):color = color.darkened(0.23)
+			draw_rect(Rect2(base + Vector2(cell) * scale_value, Vector2.ONE * scale_value), color)
+	var sites := [[market.STATION, "山城公車站牌・回田尾"]]
+	for id: String in market.SITES:
+		sites.append([market.SITES[id], market.LABELS[id]])
+	if World.XINSHE_FAIR_VENUE.active(data):sites.append([World.XINSHE_FAIR_VENUE.BASKET, "風土籃展桌"])
+	var workshop:=World.XINSHE_MUSHROOM_WORKSHOP
+	if data.get(workshop.VIEW_KEY,{}).get("accepted",false):
+		for id: String in ["bed","rack"]:sites.append([workshop.SITES[id],workshop.LABELS[id]])
+	for index in sites.size():
+		var place: Array = sites[index]
+		draw_wangan_number(base + (Vector2(place[0]) + Vector2(0.5, 0.5)) * scale_value, index + 1)
+		var line_at := origin + Vector2(36 + float(index % 2) * 250, 344 + floorf(float(index) / 2.0) * 18)
+		draw_string(font,line_at,"%d  %s" % [index + 1, place[1]],HORIZONTAL_ALIGNMENT_LEFT,246,14,ink)
+	for id: String in data.players:
+		var person: Dictionary = data.players[id]
+		mark(base + Vector2(person.x, person.y) * scale_value, Color("c96755") if id == own_id else Color("537ea4"), true)
+	draw_string(font,origin + Vector2(26,36),market.NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin + Vector2(26,61),"沿坡道逛香菇棚、果物攤和花市。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin + Vector2(26,410),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,scale_value,area)
+
+static func dongshi_sites() -> Array:
+	var harbor=World.DONGSHI_HARBOR
+	var gate:Dictionary=World.TRANSIT.points(harbor.REGION).get("bus",{})
+	var sites:=[[harbor.STATION,str(gate.get("label","漁港站牌"))+"・回北門"]]
+	for site:String in harbor.ORDER:sites.append([harbor.SITES[site],str(harbor.LABELS[site])])
+	return sites
+
+func draw_dongshi_map(origin:Vector2)->void:
+	var harbor=World.DONGSHI_HARBOR
+	var area:Rect2i=harbor.BOUNDS
+	var scale_value:=12.0
+	var base:=origin+Vector2(82,70)-Vector2(area.position)*scale_value
+	var ink:=Color("2f4f4c")
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
+	draw_rect(Rect2(base+Vector2(area.position)*scale_value,Vector2(area.size)*scale_value),Color("72a6a5"))
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var cell:=Vector2i(x,y)
+			if not harbor.land(cell):continue
+			var tint:=Color("d6c9a3")
+			if harbor.SHELTER.has_point(cell) or harbor.HUT.has_point(cell):tint=Color("a4604c")
+			elif harbor.pier(cell):tint=Color("a67652")
+			elif harbor.LANE.has_point(cell):tint=Color("e6d3a8")
+			elif harbor.terrace(cell):tint=Color("dcc596")
+			draw_rect(Rect2(base+Vector2(cell)*scale_value,Vector2.ONE*scale_value),tint)
+	var sites:=dongshi_sites()
+	for index in sites.size():
+		var site:Array=sites[index]
+		draw_wangan_number(base+(Vector2(site[0])+Vector2(0.5,0.5))*scale_value,index+1)
+		var row:=origin+Vector2(38+float(index%2)*250,350+floorf(float(index)/2.0)*22)
+		draw_string(font,row,"%d  %s"%[index+1,site[1]],HORIZONTAL_ALIGNMENT_LEFT,240,14,ink)
+	var shelter:Rect2i=harbor.SHELTER
+	draw_string(font,base+Vector2(shelter.position)*scale_value+Vector2(6,shelter.size.y*scale_value*0.5+5),"工作棚",HORIZONTAL_ALIGNMENT_LEFT,shelter.size.x*scale_value-8,13,Color("fff3d0"))
+	for id:String in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*scale_value,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(26,36),harbor.NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
+	draw_string(font,origin+Vector2(26,61),"西側是棧橋，沿著岸走可到蚵架和工作棚。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_string(font,origin+Vector2(26,400),"紅點是你，藍點是同區的朋友 · 公共保留區不可施工",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	draw_map_signals(origin,base,scale_value,area)
+
+func draw_jibei_map(origin:Vector2,viewer:Dictionary) -> void:
+	var ink:=Color("2f4f4c")
+	var area:Rect2i=Jibei.BOUNDS.grow(1)
+	var scale_value:=12.0
+	var base:=origin+Vector2(40,82)-Vector2(area.position)*scale_value
+	draw_rect(Rect2(origin,Vector2(560,420)),Color("92c6be"))
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var cell:=Vector2i(x,y)
+			if not Jibei.land(cell):continue
+			var tint:=Color("c6cf9c")
+			if Jibei.pier(cell):tint=Color("bc8d60")
+			elif Jibei.sand(cell):tint=Color("e3ca96")
+			if y==Jibei.FIELD_ROW:tint=tint.darkened(0.06)
+			if cell in Jibei.PROPS:tint=Color("9f7458")
+			draw_rect(Rect2(base+Vector2(cell)*scale_value,Vector2.ONE*scale_value),tint)
+	var sites:=jibei_sites()
+	for index in sites.size():
+		var site:Array=sites[index]
+		var at:=base+(Vector2(site[0])+Vector2(0.5,0.5))*scale_value
+		draw_wangan_number(at,index+1)
+		var row:=origin+Vector2(24+(index%2)*270,284+(index/2)*24)
+		draw_string(font,row,"%d  %s"%[index+1,site[1]],HORIZONTAL_ALIGNMENT_LEFT,250,14,ink)
+	var sign_info:=return_sign(Jibei.REGION,int(viewer.get("exploration_points",0)))
+	var harbor:=base+(Vector2(Jibei.HARBOR)+Vector2(0.5,0.5))*scale_value
+	if sign_info.is_empty():draw_texture_rect(Shell.icon("map"),Rect2(harbor-Vector2(12,34),Vector2(24,24)),false)
+	for id in data.players:
+		var person:Dictionary=data.players[id]
+		mark(base+Vector2(person.x,person.y)*scale_value,Color("c96755") if id==own_id else Color("537ea4"),true)
+	draw_string(font,origin+Vector2(18,35),"澎湖・吉貝退潮海岸（地景縮編）",HORIZONTAL_ALIGNMENT_LEFT,524,19,ink)
+	if not sign_info.is_empty():
+		draw_return_sign(origin,base+(Vector2(sign_info.cell)+Vector2(0.5,0.5))*scale_value,sign_info.hint)
+	else:
+		draw_string(font,origin+Vector2(18,62),"走到港口站牌，按互動鍵開啟旅圖回風鈴渡口",HORIZONTAL_ALIGNMENT_LEFT,524,14,ink)
+	draw_string(font,origin+Vector2(18,381),"綠 乾岸 · 米 退潮沙灘 · 褐 棧橋 · 深一階 觀察步道",HORIZONTAL_ALIGNMENT_LEFT,524,14,ink)
+	draw_string(font,origin+Vector2(18,403),"紅點是你 · 藍點是朋友 · 公共保留區不可施工",HORIZONTAL_ALIGNMENT_LEFT,524,14,ink)
+	draw_map_signals(origin,base,scale_value,area)
+
 func draw_map_signals(origin:Vector2,base:Vector2,cell_scale:float,cells:=Rect2i(Vector2i.ZERO,World.SIZE)) -> void:
+	if cells.has_point(festival_pin):
+		var at:=(base+(Vector2(festival_pin)+Vector2(0.5,0.5))*cell_scale).round()
+		var emblem:=Rect2(at-Vector2(12,33),Vector2(24,24))
+		draw_texture_rect(Shell.icon("letter"),emblem,false)
+		draw_line(at-Vector2(0,8),at,Color("5b3929"),2.0)
 	var slots:Dictionary={}
 	for entry:Dictionary in data.get("map_signals",[]):
 		var kind:String=entry.kind
@@ -868,6 +1793,16 @@ func draw_map_signals(origin:Vector2,base:Vector2,cell_scale:float,cells:=Rect2i
 			if cells.has_point(target) and not shown.has(target):
 				shown[target]=true
 				draw_oar_pin(oar_point(target))
+	if map_signal_mode and map_signal_candidate!=Vector2i(-1,-1) and cells.has_point(map_signal_candidate):
+		var pin:=oar_point(map_signal_candidate)
+		if not reduced_motion and oar_pin_pulse>0.0:
+			draw_arc(pin,9.0+roundf(8.0*(1.0-oar_pin_pulse)),0.0,TAU,12,Color(1.0,0.75,0.5,oar_pin_pulse),2.0)
+		draw_signal_cursor(pin)
+
+func draw_signal_cursor(at:Vector2)->void:
+	draw_circle(at,8.0,Color("fff1cd"))
+	draw_circle(at,5.5,Color("735078"))
+	draw_circle(at,2.0,Color("fff1cd"))
 
 func oar_point(cell:Vector2i)->Vector2:
 	return (oar_base+(Vector2(cell)+Vector2(0.5,0.5))*oar_scale).round()

@@ -29,6 +29,19 @@ const BUILD_NOTES := {
 	"mine_lantern":"金瓜石回訪的紀念礦燈，只是裝飾、不會照明，不擋路。訪客靠近按 E 可看來源；拆除會收回背包。",
 	"tea_ware":"貓空與鶯歌回訪的紀念茶陶組，茶壺和茶杯擺在木托盤上，只是裝飾，不擋路；收回背包後也能借給渡口共餐桌泡茶。訪客按 E 可看來源。",
 	"salt_basket":"臺南北門回訪的紀念鹽籃，竹編小籃裡堆著一把海鹽，只是裝飾，不擋路。訪客靠近按 E 可看來源；拆除會收回背包。",
+	"meinong_dried_radish":"美濃冬田白玉日學到的家常菜。小石灶用蘿蔔和海鹽，每批做兩份。",
+	"nanliao_kite_charm":"第一次完成南寮風箏日的紀念。放在家園會輕輕晃動，拆下可收回背包。",
+	"nanliao_fish_lantern":"南寮暮潮釣會的魚燈。放在家園可以欣賞，拆下可收回背包。",
+	"pingxi_wish_lamp":"第一次在十分放燈的紀念。可在家園擺放，入夜會亮起暖光，拆下會回到背包。",
+	"wangan_star_chart":"在望安找齊星位後領到的手繪星圖。擺放後可走近展開，拆下會回到背包。",
+	"xinpu_persimmon_basket":"新埔曬場的紀念小柿籃。可以在家園擺放，拆下會回到背包。",
+	"chishang_rice_basket":"池上稻米饗宴留下的紀念稻米籃，竹籃裡堆著金黃稻穀和幾支稻穗。每位旅人只領一次；可以在家園擺放，拆下會回到背包。",
+	"sanyi_window_plaque":"在三義順著木紋刻成的窗牌。可以在家園擺放，拆下會回到背包。",
+	"fucheng_qixi_blessing":"五條港小街的七夕祝福紙。可以帶回家擺放，拆下會回到背包。",
+	"yuanli_rush_coaster":"苑裡編席日親手編的藺草杯墊。可以在家園擺放，拆下會回到背包。",
+	"magong_harbor_lamp":"澎湖港灣花火夜岸邊看完花火時收到的港灣小燈。可以在家園擺放，拆下會回到背包。",
+	"donggang_model_boat":"東港船匠夜留下的木造小船。擺在家園後，朋友走近可以看來歷；也能登錄故事圖鑑。",
+	"dongshi_shell_pendant":"東石蚵棚日一起串成的紀念吊飾。掛在家裡會隨風輕擺，拆下可收回背包。",
 	"water_tank":"可儲存 48 份水。E 補水；接管後補給自己的灑水器。",
 	"water_pump":"放在河水兩格內的陸地。E 啟用；需接通自己的儲水桶。",
 	"sawmill":"E 加工木材成木板。完成後領取；取消退回原料。",
@@ -46,7 +59,7 @@ const BUILD_NOTES := {
 	"mill":"公共廚房開張後解鎖。E 把小麥磨成麵粉，可排程或自動加工；輸送帶可送入小麥、帶出麵粉。"
 }
 const FOUNDATIONS := ["floor", "stone_floor", "path", "spring_pebble_path", "wall", "door", "window", "roof", World.TERRACOTTA_ROOF.KIND, "greenhouse_roof", World.GREENHOUSE_GLASS.XINGHE_ROOF]
-const FURNITURE := ["bed", World.INDUSTRY.CEDAR_BED, World.INDUSTRY.BRAIDED_RUG, World.INDUSTRY.HOLLOW_BED, World.INDUSTRY.MUSHROOM_TABLE, World.INDUSTRY.BAMBOO_TEA_TABLE, World.INDUSTRY.PAPER_TEA_LAMP, World.INDUSTRY.MUSHROOM_STOOL, World.INDUSTRY.INDIGO_CUSHION, World.INDUSTRY.LEAF_MAT, World.INDUSTRY.SPORE_LAMP, World.INDUSTRY.ACORN_CABINET, World.INDUSTRY.HEDGEHOG_BASKET, World.WALL_FIXTURES.BARK_FRAME, World.WALL_FIXTURES.HOME_SIGN, World.WALL_FIXTURES.TOOL_BOARD, World.INDUSTRY.FOREST_ARCH, World.INDUSTRY.LEAF_DESK, World.INDUSTRY.MUSHROOM_POST, World.INDUSTRY.QUIET_BIRDHOUSE, "inn_quilt_bed", "inn_stone_footbath", "lamp", World.STAR_GARDEN_LAMP, World.RESIDENT_GOALS.GARDEN_CHAIR, "table", World.INDUSTRY.ROUNDED_TABLE, World.INDUSTRY.GRID_BOOKCASE, "chair", "long_bench", "master_bench", "spring_stone_bench", World.RESIDENT_GOALS.COTTON_SOFA, World.RESIDENT_GOALS.BAMBOO_BENCH, "sofa", "planter", "guest_wardrobe", "inn_lattice_wardrobe", World.RESIDENT_GOALS.COAST_WARDROBE, World.RESIDENT_GOALS.FOREST_WARDROBE, "inn_fabric_screen", "basic_tea_set", "festival_memorial_bell", "ceramic_eave_chime", "shell_chime", "acorn_ornament", "warm_lamp_niche", World.WALL_FIXTURES.LIFEBUOY, World.WALL_FIXTURES.BAMBOO_CURTAIN, World.WALL_FIXTURES.WATER_LISTENING_CHIME, "wood_mailbox", "sketch_easel", "rope_rack", World.POSTCARDS.RACK, World.OAR_SIGN.KIND, "towel_rack", "inn_welcome_sign", "inn_tea_table", "inn_luggage_rack", "flower_pot", "greenhouse_rack", "garden_basin", "crop_observation_desk", World.INDUSTRY.SEED_CABINET, World.INDUSTRY.AQUARIUM, World.INDUSTRY.COAST_FISH_COUNTER, World.INDUSTRY.TEA_DISPLAY_CABINET, World.INDUSTRY.TEA_SNACK_SHELF, World.INDUSTRY.IMPERFECT_TEA_PAVILION, World.INDUSTRY.COAST_AWNING, World.INDUSTRY.COAST_REGISTER, World.INDUSTRY.COAST_CART, World.INDUSTRY.BEACH_CHAIR, World.INDUSTRY.RIVERSIDE_SCREEN, World.INDUSTRY.BAMBOO_LOUNGER, World.INDUSTRY.SHELL_TABLE, World.INDUSTRY.GLASS_FLOWER_TABLE, World.INDUSTRY.VINE_ARCH, World.INDUSTRY.POT_RACK, World.ROOF_FIXTURES.HANGING_POT, World.NURSERY_BOX.KIND, "master_flower_bed", "fish_display", "author_sign", "author_shelf", "expedition_tent", "sign", "ore_display"]
+const FURNITURE := ["bed", World.INDUSTRY.CEDAR_BED, World.INDUSTRY.BRAIDED_RUG, "market_flower_box", "market_woven_mat", World.INDUSTRY.HOLLOW_BED, World.INDUSTRY.MUSHROOM_TABLE, World.INDUSTRY.BAMBOO_TEA_TABLE, World.INDUSTRY.PAPER_TEA_LAMP, World.HUAZHAI.PLUM_LANTERN, World.HUAZHAI.WAVE_LANTERN, World.INDUSTRY.MUSHROOM_STOOL, World.INDUSTRY.INDIGO_CUSHION, World.INDUSTRY.LEAF_MAT, World.INDUSTRY.SPORE_LAMP, World.INDUSTRY.ACORN_CABINET, World.INDUSTRY.HEDGEHOG_BASKET, World.WALL_FIXTURES.BARK_FRAME, World.WALL_FIXTURES.HOME_SIGN, World.WALL_FIXTURES.TOOL_BOARD, World.INDUSTRY.FOREST_ARCH, World.INDUSTRY.LEAF_DESK, World.INDUSTRY.MUSHROOM_POST, World.INDUSTRY.QUIET_BIRDHOUSE, "inn_quilt_bed", "inn_stone_footbath", "lamp", World.STAR_GARDEN_LAMP, World.RESIDENT_GOALS.GARDEN_CHAIR, "table", World.INDUSTRY.ROUNDED_TABLE, World.INDUSTRY.GRID_BOOKCASE, "chair", "long_bench", "master_bench", "spring_stone_bench", World.RESIDENT_GOALS.COTTON_SOFA, World.RESIDENT_GOALS.BAMBOO_BENCH, "sofa", "planter", "guest_wardrobe", "inn_lattice_wardrobe", World.RESIDENT_GOALS.COAST_WARDROBE, World.RESIDENT_GOALS.FOREST_WARDROBE, "inn_fabric_screen", "basic_tea_set", "festival_memorial_bell", "ceramic_eave_chime", "shell_chime", "acorn_ornament", "warm_lamp_niche", World.WALL_FIXTURES.LIFEBUOY, World.WALL_FIXTURES.BAMBOO_CURTAIN, World.WALL_FIXTURES.WATER_LISTENING_CHIME, "wood_mailbox", "sketch_easel", "rope_rack", World.POSTCARDS.RACK, World.OAR_SIGN.KIND, "towel_rack", "inn_welcome_sign", "inn_tea_table", "inn_luggage_rack", "flower_pot", "greenhouse_rack", "garden_basin", "crop_observation_desk", World.INDUSTRY.SEED_CABINET, World.INDUSTRY.AQUARIUM, World.INDUSTRY.COAST_FISH_COUNTER, World.INDUSTRY.TEA_DISPLAY_CABINET, World.INDUSTRY.TEA_SNACK_SHELF, World.INDUSTRY.IMPERFECT_TEA_PAVILION, World.INDUSTRY.COAST_AWNING, World.INDUSTRY.COAST_REGISTER, World.INDUSTRY.COAST_CART, World.INDUSTRY.BEACH_CHAIR, World.INDUSTRY.RIVERSIDE_SCREEN, World.INDUSTRY.BAMBOO_LOUNGER, World.INDUSTRY.SHELL_TABLE, World.INDUSTRY.GLASS_FLOWER_TABLE, World.INDUSTRY.VINE_ARCH, World.INDUSTRY.POT_RACK, World.ROOF_FIXTURES.HANGING_POT, World.NURSERY_BOX.KIND, "master_flower_bed", "fish_display", "author_sign", "author_shelf", "expedition_tent", "sign", "ore_display"]
 const ItemArt = preload("res://scripts/inventory_item_art.gd")
 const PixelTheme = preload("res://scripts/inventory_pixel_theme.gd")
 const BuildThumbnail = preload("res://scripts/pixel_build_thumbnail.gd")
@@ -197,6 +210,8 @@ func shop(app) -> void:
 		notebook.name="ShopTradeBook"
 		counter.add_child(notebook)
 	var catalog := catalog_shell(app, content, ["買種子與材料", "出售"], ["radish_seed", "coins"])
+	catalog.buttons[0].name="StallBuyTab"
+	catalog.buttons[1].name="StallSellTab"
 	app.modal.set_meta("shop_catalog", true)
 	var products := [[World.FLOUR_ITEM, World.SUGAR_ITEM] + World.CROPS.keys() + ["sapling"], World.CROPS.keys() + World.FISH.keys() + World.OTHER_SALES.keys()]
 	var inventory:Dictionary=app.session.snapshot.get("players",{}).get(app.session.own_id,{}).get("inventory",{})
@@ -208,6 +223,11 @@ func shop(app) -> void:
 	)
 	offer.name = "StallOffer"
 	catalog.details.add_child(offer)
+	if app.controller_navigation:
+		var shortcut:Label=app.label("X 移到交易按鈕 · A 確認",14)
+		shortcut.name="StallPadHint"
+		shortcut.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		catalog.bar.add_child(shortcut)
 	# Flower seeds stay visible but locked until the player's own chapter-3 record is complete.
 	var lock_note: Label = app.label(Flower.HOME_SEED_MESSAGE, 14)
 	lock_note.name = "StallLockReason"
@@ -261,10 +281,29 @@ func shop(app) -> void:
 				catalog.description.text += "\n第一章出貨請用渡口出貨箱。"
 			if id in ["radish","wheat"] and not snapshot.get("picnic",false):
 				catalog.description.text += "\n這裡會出售全部。野餐需留蘿蔔和小麥各兩份。"
+		var return_to_item:bool=not buying and held==0 and app.controller_navigation and offer.has_focus()
 		offer.disabled = int(person.get("coins", 0)) < price or (is_flour and flour_left <= 0) or (is_sugar and sugar_left <= 0) if buying else held == 0
 		offer.text = ("今日售完" if (is_flour and flour_left <= 0) or (is_sugar and sugar_left <= 0) else "鈴幣不足" if offer.disabled else "買 1 份 · %d 鈴幣" % price) if buying else "出售全部 %d 件 · 共 %d 鈴幣" % [held, held * price]
+		if return_to_item:
+			var sold_entry:Button=catalog.entries[1].get(id)
+			if sold_entry!=null:
+				sold_entry.grab_focus()
+				var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+				if scroll!=null:scroll.ensure_control_visible(sold_entry)
 	)
-	select_entry(app, catalog, 0, "radish")
+	var starter_step := World.CHAPTER_ONE.first_crop_step(app.session.snapshot, app.session.own_id)
+	var seed := str(starter_step.get("seed", "radish")) if starter_step.get("id") == "buy_seed" else "radish"
+	select_entry(app, catalog, 0, seed)
+
+func focus_stall_offer(app) -> bool:
+	if not is_instance_valid(app.modal) or not app.modal.has_meta("shop_catalog"):return false
+	var offer:=app.modal.find_child("StallOffer",true,false) as Button
+	if offer==null:return false
+	if offer.is_visible_in_tree() and not offer.disabled:
+		offer.grab_focus()
+		var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+		if scroll!=null:scroll.ensure_control_visible(offer)
+	return true
 
 func trade_book(app,history:bool=false,back:Callable=Callable()) -> void:
 	var snapshot:Dictionary=app.session.snapshot

@@ -109,17 +109,54 @@ def new_tree(output):
             raise
 
 
-def identity_matches(path, world_id, roster):
+WORLD_LOAD_ORDER = ("world.json", "world.json.bak.staged", "world.json.bak")
+
+
+def roster_characters(roster):
+    """Read the account-to-character mapping from a Godot membership file."""
+    if not isinstance(roster, dict):
+        raise ValueError("Roster is not a JSON object")
+    version = roster.get("version")
+    if type(version) not in (int, float) or version not in (1, 2):
+        raise ValueError("Unsupported or missing roster version")
+    revision = roster.get("revision", 0 if version == 1 else None)
+    if (type(revision) not in (int, float) or not 0 <= revision <= 9007199254740990
+            or int(revision) != revision):
+        raise ValueError("Missing or invalid roster revision")
+    owner = roster.get("owner")
+    if not isinstance(owner, str) or not owner:
+        raise ValueError("Roster owner is missing or invalid")
+    members = roster.get("members")
+    if not isinstance(members, dict) or not 1 <= len(members) <= 8 or owner not in members:
+        raise ValueError("Roster member mapping is missing or invalid")
+    founder = roster.get("bootstrap_owner", owner)
+    if not isinstance(founder, str) or founder not in members:
+        raise ValueError("Roster bootstrap account is missing or invalid")
+    mapping = {}
+    for account, member in members.items():
+        if not account.strip() or len(account) > 128 or not isinstance(member, dict):
+            raise ValueError("Roster contains an invalid member")
+        character = member.get("character")
+        if not isinstance(character, str) or not character.strip() or len(character) > 64:
+            raise ValueError("Roster mapping contains an invalid character ID")
+        mapping[account] = character
+    if len(mapping) != len(set(mapping.values())):
+        raise ValueError("Roster has duplicate character assignments")
+    return mapping, int(revision)
+
+
+def identity_matches(path, world_id, accounts, revision):
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
             raise ValueError("Identity database failed the integrity check")
         if not db.execute("SELECT 1 FROM servers WHERE world=?", (world_id,)).fetchone():
             raise ValueError("Identity database has no server with the requested world ID")
-        if not db.execute("SELECT 1 FROM accounts WHERE id=?", (roster.get("owner"),)).fetchone():
-            raise ValueError("Island owner is missing from the identity database")
+        for acct in accounts:
+            if not db.execute("SELECT 1 FROM accounts WHERE id=?", (acct,)).fetchone():
+                raise ValueError("A roster account is missing from the identity database")
         tables = db.execute("SELECT name FROM sqlite_master WHERE name='directory'").fetchone()
         published = db.execute("SELECT revision FROM directory WHERE world=?", (world_id,)).fetchone() if tables else None
-        if published and published[0] > roster.get("revision", 0):
+        if published and published[0] > revision:
             raise ValueError("The identity directory is newer than the roster")
 
 
@@ -149,21 +186,29 @@ def verify(tree):
     for name, expected in files.items():
         if digest(tree / name) != expected:
             raise ValueError(f"Checksum mismatch: {name}")
-    states = 0
-    for name in set(files) & {f"world/{name}" for name in WORLD_GENERATIONS}:
+    players = None
+    for generation in WORLD_LOAD_ORDER:
+        name = f"world/{generation}"
+        if name not in files:
+            continue
         try:
             state = json.loads((tree / name).read_bytes())
         except (ValueError, UnicodeError):
             continue
-        states += int(isinstance(state, dict) and isinstance(state.get("players"), dict))
-    if not states:
+        if isinstance(state, dict) and isinstance(state.get("players"), dict):
+            players = state["players"]
+            break
+    if players is None:
         raise ValueError("Backup has no readable world generation")
     if world_only:
         return meta
     roster = json.loads((tree / "world/members.json").read_bytes())
-    if not isinstance(roster, dict):
-        raise ValueError("Invalid roster")
-    identity_matches(tree / "identity/identity.sqlite", meta["world_id"], roster)
+    characters, revision = roster_characters(roster)
+    # A newly provisioned founder may never have joined an otherwise empty world.
+    if players or len(characters) > 1:
+        if any(not isinstance(players.get(character), dict) for character in characters.values()):
+            raise ValueError("The selected world generation is missing a roster character")
+    identity_matches(tree / "identity/identity.sqlite", meta["world_id"], characters, revision)
     return meta
 
 
@@ -173,6 +218,31 @@ def world_sources(folder):
         raise ValueError("Pending admission journal: replay it at the original location first")
     return {name: digest(folder / name) for name in WORLD_FILES
             if (folder / name).exists() or (folder / name).is_symlink()}
+
+
+def archived_save_versions(staging, checksums):
+    """Informational only: per-generation save "version" read from the archived copies.
+
+    Bytes come from the backup copy and are accepted only when their sha256 equals the
+    checksum recorded for that file, so the value describes exactly what the manifest
+    protects, never the mutable live source. Anything unreadable, malformed, absent or
+    not a plain JSON integer (bool, float, string) is recorded as null.
+    """
+    versions = {}
+    for name, checksum in checksums.items():
+        if name not in WORLD_GENERATIONS:
+            continue
+        version = None
+        try:
+            data = (staging / "world" / name).read_bytes()
+            if hashlib.sha256(data).hexdigest() == checksum:
+                state = json.loads(data)
+                value = state.get("version") if isinstance(state, dict) else None
+                version = value if type(value) is int else None
+        except (OSError, ValueError, UnicodeError, RecursionError):
+            version = None
+        versions[f"world/{name}"] = version
+    return versions
 
 
 def _export_authenticated(folder, database, world_id, output):
@@ -193,7 +263,8 @@ def _export_authenticated(folder, database, world_id, output):
             raise ValueError("World files changed while exporting")
         files = {f"world/{name}": checksum for name, checksum in before.items()}
         files["identity/identity.sqlite"] = digest(target)
-        meta = {"format": 1, "world_id": world_id, "created_at": datetime.now(timezone.utc).isoformat(), "sha256": files}
+        meta = {"format": 1, "world_id": world_id, "created_at": datetime.now(timezone.utc).isoformat(),
+            "save_versions": archived_save_versions(staging, before), "sha256": files}
         with open(staging / MANIFEST, "x", encoding="utf-8", opener=private_file) as stream:
             json.dump(meta, stream, indent=2)
         verify(staging)
@@ -223,6 +294,7 @@ def export_world(folder, world_id, output):
                 raise ValueError("World files changed while exporting")
             meta = {"format": 2, "mode": "world-only", "world_id": world_id,
                     "created_at": datetime.now(timezone.utc).isoformat(),
+                    "save_versions": archived_save_versions(staging, before),
                     "sha256": {f"world/{name}": checksum for name, checksum in before.items()}}
             with open(staging / MANIFEST, "x", encoding="utf-8", opener=private_file) as stream:
                 json.dump(meta, stream, indent=2)

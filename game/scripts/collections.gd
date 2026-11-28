@@ -29,15 +29,83 @@ const SHORE_FINDS:={
 	"seaweed":{"name":"海苔","hint":"沿南岸棧道往東，到岸邊採集。"},
 }
 const STORY_OBJECTS:={"gold_sample":"金工收藏樣本"}
+const FESTIVAL_STORIES := {
+	"donggang_model_boat":{"name":"東港木造小船","place":"東港・港邊船匠夜","record":"donggang_shipwright","field":"cards"},
+	"wangan_harbor_stamp":{"name":"風鈴港口郵票","place":"望安・風鈴漂流郵局","record":"wangan_drift_post","field":"claims"},
+	"xinpu_persimmon_basket":{"name":"新埔小柿籃","place":"新埔・柿餅曬秋日","record":"xinpu_persimmon_day","field":"cards"},
+	"yuanli_rush_coaster":{"name":"苑裡藺草杯墊","place":"苗栗苑裡・灣麗編席日","record":"yuanli_weaving_day","field":"cards"},
+	"magong_harbor_lamp":{"name":"港灣小燈","place":"澎湖・馬公港邊","record":"magong_fireworks","field":"keepsake"},
+	"chishang_rice_basket":{"name":"池上稻米籃","place":"臺東・池上稻浪共餐","record":"chishang_rice_feast","field":"claimed"},
+	"sanyi_window_plaque":{"name":"三義木紋窗牌","place":"苗栗三義・木紋工坊日","record":"sanyi_wood_grain_day","field":"made"},
+	"fucheng_qixi_blessing":{"name":"府城七夕小祝福","place":"臺南府城・七夕祝福小街","record":"fucheng_qixi_day","field":"kept"},
+	"pinglin_tea_mat":{"name":"坪林茶席桌墊","place":"坪林・冬茶席","record":"pinglin_winter_tea","field":"claimed"},
+	"xingang_ceramic_plaque":{"name":"新港彩陶牌","place":"新港・陶彩日","record":"xingang_tile_day","field":"claimed"},
+	"qigu_bird_plaque":{"name":"七股候鳥木牌","place":"七股・候鳥日","record":"qigu_bird_day","field":"claimed"},
+	"wangan_star_chart":{"name":"望安手繪星圖","place":"望安・七夕星圖夜","record":"wangan_star_night","field":"claimed"},
+	"lanyang_sluice_model":{"name":"木製水閘模型","place":"宜蘭・春圳開水日","record":"lanyang_canal_day","field":"awarded"},
+	"huazhai_keepsake_lantern":{"name":"花宅小燈","place":"望安・元宵花宅燈路","record":"huazhai_festival","field":"claimed"},
+	"dragon_boat_model":{"name":"端午木船模型","place":"宜蘭・端午龍舟","record":"dragon_boat_festival","field":"claimed"},
+	"pomelo_platter":{"name":"文旦果盤","place":"望安・中秋柚香月宴","record":"moon_supper","field":"claimed"},
+	"solstice_pattern_bowl":{"name":"花紋湯碗","place":"望安・冬至紅白圓仔日","record":"winter_solstice","field":"claimed"},
+	"salt_mirror_tray":{"name":"鏡面鹽盤","place":"北門・鹽田鏡夜","record":"salt_mirror_night","field":"claimed"},
+	"rail_desk_lamp":{"name":"桌上礦燈","place":"金瓜石・山城礦燈夜","record":"mine_lantern_night","field":"claimed"},
+	"two_tone_tea_cup":{"name":"雙色茶杯","place":"貓空・茶器旅行展","record":"tea_travel_exhibit","field":"claimed"},
+	"flower_cart_mini":{"name":"換花小推車","place":"田尾・花車散步日","record":"flower_parade","field":"claimed"},
+	"weir_scene_tray":{"name":"小石滬景盤","place":"吉貝・退潮巡滬日","record":"jibei_weir_day","field":"claimed"},
+	"dongshi_shell_pendant":{"name":"東石蚵殼吊飾","place":"東石・蚵棚日","record":"dongshi_oyster_day","field":"claimed"},
+	"pingxi_wish_lamp":{"name":"十分紙燈","place":"平溪・山城寄願夜","record":"pingxi_wish_night","field":"cards","personal":true},
+	"nanliao_kite_charm":{"name":"南寮魚風箏掛飾","place":"南寮・海風風箏日","record":"nanliao_kite_day","field":"history","personal":true},
+	"nanliao_fish_lantern":{"name":"南寮暮潮魚燈","place":"南寮・暮潮釣會","record":"nanliao_tide_fair","field":"claimed","personal":true},
+}
 const ResidentGoals=preload("res://scripts/resident_goals.gd")
 const DISPLAY_CAP:=6
 const GALLERY_ACTIONS:=["collection_donate","collection_display","collection_unshow"]
+const VIEW_ACTION := "collection_view"
+const SEEN_FIELD := "collection_seen"
 
 static func story_item(item:String)->bool:
-	return STORY_OBJECTS.has(item) or ResidentGoals.is_keepsake_item(item)
+	return STORY_OBJECTS.has(item) or FESTIVAL_STORIES.has(item) or ResidentGoals.is_keepsake_item(item)
 
 static func kept_story_item(item:String,player:Dictionary)->bool:
+	if FESTIVAL_STORIES.has(item):
+		return player.get("collection_acquired",{}).has(item)
 	return ResidentGoals.is_keepsake_item(item) and ResidentGoals.keepsake_claimed(player,item.trim_suffix(ResidentGoals.KIT_SUFFIX))
+
+## Older saves did not track these acquisitions. Both a validated award
+## record and a placed, owned copy can establish that the player earned it.
+static func restore_festival_acquisitions(state: Dictionary) -> void:
+	var players: Dictionary = state.players
+	for actor: String in players:
+		var player: Dictionary = players[actor]
+		var acquired: Dictionary = player.get("collection_acquired",{})
+		for item: String in FESTIVAL_STORIES:
+			if acquired.has(item):
+				continue
+			var source: Dictionary = FESTIVAL_STORIES[item]
+			var awarded: bool
+			if source.get("personal",false):
+				var entry:Variant=player.get(source.record,{}).get(source.field,[])
+				awarded=(entry is bool and entry) or ((entry is Array or entry is Dictionary) and not entry.is_empty())
+			else:
+				var record: Variant = state.get(source.record)
+				var claims: Variant = record.get(source.field,[]) if record is Dictionary else []
+				awarded = (claims is Array or claims is Dictionary) and claims.has(actor)
+			if awarded or int(player.inventory.get(item,0)) > 0:
+				acquired[item] = true
+		if not acquired.is_empty():
+			player.collection_acquired = acquired
+	_restore_placed_festival_items(state.objects,players)
+	for layer: Dictionary in state.regions.values():
+		_restore_placed_festival_items(layer.objects,players)
+
+static func _restore_placed_festival_items(objects: Dictionary, players: Dictionary) -> void:
+	for piece: Dictionary in objects.values():
+		var item := str(piece.type)
+		var actor := str(piece.get("owner",""))
+		if FESTIVAL_STORIES.has(item) and players.has(actor):
+			var acquired: Dictionary = players[actor].get("collection_acquired",{})
+			acquired[item] = true
+			players[actor].collection_acquired = acquired
 
 static func story_catalog()->Dictionary:
 	var catalog:=STORY_OBJECTS.duplicate()
@@ -52,7 +120,7 @@ static func gallery_valid(player:Dictionary,crops:Dictionary,recipes:Dictionary)
 	var donations:Variant=player.get("collection_donations",{})
 	var display:Variant=player.get("collection_display",[])
 	if not donations is Dictionary or not display is Array or display.size()>DISPLAY_CAP:return false
-	for record:Variant in [donations,player.get("collection_acquired",{})]:
+	for record:Variant in [donations,player.get("collection_acquired",{}),player.get(SEEN_FIELD,{})]:
 		if not record is Dictionary:return false
 		for item in record:
 			if not item is String or not gallery_item(item,crops,recipes) or not record[item] is bool or not record[item]:return false

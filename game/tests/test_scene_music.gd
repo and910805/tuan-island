@@ -38,6 +38,9 @@ func run() -> void:
 	for scene:String in Music.MILESTONE_TRACKS:
 		var cue:=load("res://assets/music/%s.ogg"%scene) as AudioStreamOggVorbis
 		expect(cue!=null and cue.get_length()>7.0 and cue.get_length()<13.0,"Short musical cue for "+scene)
+	var harvest_path := "res://assets/music/%s.ogg" % Music.HARVEST_SHOW_TRACK
+	var harvest_stream := load(harvest_path) as AudioStreamOggVorbis
+	expect(harvest_stream != null and harvest_stream.get_length() >= 40.0 and harvest_stream.get_length() <= 65.0, "Harvest exhibit uses a 40–65 second Vorbis track")
 	var unfinished:={"region_id":"home"}
 	for entry:Array in [[{"board":true},"story_bridge"],[{"picnic":true},"story_picnic"],
 		[{"public_kitchen":{"opened":true}},"story_kitchen"],[{"mine_depths":{"hoist":true}},"story_hoist"],
@@ -55,11 +58,73 @@ func run() -> void:
 	expect(Music.track_for("home",359.0)=="home_night" and Music.track_for("home",360.0)=="home","Home changes at 06:00")
 	expect(Music.track_for("home",1139.0)=="home" and Music.track_for("home",1140.0)=="home_night","Home changes at 19:00")
 	expect(Music.track_for("mine_12",1140.0)=="mine_12","Below ground does not follow daylight")
+	var sanyi := Music.SanyiDay
+	var sanyi_guest := {"x":33.5,"y":27.5}
+	expect(Music.track_for(sanyi.REGION,600.0)==sanyi.REGION,"Sanyi has its own daily track")
+	expect(Music.local_track({sanyi.VIEW_KEY:{"phase":"open"}},sanyi.REGION,sanyi_guest)==sanyi.KEY,"Sanyi changes to the workshop-day score")
+	expect(Music.local_track({sanyi.VIEW_KEY:{"phase":"catchup"}},sanyi.REGION,sanyi_guest).is_empty(),"Sanyi restores its daily score at the catch-up session")
+	var yuanli := World.YUANLI_DAY
+	var yuanli_player := {"x":45.5,"y":27.5}
+	expect(Music.track_for(yuanli.REGION,600.0)==yuanli.REGION,"Yuanli has its own daily track")
+	expect(Music.local_track({yuanli.VIEW_KEY:{"phase":"open"}},yuanli.REGION,yuanli_player)==yuanli.KEY,"Yuanli switches to the weaving-day score")
+	expect(Music.local_track({yuanli.VIEW_KEY:{"phase":"replay"}},yuanli.REGION,yuanli_player).is_empty(),"The usual Yuanli track resumes on the replay day")
+	for name: String in [yuanli.REGION,yuanli.KEY]:
+		var score := load("res://assets/music/%s.ogg"%name) as AudioStreamOggVorbis
+		expect(score!=null and score.get_length()>30.0,"Yuanli score %s is playable"%name)
+	for name: String in ["haikou","haikou_wind_night"]:
+		var score := load("res://assets/music/%s.ogg"%name) as AudioStreamOggVorbis
+		expect(score!=null and score.get_length()>30.0,"Haikou score %s is playable"%name)
+	for cue: String in Audio.HAIKOU_CUES:
+		var wave:=Audio.make_cue(cue)
+		expect(wave.data.size()>0 and absf(wave.get_length()-float(Audio.HAIKOU_CUES[cue]))<=1.0/Audio.RATE,"Haikou action %s has a full-length cue"%cue)
+	var wood_phrase:=Audio.haikou_pattern(["long","mid","short"],"wood")
+	var shell_phrase:=Audio.haikou_pattern(["long","mid","short"],"shell")
+	var winter_phrase:=Audio.haikou_pattern(["short","short","long"],"wood")
+	expect(wood_phrase!=null and shell_phrase!=null and winter_phrase!=null,"Haikou can render both seasonal patterns and material types")
+	if wood_phrase!=null and shell_phrase!=null and winter_phrase!=null:
+		expect(wood_phrase.data!=shell_phrase.data and wood_phrase.data!=winter_phrase.data,"Changing lengths or material changes the music")
+	expect(Audio.haikou_pattern(["long","extra","short"],"wood")==null,"An invalid piece cannot generate an audio stream")
 
 	expect(Music.home_zone({},Vector2(25.5,28.5))=="home_forest","West woods have their own theme")
 	expect(Music.home_zone({},Vector2(53.5,37.5))=="home_river","The fishing-meet shore is in the river zone")
 	expect(Music.home_zone({},Vector2(47.5,30.5))=="home_coast","The ferry pier is in the coastal zone")
 	expect(Music.home_zone({},World.WANGAN_COAST.FERRY_LANDING)=="home_coast","A new player hears the harbor theme on the ferry landing")
+	var chime_day:=float(World.WANGAN_CHIME_FAIR.OPEN_FIRST)*World.WEATHER.DAY_SECONDS
+	var chime_cell:=Vector2(World.WANGAN_CHIME_CELL)+Vector2(0.5,0.5)
+	var fair_visitor:={"x":chime_cell.x,"y":chime_cell.y}
+	expect(Music.local_track({"picnic":true,"time":chime_day+540},"home",fair_visitor)==Music.CHIME_FAIR_TRACK,"The open chime fair has its own dock music")
+	expect(Music.local_track({"picnic":true,"time":chime_day+1320},"home",fair_visitor)!=Music.CHIME_FAIR_TRACK,"The dock returns to its normal theme at closing")
+	var harvest_day := float(World.WANGAN_HARVEST_SHOW.OPEN_FIRST) * World.WEATHER.DAY_SECONDS
+	var harvest_center := Vector2(World.WANGAN_HARVEST_CELL) + Vector2(0.5, 0.5)
+	var harvest_open := {"time":harvest_day + World.WANGAN_HARVEST_SHOW.OPEN_MINUTE,"picnic":true}
+	var harvest_visitor := {"x":harvest_center.x,"y":harvest_center.y}
+	expect(Music.local_track(harvest_open,"home",harvest_visitor)==Music.HARVEST_SHOW_TRACK,"The harvest show begins playing at 08:00 without requiring an exhibit")
+	expect(Music.harvest_show_track(harvest_open,"home",harvest_center + Vector2(Music.HARVEST_SHOW_RADIUS, 0))==Music.HARVEST_SHOW_TRACK,"The harvest show includes the zone edge")
+	expect(Music.harvest_show_track(harvest_open,"home",harvest_center + Vector2(Music.HARVEST_SHOW_RADIUS + 0.1, 0)).is_empty(),"Walking away from the exhibit restores local music")
+	for minute: float in [479.99,1200.0,1440.0]:
+		var quiet := {"time":harvest_day + minute,"picnic":true}
+		expect(Music.harvest_show_track(quiet,"home",harvest_center).is_empty(),"Preparation, closing, and replay use normal music")
+	expect(Music.harvest_show_track({"time":harvest_open.time,"picnic":false},"home",harvest_center).is_empty(),"No music before unlocking the venue")
+	expect(Music.harvest_show_track(harvest_open,"lanyang",harvest_center).is_empty(),"The harvest theme cannot play outside Wangan")
+	var moved_venue := harvest_open.duplicate()
+	moved_venue.objects = {World.key(World.WANGAN_HARVEST_CELL): {"kind":"chest"}}
+	var alternate := Vector2(World.HUAZHAI.BOARD) + Vector2(0.5, 0.5)
+	var toward_board := (alternate - harvest_center).normalized() * (Music.HARVEST_SHOW_RADIUS - 0.5)
+	expect(Music.harvest_show_track(moved_venue,"home",alternate+toward_board)==Music.HARVEST_SHOW_TRACK and Music.harvest_show_track(harvest_open,"home",alternate+toward_board).is_empty(),"A blocked table moves the music to the bulletin-board venue")
+	var roofed_harvest := harvest_open.duplicate()
+	roofed_harvest.roofs = {World.key(World.WANGAN_HARVEST_CELL): {"type":"roof"}}
+	expect(Music.local_track(roofed_harvest,"home",harvest_visitor)=="house_interior","Indoor music takes precedence over the harvest show")
+	var at_sea := harvest_visitor.duplicate()
+	at_sea.at_sea = true
+	expect(Music.local_track(harvest_open,"home",at_sea)=="island_voyage","The ferry keeps its own music")
+	var market_day:=float(World.DADAOCHENG_NEW_YEAR.OPEN_FIRST)*World.WEATHER.DAY_SECONDS
+	var market_visitor:={"x":30.5,"y":26.5}
+	expect(Music.local_track({"picnic":true,"time":market_day+1020.0},"dadaocheng",market_visitor)==World.DADAOCHENG_NEW_YEAR.KEY,"The market has its own theme during opening hours")
+	expect(Music.local_track({"picnic":true,"time":market_day+1320.0},"dadaocheng",market_visitor)!=World.DADAOCHENG_NEW_YEAR.KEY,"Closing returns to the street's normal music")
+	var harbor_visitor:={"x":22.5,"y":24.5}
+	var oyster_view:=World.DONGSHI_OYSTER.VIEW_KEY
+	expect(Music.local_track({oyster_view:{"phase":"open"}},"dongshi",harbor_visitor)==World.DONGSHI_OYSTER.KEY,"Oyster festival has its own harbor music")
+	expect(Music.local_track({oyster_view:{"phase":"closed"}},"dongshi",harbor_visitor).is_empty(),"After closing the harbor returns to its regular theme")
 	var court_center:=Vector2(World.WANGAN_MEMORY.COURT_SIGN)+Vector2(0.5,0.5)
 	expect(Music.home_zone({},court_center)==Music.COURTYARD_TRACK,"The open courtyard has its own theme")
 	var occupied_court:={"ground":{World.key(World.WANGAN_MEMORY.COURT_SIGN):{"type":"floor"}}}
@@ -85,6 +150,176 @@ func run() -> void:
 	expect(Audio.machine_profile({"type":"small_smelter","processing":{"active":{"finish":110.0}}},100.0)=="furnace","An active smelter uses the furnace loop")
 	expect(Audio.machine_profile({"type":"mill","auto_enabled":true,"items":{"flour":3}},100.0).is_empty(),"An enabled but idle mill is silent")
 
+	var festival_path:="res://assets/music/%s.ogg"%Music.HUAZHAI_TRACK
+	var festival_stream:=load(festival_path) as AudioStreamOggVorbis
+	expect(Music.HUAZHAI_TRACK=="home_huazhai" and ResourceLoader.exists(festival_path) and FileAccess.file_exists(festival_path),"The lantern festival recording exists")
+	expect(festival_stream!=null and festival_stream.get_length()>40.0 and festival_stream.get_length()<80.0,"The festival recording is a full-length Ogg theme")
+	if festival_stream!=null:
+		festival_stream.loop=Music.HUAZHAI_TRACK not in Music.MILESTONE_TRACKS # same rule as set_scene
+		expect(festival_stream.loop and Music.HUAZHAI_TRACK in Music.ZONE_TRACKS,"The festival theme loops and fades like a zone theme")
+	var Fest=Music.Huazhai
+	var day:float=Fest.Weather.DAY_SECONDS
+	var year:int=2
+	var fest_time:=func(offset_day:int,seconds:float) -> float:return float((year-1)*Fest.YEAR_DAYS+offset_day)*day+seconds
+	var open_time:float=fest_time.call(Fest.FEST_DAY,Fest.OPEN_START+60.0)
+	var inside:=Vector2(40.5,30.5)
+	var outside:=Vector2(31.5,30.5)
+	var picnic_open:={"region_id":"home","picnic":true,"time":open_time}
+	var at_inside:={"x":inside.x,"y":inside.y}
+	expect(Music.local_track(picnic_open,"home",at_inside)==Music.HUAZHAI_TRACK,"Open festival night inside the venue plays the festival theme")
+	expect(Music.local_track(picnic_open,"home",{"x":Music.HUAZHAI_VENUE.position.x,"y":Music.HUAZHAI_VENUE.position.y})==Music.HUAZHAI_TRACK,"The venue's near corner counts as inside")
+	expect(Music.local_track(picnic_open,"home",{"x":outside.x,"y":outside.y})!=Music.HUAZHAI_TRACK,"Outside the venue keeps the normal routing")
+	expect(Music.local_track(picnic_open,"home",{"x":Music.HUAZHAI_VENUE.end.x,"y":inside.y})!=Music.HUAZHAI_TRACK,"The venue's far edge is outside")
+	var no_picnic:=picnic_open.duplicate()
+	no_picnic.erase("picnic")
+	expect(Music.local_track(no_picnic,"home",at_inside)!=Music.HUAZHAI_TRACK,"Before the picnic the festival theme stays off")
+	for moment:Array in [[Fest.FEST_DAY,Fest.OPEN_START-1.0],[Fest.PREP_DAY,Fest.OPEN_START+60.0],[Fest.FEST_DAY,Fest.OPEN_END],[Fest.FEST_DAY,Fest.OPEN_END+60.0],[0,600.0]]:
+		var closed:=picnic_open.duplicate()
+		closed.time=fest_time.call(moment[0],moment[1])
+		expect(Music.local_track(closed,"home",at_inside)!=Music.HUAZHAI_TRACK,"Outside opening hours no festival theme: %s"%str(moment))
+	var replay_time:float=fest_time.call(Fest.REPLAY_DAY,600.0)
+	var replay:={"region_id":"home","picnic":true,"time":replay_time}
+	expect(Music.local_track(replay,"home",at_inside)!=Music.HUAZHAI_TRACK,"A replay day without joining plays normal music")
+	replay[Fest.VIEW_KEY]={"joined":true,"year":year,"lit":[1],"claimed":false}
+	expect(Music.local_track(replay,"home",at_inside)==Music.HUAZHAI_TRACK,"A joined, unfinished replay plays the festival theme any hour")
+	expect(Music.local_track(replay,"home",{"x":outside.x,"y":outside.y})!=Music.HUAZHAI_TRACK,"The replay theme also stops outside the venue")
+	replay[Fest.VIEW_KEY]={"joined":true,"year":year,"lit":[1,2,3],"claimed":true,"finished":true}
+	expect(Music.local_track(replay,"home",at_inside)!=Music.HUAZHAI_TRACK,"A finished replay stops the festival theme")
+	replay[Fest.VIEW_KEY]={"joined":true,"year":year,"lit":[1,2,3],"claimed":false,"finished":false}
+	expect(Music.local_track(replay,"home",at_inside)==Music.HUAZHAI_TRACK,"Three lamps without this year's finale is not finished")
+	# Cross-year: last year's lifetime keepsake claim does not finish this year's edition.
+	replay[Fest.VIEW_KEY]={"joined":true,"year":year,"lit":[],"claimed":true,"finished":false}
+	expect(Music.local_track(replay,"home",at_inside)==Music.HUAZHAI_TRACK,"A past keepsake claimant replaying this year still hears the theme until this year's finale")
+	replay[Fest.VIEW_KEY]={"joined":true,"year":year,"lit":[],"claimed":false,"finished":true}
+	expect(Music.local_track(replay,"home",at_inside)!=Music.HUAZHAI_TRACK,"This year's finale ends the personal venue even with lamps unlit")
+	# After 23:00 on the festival night (before the replay days) a joined, unfinished player keeps the venue.
+	var late:={"region_id":"home","picnic":true,"time":fest_time.call(Fest.FEST_DAY,Fest.OPEN_END+60.0),Fest.VIEW_KEY:{"joined":true,"year":year,"lit":[1],"claimed":false,"finished":false}}
+	expect(Music.local_track(late,"home",at_inside)==Music.HUAZHAI_TRACK,"A joined, unfinished player keeps the theme after 23:00")
+	late[Fest.VIEW_KEY]={"joined":false,"year":year,"lit":[1],"claimed":false,"finished":false}
+	expect(Music.local_track(late,"home",at_inside)!=Music.HUAZHAI_TRACK,"An unjoined player hears normal music after 23:00")
+	# Music, venue art and the World stall share one rule.
+	for probe:Dictionary in [picnic_open,replay,late,no_picnic]:
+		expect(Music.huazhai_live(probe)==(Fest.venue_phase(probe)=="open"),"Music follows Festival.venue_phase")
+	replay[Fest.VIEW_KEY]={"joined":false,"year":year,"lit":[],"claimed":false}
+	expect(Music.local_track(replay,"home",at_inside)!=Music.HUAZHAI_TRACK,"An unjoined replay plays normal music")
+	replay[Fest.VIEW_KEY]={"joined":true,"year":year-1,"lit":[1],"claimed":false}
+	expect(Music.local_track(replay,"home",at_inside)!=Music.HUAZHAI_TRACK,"Last year's membership does not count")
+	var roofed:=picnic_open.duplicate(true)
+	roofed.roofs={"40,30":{"type":"roof"}}
+	expect(Music.local_track(roofed,"home",at_inside)=="house_interior","Indoors inside the venue keeps the house theme")
+	expect(Music.local_track(picnic_open,"home",{"x":inside.x,"y":inside.y,"at_sea":true})=="island_voyage","At sea still wins")
+	expect(Music.local_track(picnic_open,"lanyang",at_inside)!=Music.HUAZHAI_TRACK and Music.huazhai_track(picnic_open,"lanyang",inside).is_empty(),"Other regions never play the festival theme")
+	var night_open:=picnic_open.duplicate()
+	expect(Music.track_for("home",open_time)=="home_night" and Music.local_track(night_open,"home",at_inside)==Music.HUAZHAI_TRACK,"The festival theme outranks the home night track inside the venue")
+	# --- Yilan dragon-boat day (own recording; pure rules from the client summary) ---
+	var boat_path:="res://assets/music/%s.ogg"%Music.DRAGON_BOAT_TRACK
+	var boat_stream:=load(boat_path) as AudioStreamOggVorbis
+	expect(Music.DRAGON_BOAT_TRACK=="lanyang_dragon_boat" and ResourceLoader.exists(boat_path) and FileAccess.file_exists(boat_path),"The dragon-boat recording exists")
+	expect(boat_stream!=null and boat_stream.get_length()>40.0 and boat_stream.get_length()<80.0,"The dragon-boat recording is a full-length Ogg loop")
+	if boat_stream!=null:
+		boat_stream.loop=Music.DRAGON_BOAT_TRACK not in Music.MILESTONE_TRACKS # same rule as set_scene
+		expect(boat_stream.loop and Music.DRAGON_BOAT_TRACK in Music.ZONE_TRACKS,"The dragon-boat theme loops and fades like a zone theme")
+		expect(FileAccess.get_sha256(boat_path)!=FileAccess.get_sha256("res://assets/music/lanyang.ogg") and FileAccess.get_sha256(boat_path)!=FileAccess.get_sha256("res://assets/music/home_huazhai.ogg"),"The dragon-boat theme is its own recording")
+	var Boat=Music.DragonBoat
+	var boat_at:=func(offset_day:int,seconds:float) -> float:return float((year-1)*Boat.YEAR_DAYS+offset_day)*day+seconds
+	var board:=Vector2(Boat.DOCK)+Vector2(0.5,0.5)
+	var near_board:={"x":board.x+2.0,"y":board.y}
+	var far_board:={"x":board.x+Music.DRAGON_BOAT_RADIUS+2.0,"y":board.y}
+	var boat_open:={"region_id":"lanyang","picnic":true,"time":boat_at.call(Boat.OPEN_FIRST,600.0)}
+	expect(Music.local_track(boat_open,"lanyang",near_board)==Music.DRAGON_BOAT_TRACK,"Public race day near the board plays the dragon-boat theme")
+	for open_day:int in [Boat.OPEN_FIRST,Boat.OPEN_LAST]:
+		for seconds:float in [0.0,600.0,1200.0,day-1.0]:
+			var open_probe:=boat_open.duplicate()
+			open_probe.time=boat_at.call(open_day,seconds)
+			expect(Music.local_track(open_probe,"lanyang",near_board)==Music.DRAGON_BOAT_TRACK,"Public days play at any hour: %d/%.0f"%[open_day,seconds])
+	expect(Music.local_track(boat_open,"lanyang",{"x":board.x,"y":board.y})==Music.DRAGON_BOAT_TRACK,"Standing on the board counts as near")
+	expect(Music.local_track(boat_open,"lanyang",{"x":board.x+Music.DRAGON_BOAT_RADIUS,"y":board.y})==Music.DRAGON_BOAT_TRACK,"The hearing radius edge is inside")
+	expect(Music.local_track(boat_open,"lanyang",far_board)!=Music.DRAGON_BOAT_TRACK,"Away from the board the normal Yilan music returns")
+	expect(Music.local_track(boat_open,"lanyang",{"x":NAN,"y":board.y})!=Music.DRAGON_BOAT_TRACK,"A non-finite position never plays it")
+	var boat_no_picnic:=boat_open.duplicate()
+	boat_no_picnic.erase("picnic")
+	expect(Music.local_track(boat_no_picnic,"lanyang",near_board)!=Music.DRAGON_BOAT_TRACK,"Before the ferry picnic the theme stays off")
+	boat_no_picnic.picnic="yes"
+	expect(Music.local_track(boat_no_picnic,"lanyang",near_board)!=Music.DRAGON_BOAT_TRACK,"Only a true picnic counts")
+	for other:String in ["home","beimen","jiufen","mine_3"]:
+		expect(Music.dragon_boat_track(boat_open,other,board).is_empty(),"Other regions never play it: "+other)
+	var boat_before:=boat_open.duplicate()
+	boat_before.time=boat_at.call(Boat.OPEN_FIRST-1,600.0)
+	expect(Music.local_track(boat_before,"lanyang",near_board)!=Music.DRAGON_BOAT_TRACK,"Before the opening day it stays silent")
+	var boat_replay:=boat_open.duplicate()
+	boat_replay.time=boat_at.call(Boat.OPEN_LAST+1,600.0)
+	expect(Music.local_track(boat_replay,"lanyang",near_board)!=Music.DRAGON_BOAT_TRACK,"A replay day with no view plays normal music")
+	boat_replay[Boat.VIEW_KEY]={"me":{"in_race":false,"touring":false,"qualified":true,"claimed":false}}
+	expect(Music.local_track(boat_replay,"lanyang",near_board)!=Music.DRAGON_BOAT_TRACK,"A replay day for a bystander stays normal")
+	boat_replay[Boat.VIEW_KEY]={"me":{"in_race":true,"touring":false}}
+	expect(Music.local_track(boat_replay,"lanyang",near_board)==Music.DRAGON_BOAT_TRACK,"A replay race plays for the paddler")
+	expect(Music.local_track(boat_replay,"lanyang",far_board)!=Music.DRAGON_BOAT_TRACK,"The replay theme also needs the board range")
+	boat_replay[Boat.VIEW_KEY]={"me":{"in_race":false,"touring":true}}
+	expect(Music.local_track(boat_replay,"lanyang",near_board)==Music.DRAGON_BOAT_TRACK,"A replay tour plays for the tourist")
+	boat_replay[Boat.VIEW_KEY]={"me":{"in_race":"true","touring":1}}
+	expect(Music.local_track(boat_replay,"lanyang",near_board)!=Music.DRAGON_BOAT_TRACK,"Only real booleans count for personal replay")
+	boat_replay[Boat.VIEW_KEY]="not a dictionary"
+	expect(Music.local_track(boat_replay,"lanyang",near_board)!=Music.DRAGON_BOAT_TRACK,"A malformed summary is silent, not a crash")
+	boat_replay[Boat.VIEW_KEY]={"me":"bad"}
+	expect(not Music.dragon_boat_live(boat_replay),"A malformed me block is silent")
+	# Another player's participation never leaks: only the summary of the listener is read.
+	boat_replay[Boat.VIEW_KEY]={"me":{"in_race":false,"touring":false},"race":{"active":true,"crew_count":5}}
+	expect(Music.local_track(boat_replay,"lanyang",near_board)!=Music.DRAGON_BOAT_TRACK,"Someone else's live race does not start a replay theme for me")
+	var boat_summary_only:={"region_id":"lanyang","picnic":true,Boat.VIEW_KEY:{"calendar":{"phase":"open"},"me":{}}}
+	expect(Music.local_track(boat_summary_only,"lanyang",near_board)==Music.DRAGON_BOAT_TRACK,"Without a clock the summary's own calendar decides")
+	boat_summary_only[Boat.VIEW_KEY]={"calendar":{"phase":"replay"},"me":{"touring":true}}
+	expect(Music.local_track(boat_summary_only,"lanyang",near_board)==Music.DRAGON_BOAT_TRACK,"A summary-only replay tour plays")
+	boat_summary_only[Boat.VIEW_KEY]={"calendar":{"phase":"upcoming"},"me":{"in_race":true,"touring":true}}
+	expect(Music.local_track(boat_summary_only,"lanyang",near_board)!=Music.DRAGON_BOAT_TRACK,"Before the season even a stale flag stays silent")
+	# The race day is a pure rule: Boat.calendar phase "open" is the only public case.
+	for d:int in range(0,Boat.YEAR_DAYS):
+		var probe:=boat_open.duplicate()
+		probe.time=boat_at.call(d,300.0)
+		expect(Music.dragon_boat_live(probe)==(Boat.calendar(float(probe.time)).phase=="open"),"Public days follow the dragon-boat calendar: day %d"%d)
+	# Routing: indoors, sea and the festival neighbour keep priority; leaving restores the base route.
+	var boat_roofed:=boat_open.duplicate(true)
+	boat_roofed.roofs={"%d,%d"%[floori(near_board.x),floori(near_board.y)]:{"type":"roof"}}
+	expect(Music.local_track(boat_roofed,"lanyang",near_board)=="house_interior","Indoors beats the dragon-boat theme")
+	expect(Music.local_track(boat_open,"lanyang",{"x":near_board.x,"y":near_board.y,"at_sea":true})=="island_voyage","At sea still wins")
+	expect(Music.local_track(boat_open,"lanyang",{})=="","No person, no zone theme")
+	var boat_target:=Music.local_track(boat_open,"lanyang",far_board)
+	expect(boat_target.is_empty() and Music.track_for("lanyang",float(boat_open.time))=="lanyang","Leaving restores the plain Yilan track")
+	# --- Mid-Autumn moon supper (chapter 19): routing only, from the listener's own summary ---
+	var supper_table:=Vector2i(39,30)
+	var supper_center:=Vector2(supper_table)+Vector2(0.5,0.5)
+	var supper_near:={"x":supper_center.x+2.0,"y":supper_center.y}
+	var supper_far:={"x":supper_center.x+Music.MOON_SUPPER_RADIUS+2.0,"y":supper_center.y}
+	var supper_open:={"region_id":"home","picnic":true,"community":{"table":"%d,%d"%[supper_table.x,supper_table.y]},
+		Music.MOON_SUPPER_VIEW:{"calendar":{"phase":"open"},"viewing":false}}
+	expect(Music.MOON_SUPPER_TRACK=="home_moon_supper" and Music.MOON_SUPPER_TRACK in Music.ZONE_TRACKS,"The moon supper theme fades like a zone theme")
+	expect(Music.local_track(supper_open,"home",supper_near)==Music.MOON_SUPPER_TRACK,"Public supper day near the table plays the moon supper theme")
+	expect(Music.local_track(supper_open,"home",supper_far)!=Music.MOON_SUPPER_TRACK,"Far from the table the normal home music returns")
+	expect(Music.local_track(supper_open,"home",{"x":supper_center.x+Music.MOON_SUPPER_RADIUS,"y":supper_center.y})==Music.MOON_SUPPER_TRACK,"The radius edge counts as near")
+	var supper_invite:=supper_open.duplicate(true)
+	supper_invite[Music.MOON_SUPPER_VIEW].calendar.phase="invite"
+	expect(Music.local_track(supper_invite,"home",supper_near)!=Music.MOON_SUPPER_TRACK,"Invite day is still silent")
+	var supper_replay:=supper_open.duplicate(true)
+	supper_replay[Music.MOON_SUPPER_VIEW].calendar.phase="replay"
+	expect(Music.local_track(supper_replay,"home",supper_near)!=Music.MOON_SUPPER_TRACK,"A replay day without viewing plays normal music")
+	supper_replay[Music.MOON_SUPPER_VIEW].viewing=true
+	expect(Music.local_track(supper_replay,"home",supper_near)==Music.MOON_SUPPER_TRACK,"A replay moonrise viewing plays the theme")
+	expect(Music.local_track(supper_replay,"home",supper_far)!=Music.MOON_SUPPER_TRACK,"The replay theme also needs the table range")
+	supper_replay[Music.MOON_SUPPER_VIEW].viewing="true"
+	expect(not Music.moon_supper_live(supper_replay),"Only a real boolean viewing flag counts")
+	var supper_no_picnic:=supper_open.duplicate(true)
+	supper_no_picnic.picnic=false
+	expect(Music.local_track(supper_no_picnic,"home",supper_near)!=Music.MOON_SUPPER_TRACK,"Before the picnic the theme stays off")
+	var supper_no_table:=supper_open.duplicate(true)
+	supper_no_table.community={}
+	expect(Music.local_track(supper_no_table,"home",supper_near)!=Music.MOON_SUPPER_TRACK,"No table cell, no theme")
+	expect(Music.moon_supper_track(supper_open,"lanyang",supper_center).is_empty(),"Other regions never play it")
+	expect(Music.moon_supper_track(supper_open,"home",Vector2(NAN,1.0)).is_empty(),"A non-finite position is silent")
+	supper_replay[Music.MOON_SUPPER_VIEW]="bad"
+	expect(not Music.moon_supper_live(supper_replay),"A malformed summary is silent")
+	var supper_roofed:=supper_open.duplicate(true)
+	supper_roofed.roofs={"%d,%d"%[floori(supper_near.x),floori(supper_near.y)]:{"type":"roof"}}
+	expect(Music.local_track(supper_roofed,"home",supper_near)=="house_interior","Indoors beats the moon supper theme")
+	expect(Music.local_track(supper_open,"home",{"x":supper_near.x,"y":supper_near.y,"at_sea":true})=="island_voyage","At sea still wins")
 	if DisplayServer.get_name()=="headless":
 		finish()
 		return
@@ -442,8 +677,7 @@ func run() -> void:
 	expect(world.state.livestock.has("cow"),"D07: the cow is adopted before the audio checks")
 	app.sound.stop_cues()
 	app.session.perform("livestock_feed",cow,"cow")
-	await create_timer(0.18).timeout
-	expect(app.sound.player.playing and app.sound.player.stream==app.sound.sounds.feed_trough,
+	expect(await wait_for_cue(app.sound,"feed_trough"),
 		"Confirmed feeding plays the trough cue through the action channel")
 	await create_timer(0.45).timeout
 	app.session.perform("livestock_pet",cow,"cow")
@@ -571,6 +805,33 @@ func run() -> void:
 	expect(mixer.scene_id==Music.Springs.REGION and mixer.current==outdoor_voice
 		and mixer.current.get_playback_position()>=outdoor_position and is_equal_approx(mixer.current.volume_db,outdoor_db),
 		"Quickly leaving the inn resumes the outdoor track without resetting its position or gain")
+	# Native route: enter Yilan on a public race day, walk off and back, then a replay day.
+	var native_guest:={"x":near_board.x,"y":near_board.y}
+	var native_boat:={"region_id":"lanyang","picnic":true,"time":boat_open.time,"players":{"visitor":native_guest}}
+	mixer.set_world(native_boat,"visitor")
+	expect(mixer.scene_id==Music.DRAGON_BOAT_TRACK and mixer.current.playing and mixer.current.stream.loop,"Arriving at the board on a race day plays the looping dragon-boat theme")
+	native_guest.x=far_board.x
+	mixer.set_world(native_boat,"visitor")
+	expect(mixer.pending_track=="lanyang" and mixer.scene_id==Music.DRAGON_BOAT_TRACK,"Walking off waits before restoring Yilan music")
+	mixer._process(Music.ZONE_DWELL_SECONDS)
+	expect(mixer.scene_id=="lanyang" and mixer.current.playing,"Leaving the board restores the Yilan theme")
+	native_guest.x=near_board.x
+	mixer.set_world(native_boat,"visitor")
+	mixer._process(Music.ZONE_DWELL_SECONDS)
+	expect(mixer.scene_id==Music.DRAGON_BOAT_TRACK,"Walking back to the board returns to the dragon-boat theme")
+	native_boat.time=boat_replay.time
+	native_boat[Boat.VIEW_KEY]={"me":{"in_race":false,"touring":false}}
+	mixer.set_world(native_boat,"visitor")
+	expect(mixer.pending_track=="lanyang","A replay day without joining restores the Yilan theme")
+	mixer._process(Music.ZONE_DWELL_SECONDS)
+	native_boat[Boat.VIEW_KEY]={"me":{"in_race":false,"touring":true}}
+	mixer.set_world(native_boat,"visitor")
+	mixer._process(Music.ZONE_DWELL_SECONDS)
+	expect(mixer.scene_id==Music.DRAGON_BOAT_TRACK,"A personal replay tour plays the dragon-boat theme")
+	native_boat[Boat.VIEW_KEY]={"me":{"in_race":false,"touring":false}}
+	mixer.set_world(native_boat,"visitor")
+	mixer._process(Music.ZONE_DWELL_SECONDS)
+	expect(mixer.scene_id=="lanyang","Finishing the personal replay restores the Yilan theme")
 	app.sound.close()
 	expect(not mixer.current.playing and not mixer.outgoing.playing,"Closing stops both music voices")
 	app.session.shutdown()

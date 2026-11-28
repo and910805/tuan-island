@@ -76,9 +76,9 @@ func sees(session:Session,keys:Array,owner_id:String) -> bool:
 	return owned(session.snapshot.get("crops",{}),keys,owner_id)==keys.size()
 
 ## One request, awaited. Returns {"answered","ok","message"}.
-func ask(session:Session,name:String,cell:Vector2i) -> Dictionary:
+func ask(session:Session,name:String,cell:Vector2i,extra:="") -> Dictionary:
 	var seen:int=notices[session].size()
-	session.perform(name,cell)
+	session.perform(name,cell,extra)
 	if not await wait_for(func():return notices[session].size()>seen):return {"answered":false,"ok":false,"message":""}
 	var reply:Dictionary=notices[session][seen]
 	return {"answered":true,"ok":bool(reply.ok),"message":String(reply.message)}
@@ -310,4 +310,35 @@ func run() -> void:
 	if not check(reply.answered and reply.ok and host_bag(FRIEND,"charcoal")==0 and owned(host.world.state.crops,block(g4),FRIEND)==9,"After the restart the friend tills with the surviving loan"+describe(reply)):return
 	if not check(await wait_for(func():return sees(grower2,block(g4),friend_id) and sees(friend2,block(g4),friend_id)),"Both clients see the friend's post-restart plots"):return
 	if not check(owned(host.world.state.crops,block(g1),GROWER)==9 and host.world.state.crops.size()==42,"No other plot changed owner (42 plots in total)"):return
+	if not await field_machine_journey(grower2,friend2,stand,loan,g1):return
 	finish(0)
+
+func field_machine_journey(grower:Session,friend:Session,stand:Vector2i,loan:Vector2i,field:Vector2i) -> bool:
+	var tracked:Dictionary=host.world.state.players[GROWER]
+	tracked.inventory.charcoal=2
+	tracked.inventory.radish_seed=1
+	host.world.state.players[FRIEND].inventory.charcoal=1
+	place(GROWER,stand)
+	for machine:String in ["seeder","harvester"]:
+		var reply:=await ask(grower,PublicTiller.FIELD_ACTION,loan,machine)
+		if not check(reply.ok and PublicTiller.borrowed(tracked,machine) and host_bag(GROWER,machine)==0,"WebSocket lends "+machine+" without adding an item"):return false
+	if not check(await wait_for(func():return PublicTiller.borrowed(own(grower),"seeder") and PublicTiller.borrowed(own(grower),"harvester")),"The borrower receives both flags"):return false
+	place(FRIEND,field)
+	var denied:=await ask(friend,"seed_area",field,"radish")
+	if not check(denied.answered and not denied.ok and not PublicTiller.borrowed(own(friend),"seeder"),"A second client cannot use the other client's loan"):return false
+	place(GROWER,field)
+	var seeded:=await ask(grower,"seed_area",field,"radish")
+	var plot_key:=World.key(field)
+	if not check(seeded.ok and host_bag(GROWER,"radish_seed")==0 and host_bag(GROWER,"charcoal")==1 and host.world.state.crops[plot_key].kind=="radish","The loaned seeder spends one seed and one charcoal"):return false
+	if not check((await ask(grower,"water",field)).ok,"The player waters their field"):return false
+	host.world.step(World.CROPS.radish.time,true)
+	place(FRIEND,stand)
+	if not check((await ask(friend,PublicTiller.FIELD_ACTION,loan,"harvester")).ok,"The second client obtains their own harvester loan"):return false
+	place(FRIEND,field)
+	denied=await ask(friend,"harvest_area",field)
+	if not check(denied.answered and not denied.ok and host_bag(FRIEND,"charcoal")==1 and host.world.state.crops[plot_key].kind=="radish","Borrowing doesn't grant rights to someone else's crop"):return false
+	var harvest:=await ask(grower,"harvest_area",field)
+	if not check(harvest.ok and host_bag(GROWER,"radish")==World.CROPS.radish.yield and host_bag(GROWER,"charcoal")==0,"The borrower harvests their own crop and pays once"):return false
+	return check(await saved_matches(func(state:Dictionary):
+		var saved:Dictionary=state.players[GROWER]
+		return PublicTiller.borrowed(saved,"seeder") and PublicTiller.borrowed(saved,"harvester") and PublicTiller.borrowed(state.players[FRIEND],"harvester") and int(saved.inventory.get("radish",0))==World.CROPS.radish.yield),"Both loans and the crop survive disk reload")

@@ -470,6 +470,9 @@ func scenario()->bool:
 	var after_tree:=[ints(alpha.bag()),ints(beta.bag())]
 
 	# 2. Same rock: beta lands one strike, then both race the second.
+	# Keep the gatherer outside pickup range to exercise expiry for the visitor.
+	var rock_staging:=Vector2(34.5,27.5)
+	expect(await walk([[alpha,[rock_staging]],[beta,[rock_staging]]]),"both start the rock race outside auto-pickup range")
 	hit=await act(beta,"pick",ROCK)
 	expect(hit.ok and hit.message=="採集 · 還需要 1 下","beta strike 1/2 on the rock (%s)"%hit.message)
 	await settle([alpha,beta])

@@ -102,7 +102,7 @@ func geometry_checks() -> void:
 		"no clear spot still returns the prompt instead of dropping it")
 
 func label_width(view, title: String, active: bool) -> float:
-	var width: float = ceilf(view.font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, view.world_label_font_size()).x/view.view_zoom()) + 8
+	var width: float = ceilf(view.nameplate_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, view.world_label_font_size()).x/view.view_zoom()) + 8
 	if active:
 		width += view.interaction_badge_width() + 3
 	return width
@@ -135,7 +135,7 @@ func view_checks() -> void:
 				view.focused_label = MILL_KEY
 				view.label_avoid_rects.clear()
 				view.label_text_scale=1.0 if side=="center" else 1.25
-				var height:float=ceilf(view.font.get_height(view.world_label_font_size())/zoom_value)+4
+				var height:float=ceilf(view.nameplate_font.get_height(view.world_label_font_size())/zoom_value)+4
 				var placements: Array = view.world_label_placements(viewport)
 				var by_id := {}
 				for entry in placements:

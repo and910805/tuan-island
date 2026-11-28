@@ -42,7 +42,7 @@ func run() -> void:
 	if status != OK:
 		finish(false)
 		return
-	var timeout := 80.0 if settings.mode in ["visit_guest","visit_other"] else (35.0 if settings.mode == "plot_live" else (16.0 if settings.mode == "logout" else 4.0))
+	var timeout := 80.0 if settings.mode in ["visit_guest","visit_other"] else (35.0 if settings.mode == "plot_live" else (16.0 if settings.mode in ["logout","restore_probe"] else 4.0))
 	await create_timer(timeout).timeout
 	finish(rejected and not entered if settings.mode in ["legacy", "denied"] else false)
 
@@ -84,6 +84,21 @@ func identity(info: Dictionary) -> void:
 				session.request_invite_rotation()
 		elif settings.mode == "reconnect":
 			finish(not info.can_manage and player.coins == 120 and info.members.size() == 2)
+		elif settings.mode=="restore_probe":
+			var chest:Dictionary=session.snapshot.get("objects",{}).get("40,40",{})
+			var crop:Dictionary=session.snapshot.get("crops",{}).get("37,34",{})
+			var personal_matches:bool=player.coins==settings.coins and info.get("role")==settings.role
+			var crop_matches:bool=crop.get("kind")=="radish"
+			var clock_matches:=float(session.snapshot.get("time",-1.0))>=float(settings.minimum_time)
+			var ownership_matches:bool=chest.get("owner","")==session.own_id if settings.role=="member" else chest.get("items",{}).is_empty()
+			if settings.role=="member":
+				var stove:Dictionary=session.snapshot.get("objects",{}).get("38,33",{})
+				ownership_matches = (
+					ownership_matches and int(chest.get("items", {}).get("wood", 0)) == 7
+					and crop.get("owner") == session.own_id and stove.get("owner") == session.own_id
+					and stove.get("job", {}).get("kind") == "bread"
+				)
+			finish(personal_matches and crop_matches and clock_matches and ownership_matches)
 		elif settings.mode == "logout":
 			FileAccess.open(settings.output, FileAccess.WRITE).close()
 		elif settings.mode in ["promote","demote","moderator","block","unblock","grant_plot","revoke_plot"]:

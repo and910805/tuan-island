@@ -11,6 +11,12 @@ const IslandMap=preload("res://scripts/island_map.gd")
 const LifeTheme=preload("res://scripts/life_ui_theme.gd")
 const LifePanels=preload("res://scripts/life_ui_panels.gd")
 const LifeTasks=preload("res://scripts/life_ui_tasks.gd")
+const PortErrandUI=preload("res://scripts/port_errand_ui.gd")
+const RoadProjectUI=preload("res://scripts/road_project_ui.gd")
+const ShopStreetUI=preload("res://scripts/shop_street_project_ui.gd")
+const YearGreenhouseUI=preload("res://scripts/year_round_greenhouse_ui.gd")
+const HomeGuestWelcomeUI=preload("res://scripts/home_guest_welcome_ui.gd")
+const GuestRoomRules=preload("res://scripts/house_rooms.gd")
 const AruRest=preload("res://scripts/aru_rest.gd")
 const RoundedTableUI=preload("res://scripts/rounded_table_ui.gd")
 const StoneWorkbenchUI=preload("res://scripts/stone_workbench_ui.gd")
@@ -19,6 +25,50 @@ const ChapterUI=preload("res://scripts/chapter_ui.gd")
 const TeaUI=preload("res://scripts/tea_ceramics_ui.gd")
 const FlowerUI=preload("res://scripts/flower_nursery_ui.gd")
 const SaltUI=preload("res://scripts/salt_pan_ui.gd")
+const SaltMirrorUI=preload("res://scripts/salt_mirror_night_ui.gd")
+const MadouUI=preload("res://scripts/madou_orchard_ui.gd")
+const QiguUI=preload("res://scripts/qigu_bird_day_ui.gd")
+const QiguFlyover=preload("res://scripts/qigu_flyover_ui.gd")
+const PinglinUI=preload("res://scripts/pinglin_winter_tea_ui.gd")
+const PinglinResidentDialog=preload("res://scripts/pinglin_resident_dialog.gd")
+const XingangUI=preload("res://scripts/xingang_tile_day_ui.gd")
+const MeinongUI=preload("res://scripts/meinong_farm_ui.gd")
+const XinpuUI=preload("res://scripts/xinpu_persimmon_day_ui.gd")
+const YuanliUI=preload("res://scripts/yuanli_weaving_ui.gd")
+const HaikouUI=preload("res://scripts/haikou_wind_ui.gd")
+const MagongUI=preload("res://scripts/magong_fireworks_ui.gd")
+const LukangUI=preload("res://scripts/lukang_egg_day_ui.gd")
+const RepairDayUI=preload("res://scripts/wangan_repair_day_ui.gd")
+const LateStallsUI=preload("res://scripts/wangan_late_stalls_ui.gd")
+const ChishangUI=preload("res://scripts/chishang_valley_ui.gd")
+const ChishangFeastUI=preload("res://scripts/chishang_feast_ui.gd")
+const ChishangShow=preload("res://scripts/chishang_feast_show.gd")
+const SanyiUI=preload("res://scripts/sanyi_workshop_ui.gd")
+const SanyiWoodUI=preload("res://scripts/sanyi_wood_grain_ui.gd")
+const FuchengUI=preload("res://scripts/fucheng_blessing_street_ui.gd")
+const FuchengQixiUI=preload("res://scripts/fucheng_qixi_ui.gd")
+const DonggangUI=preload("res://scripts/donggang_shipwright_ui.gd")
+const DonggangHistoryUI=preload("res://scripts/donggang_history_ui.gd")
+const DonggangHost=preload("res://scripts/donggang_shipwright_host.gd")
+const DonggangHostDialog=preload("res://scripts/donggang_shipwright_host_dialog.gd")
+const XinpuFarmer=preload("res://scripts/xinpu_farmer.gd")
+const XinpuFarmerDialog=preload("res://scripts/xinpu_farmer_dialog.gd")
+const NanliaoUI=preload("res://scripts/nanliao_harbor_ui.gd")
+const NanliaoTideUI=preload("res://scripts/nanliao_tide_ui.gd")
+const SeedFairUI=preload("res://scripts/wangan_seed_fair_ui.gd")
+const PingxiWishUI=preload("res://scripts/pingxi_wish_night_ui.gd")
+const PingxiStreetUI=preload("res://scripts/pingxi_street_ui.gd")
+const XinsheWorkshopUI=preload("res://scripts/xinshe_mushroom_workshop_ui.gd")
+const XinsheFairUI=preload("res://scripts/xinshe_flower_market_ui.gd")
+const BeimenTastingUI=preload("res://scripts/beimen_tasting_ui.gd")
+const MineLanternUI=preload("res://scripts/mine_lantern_night_ui.gd")
+const TeaExhibitUI=preload("res://scripts/tea_travel_exhibit_ui.gd")
+const FlowerParadeUI=preload("res://scripts/flower_parade_ui.gd")
+const FestivalCalendar=preload("res://scripts/festival_calendar.gd")
+const FestivalCalendarUI=preload("res://scripts/festival_calendar_ui.gd")
+const FestivalLetterUI=preload("res://scripts/festival_letter_ui.gd")
+const JibeiWeirUI=preload("res://scripts/jibei_weir_day_ui.gd")
+const DongshiOysterUI=preload("res://scripts/dongshi_oyster_day_ui.gd")
 const SaltArt=preload("res://scripts/salt_art.gd")
 const TeaGuidance=preload("res://scripts/tea_guidance.gd")
 const LanyangUI=preload("res://scripts/lanyang_ui.gd")
@@ -36,6 +86,8 @@ const MineUI=preload("res://scripts/mine_ui.gd")
 const MineSurveyUI=preload("res://scripts/mine_survey_ui.gd")
 const GuardianUI=preload("res://scripts/sleepy_stone_guardian_ui.gd")
 const ShyUI=preload("res://scripts/shy_mushroom_ui.gd")
+const MudTelegraph=preload("res://scripts/mudling_telegraph.gd")
+const CrabUI=preload("res://scripts/stone_shelled_crab_ui.gd")
 const FreightUI=preload("res://scripts/freight_ui.gd")
 const AutoFreightUI=preload("res://scripts/auto_freight_ui.gd")
 const BoboSortUI=preload("res://scripts/bobo_sort_ui.gd")
@@ -54,6 +106,22 @@ const AutumnFeastUI=preload("res://scripts/autumn_feast_ui.gd")
 const StrollUI=preload("res://scripts/lantern_stroll_ui.gd")
 const StrollArt=preload("res://scripts/lantern_stroll_art.gd")
 const WarmNightUI=preload("res://scripts/warm_lantern_night_ui.gd")
+const HuazhaiShadesUI=preload("res://scripts/huazhai_shades_ui.gd")
+const HuazhaiFestivalUI=preload("res://scripts/huazhai_festival_ui.gd")
+const HuazhaiFestivalArt=preload("res://scripts/huazhai_festival_art.gd")
+const DragonBankUI=preload("res://scripts/dragon_boat_riverbank_ui.gd")
+const DragonBoatUI=preload("res://scripts/dragon_boat_ui.gd")
+const MoonSupperUI=preload("res://scripts/moon_supper_ui.gd")
+const WanganChimeFairUI=preload("res://scripts/wangan_chime_fair_ui.gd")
+const DriftPostUI=preload("res://scripts/wangan_drift_post_ui.gd")
+const WanganHarvestShowUI=preload("res://scripts/wangan_harvest_show_ui.gd")
+const WanganLighthouseUI=preload("res://scripts/wangan_lighthouse_ui.gd")
+const StarNightUI=preload("res://scripts/wangan_star_night_ui.gd")
+const StarChartUI=preload("res://scripts/wangan_star_chart_ui.gd")
+const CanalDayUI=preload("res://scripts/lanyang_canal_day_ui.gd")
+const WanganHarvestAlbumUI=preload("res://scripts/wangan_harvest_album_ui.gd")
+const DadaochengNewYearUI=preload("res://scripts/dadaocheng_new_year_ui.gd")
+const SolsticeUI=preload("res://scripts/winter_solstice_ui.gd")
 const WarmLanternArt=preload("res://scripts/warm_lantern_night_art.gd")
 const BeachTreasureUI=preload("res://scripts/beach_treasure_ui.gd")
 const BeachTreasureArt=preload("res://scripts/beach_treasure_art.gd")
@@ -75,7 +143,9 @@ const WanganUI=preload("res://scripts/wangan_opening_ui.gd")
 const WeatherArt=preload("res://scripts/weather_art.gd")
 const WeatherForecast=preload("res://scripts/weather_forecast.gd")
 const LifeHome=preload("res://scripts/life_ui_home.gd")
+const IslandType=preload("res://scripts/island_type.gd")
 const IdentityEntry=preload("res://scripts/identity_entry.gd")
+const AvatarUI=preload("res://scripts/avatar_appearance_ui.gd")
 const VersionUpdateChecker=preload("res://scripts/version_update_checker.gd")
 const WindowsUpdateStage=preload("res://scripts/windows_update_stage.gd")
 const WindowsUpdateLaunch=preload("res://scripts/windows_update_launch.gd")
@@ -126,11 +196,13 @@ var activity_caption:Label
 var region_subtitle:Label
 var activity_caption_time:=0.0
 var activity_caption_priority:=0
+var huazhai_caption_until:=0
 var objective:Label
 var inventory_label:Label
 var status_label:Label
 var selected_label:Label
 var name_input:LineEdit
+var avatar_setup_queued := false
 var address_input:LineEdit
 var key_input:LineEdit
 var port_input:LineEdit
@@ -173,6 +245,8 @@ const GATHER_INTERVAL:=0.36
 var gather_hold:Dictionary={}
 var ui_clock:=0.0
 var test_seconds:=0.0
+var stop_probe:Object=null # dedicated Linux server only: native SIGTERM/SIGINT flag reader
+var stop_started:=false
 var local_mode:=false
 var area_drag:=false
 var area_start:=Vector2i.ZERO
@@ -196,6 +270,8 @@ var logistics_ui=LogisticsUI.new()
 var modal_shade:ColorRect
 var modal_feedback:Label
 var settings_path:="user://settings.cfg"
+var festival_notices:=ConfigFile.new()
+var festival_notice_stamp:Array=[]
 var default_frame_limit:=0
 var default_vsync_mode:=DisplayServer.VSYNC_ENABLED
 var preview_toolbar:PanelContainer
@@ -213,6 +289,9 @@ var blueprint_overlay:Node2D
 var blueprint_strip:Control
 ## Capture rectangle drag, kept apart from the ordinary area_drag build flow.
 var capture_drag:=false
+var blueprint_capture_by_pad:=false
+## Pad two-step confirm/retry arm key (see _blueprint_pad_key); empty when not armed.
+var blueprint_pad_armed:=""
 var capture_start:=Vector2i.ZERO
 ## Stable world scope for joins without an identity world ID: address/port only,
 ## never the room key, ticket or invite.
@@ -251,6 +330,7 @@ func _ready() -> void:
 		if err==OK:
 			var release:=_release_metadata()
 			print("SERVER_BUILD version=%s build=%d protocol=%d"%[release.get("version","unknown"),int(release.get("build",0)),Session.PROTOCOL])
+		if err==OK:_watch_server_stop_signals()
 		if err!=OK:get_tree().quit(1)
 		test_seconds=float(arg_value("quit-after","0"))
 		return
@@ -263,6 +343,7 @@ func _ready() -> void:
 	add_child(sound)
 	settings_path=arg_value("settings",settings_path)
 	sound.load_preferences(settings_path)
+	festival_notices.load(_festival_notice_path())
 	if DisplayServer.get_name()!="headless":
 		default_frame_limit=Engine.max_fps
 		default_vsync_mode=DisplayServer.window_get_vsync_mode()
@@ -286,7 +367,7 @@ func _ready() -> void:
 	if not Input.get_connected_joypads().is_empty():
 		controller_navigation=true
 		_focus_title.call_deferred()
-	toast.add_theme_font_override("font",preload("res://scripts/island_type.gd").regular())
+	toast.add_theme_font_override("font",IslandType.heading())
 	if not village_art_preview:
 		var identity_button:=button("封測島嶼",_open_identity)
 		menu.add_child(identity_button)
@@ -601,18 +682,71 @@ func _open_identity() -> void:
 		identity_entry.setup(self)
 	identity_entry.open()
 
+func open_avatar_setup() -> void:
+	AvatarUI.open(self)
+
+func open_avatar_wardrobe(cell: Vector2i) -> void:
+	AvatarUI.open(self,cell)
+
+func _avatar_config_path() -> String:
+	return settings_path.get_basename()+"-avatar.cfg"
+
+func avatar_draft() -> Dictionary:
+	var file := ConfigFile.new()
+	if file.load(_avatar_config_path()) != OK:return {}
+	var draft: Variant = file.get_value("avatar","appearance",{})
+	return World.AVATAR.normalized(draft) if World.AVATAR.valid(draft) else {}
+
+func avatar_draft_name() -> String:
+	var file := ConfigFile.new()
+	if file.load(_avatar_config_path())!=OK:return "小糰"
+	return World.AVATAR.clean_name(str(file.get_value("avatar","name","小糰")))
+
+func set_avatar_draft(look: Dictionary,nickname: String) -> bool:
+	if not World.AVATAR.valid(look):return false
+	var file := ConfigFile.new()
+	file.set_value("avatar","appearance",look)
+	file.set_value("avatar","name",World.AVATAR.clean_name(nickname))
+	if file.save(_avatar_config_path()) == OK:return true
+	_notice("無法保存外觀，請再試一次。",false)
+	return false
+
+func _try_avatar_setup() -> void:
+	if not playing or avatar_setup_queued or session.own_id.is_empty():return
+	var person: Dictionary = session.snapshot.get("players",{}).get(session.own_id,{})
+	if person.is_empty():return
+	avatar_setup_queued=true
+	if person.has(World.AVATAR.FIELD):return
+	var look := avatar_draft()
+	if not look.is_empty():
+		session.perform.call_deferred(World.AVATAR.SETUP,Vector2i.ZERO,World.AVATAR.encode(look))
+
 func _identity_status(result:Dictionary) -> void:
 	match result.get("operation"):
 		"membership":
 			if result.get("ok",false):
+				var became_owner:bool=not island_passport.is_empty() and not island_passport.get("can_manage",false) and result.get("can_manage",false)
+				var became_member:bool=island_passport.get("role","")=="guest" and result.get("role","")=="member"
+				var first_visit:bool=island_passport.is_empty() and result.get("role","")=="guest"
 				island_passport=result
-				if is_instance_valid(modal) and modal.has_meta("island_passport"):
-					var code := passport_code.text if is_instance_valid(passport_code) else ""
+				if is_instance_valid(modal) and modal.has_meta("ownership_confirmation") and not island_passport.get("can_manage",false):
+					_passport_menu()
+				elif is_instance_valid(modal) and modal.has_meta("island_passport"):
+					var code := passport_code.text if island_passport.get("can_manage",false) and is_instance_valid(passport_code) else ""
 					var concealed := not is_instance_valid(passport_code) or passport_code.secret
 					_passport_menu()
 					if is_instance_valid(passport_code):
 						passport_code.text=code
 						passport_code.secret=concealed
+				if became_owner:_notice("你已成為這座島的島主。",true)
+				if became_member:_notice("你已成為正式成員，可以開始耕作和建造。",true)
+				if first_visit:_notice("你以訪客身分到訪，可以散步、聊天和觀賞活動。",true)
+		"owner_transfer":
+			var success:bool=result.get("ok",false)
+			_notice("島主已移交。你現在是正式成員。" if success else "移交未完成。請確認對方的成員狀態後重試。",success)
+		"guest_promote":
+			var success:bool=result.get("ok",false)
+			_notice("已邀請這位訪客成為正式成員。" if success else "未能升為正式成員，請確認訪客狀態。",success)
 		"admin_change","kick_member","block_member","public_builder":
 			if is_instance_valid(passport_feedback):
 				if not result.get("ok",false):
@@ -625,10 +759,11 @@ func _identity_status(result:Dictionary) -> void:
 					passport_feedback.text="已授予公共地塊施工權。" if result.enabled else "已收回公共地塊施工權。"
 				else:
 					passport_feedback.text="管理員權限已更新。"
-		"rotate","revoke":
+		"rotate","rotate_guest","revoke":
 			if is_instance_valid(passport_feedback):
 				var success:bool=result.get("ok",false)
-				passport_feedback.text=("已更新邀請，有效一小時。" if result.operation=="rotate" else "已撤銷邀請。") if success else "無法保存邀請變更，請稍後重試。"
+				var message:={"rotate":"已更新成員邀請，有效一小時。","rotate_guest":"已更新訪客邀請，有效一小時。","revoke":"已撤銷邀請。"}
+				passport_feedback.text=message[result.operation] if success else "無法保存邀請變更，請稍後重試。"
 				if success and not result.get("synced",true):
 					passport_feedback.text="等待世界目錄同步…"
 				if success and is_instance_valid(passport_code):
@@ -870,7 +1005,8 @@ func _cancel_navigation() -> void:
 	if is_instance_valid(bindings_panel) and bindings_panel.cancel_capture():return
 	if capture_drag:
 		capture_drag=false
-		_notice("已取消這次框選，仍在框選模式；再按 Esc 離開。",true)
+		blueprint_capture_by_pad=false
+		_notice("已取消這次框選，仍在框選模式。再按 %s 離開。"%("B" if controller_navigation else "Esc"),true)
 		return
 	if area_drag or moving_object:
 		area_drag=false;moving_object=false;_select_tool(selected)
@@ -902,9 +1038,10 @@ func _display_notice(message:String) -> String:
 
 func theme() -> Theme:
 	var t:=Theme.new()
-	t.default_font=preload("res://scripts/island_type.gd").regular()
+	t.default_font=IslandType.regular()
 	t.default_font_size=scaled_font_size(17)
 	t.set_meta("font_scale_base",17)
+	t.set_font("bold_font","RichTextLabel",IslandType.heading())
 	t.set_color("font_color","Label",Color("334b3c"))
 	t.set_color("font_color","Button",Color("3d5543"))
 	t.set_color("font_hover_color","Button",Color("2b4838"))
@@ -942,6 +1079,7 @@ func panel(parent:Node,rect:Rect2) -> PanelContainer:
 
 func label(text:String,size_value:int=17) -> Label:
 	var l:=Label.new()
+	l.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	l.text=binding_text(text)
 	if text.contains("{"):l.set_meta("binding_template",text)
 	var scaled_size:=scaled_font_size(size_value)
@@ -950,6 +1088,11 @@ func label(text:String,size_value:int=17) -> Label:
 	l.set_meta("font_scale_applied",scaled_size)
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	return l
+
+func heading_label(text:String,size_value:int) -> Label:
+	var l:=label(text,size_value)
+	l.add_theme_font_override("font",IslandType.heading())
 	return l
 
 func button(text:String,callback:Callable) -> Button:
@@ -982,7 +1125,7 @@ func _make_menu() -> void:
 	col.add_theme_constant_override("separation",12)
 	p.add_child(col)
 	col.add_child(label("TUAN TUAN ISLAND",14))
-	col.add_child(label("糰糰島",48))
+	col.add_child(heading_label("糰糰島",48))
 	col.add_child(label("一起種一片田，慢慢蓋一個家。",22))
 	col.add_child(label("Windows 可玩原型 · 固定俯視角 · 多人連線",14))
 	col.add_child(title_build_label())
@@ -994,10 +1137,13 @@ func _make_menu() -> void:
 	name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 	row.add_child(name_label)
 	name_input=LineEdit.new()
-	name_input.text="小糰"
+	name_input.text=avatar_draft_name()
 	name_input.max_length=12
 	name_input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	row.add_child(name_input)
+	var avatar_button := button("外觀",open_avatar_setup)
+	avatar_button.name="TitleAvatar"
+	row.add_child(avatar_button)
 	var solo:=button("住進自己的小島  ·  本機保存",func():_host(false))
 	solo.name="TitleSolo"
 	col.add_child(solo)
@@ -1031,7 +1177,7 @@ func _make_menu() -> void:
 func _make_hud() -> void:
 	activity_caption=label("",17)
 	activity_caption.name="ActivityCaption"
-	activity_caption.add_theme_font_override("font",preload("res://scripts/island_type.gd").regular())
+	activity_caption.add_theme_font_override("font",IslandType.regular())
 	activity_caption.size=Vector2(400,32)
 	activity_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	activity_caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -1177,6 +1323,7 @@ func _layout_preview() -> void:
 	if not village_art_preview or not is_instance_valid(preview_toolbar):return
 	var bounds:=get_viewport().get_visible_rect().size
 	LifeShell.layout_hud(self,bounds)
+	FestivalLetterUI.layout_hud(self,bounds)
 	WanganUI.layout(self,bounds)
 	if playing:
 		_layout_transient_notice(toast,bounds)
@@ -1194,6 +1341,8 @@ func _layout_preview() -> void:
 			modal.size=Vector2(minf(920,bounds.x-48),minf(500,bounds.y-64))
 			modal.position=(bounds-modal.size)/2
 		match str(modal.get_meta("life_modal_layout","")):
+			"wangan_repair_story":
+				preload("res://scripts/wangan_repair_story.gd").layout(self,bounds)
 			"locked_shared_chest":
 				modal.size=Vector2(minf(520,bounds.x-48),minf(222,bounds.y-64))
 				modal.position=(bounds-modal.size)/2
@@ -1329,8 +1478,8 @@ func _layout_preview() -> void:
 				modal.size=Vector2(minf(720,bounds.x-48),minf(height,bounds.y-48))
 				modal.position=(bounds-modal.size)/2
 			"public_tiller":
-				var height:=365.0+maxf(0.0,font_scale_factor()-1.0)*100.0
-				modal.size=Vector2(minf(580,bounds.x-48),minf(minf(height,400.0),bounds.y-48))
+				var height:=455.0+maxf(0.0,font_scale_factor()-1.0)*185.0
+				modal.size=Vector2(minf(620,bounds.x-48),minf(height,bounds.y-48))
 				modal.position=(bounds-modal.size)/2
 			"riverside_screen":
 				modal.size=Vector2(minf(470,bounds.x-48),minf(306,bounds.y-48))
@@ -1412,12 +1561,15 @@ func _layout_preview() -> void:
 				modal.position=(bounds-modal.size)/2
 			"history_memory":
 				var mining_history:bool=modal.get_meta("history_mode","")=="jinguashi"
-				var illustrated:bool=modal.get_meta("history_mode","")=="sources"
+				var illustrated:bool=modal.get_meta("history_mode","") in ["sources","replay"]
 				modal.size=Vector2(minf(764 if mining_history else 860,bounds.x-48),minf(552 if mining_history else (620 if illustrated else 580),bounds.y-(20 if illustrated else 48)))
 				modal.position=(bounds-modal.size)/2
 			"lanyang_garden":
 				var clearing:bool=modal.get_meta("garden_mode","")=="clear"
-				modal.size=Vector2(minf(640 if clearing else 780,bounds.x-48),minf(410 if clearing else 500,bounds.y-48))
+				var height := 500.0
+				if clearing:
+					height = 456.0 if bounds.y < 720.0 else 410.0
+				modal.size=Vector2(minf(640 if clearing else 780,bounds.x-48),minf(height,bounds.y-48))
 				modal.position=(bounds-modal.size)/2
 				if clearing:modal.position.y=bounds.y-modal.size.y-24
 			"mine_station":
@@ -1433,7 +1585,8 @@ func _layout_preview() -> void:
 				modal.position=(bounds-modal.size)/2
 				if observing:modal.position.y=bounds.y-modal.size.y-24
 			"auto_freight":
-				modal.size=Vector2(minf(820,bounds.x-48),minf(510,bounds.y-48))
+				var height:=510.0+maxf(0.0,font_scale_factor()-1.0)*180.0
+				modal.size=Vector2(minf(820,bounds.x-48),minf(height,bounds.y-48))
 				modal.position=(bounds-modal.size)/2
 			"mine_freight":
 				modal.size=Vector2(minf(780,bounds.x-48),minf(400 if modal.get_meta("freight_summary",false) else 550,bounds.y-48))
@@ -1456,23 +1609,61 @@ func _layout_preview() -> void:
 				var house_size:Vector2=modal.get_meta("house_check_size",Vector2(640,560))
 				modal.size=Vector2(minf(house_size.x,bounds.x-48),minf(house_size.y,bounds.y-48))
 				modal.position=(bounds-modal.size)/2
+			HomeGuestWelcomeUI.LAYOUT:
+				HomeGuestWelcomeUI.layout(self,bounds)
 			"roof_confirm":
 				modal.size=Vector2(minf(600,bounds.x-48),minf(float(modal.get_meta("roof_height",360)),bounds.y-48))
 				modal.position=(bounds-modal.size)/2
 			"flower_nursery":FlowerUI.layout(self,bounds)
 			"salt_pan":SaltUI.layout(self,bounds)
+			SaltMirrorUI.LAYOUT:SaltMirrorUI.layout(self,bounds)
+			MineLanternUI.LAYOUT:MineLanternUI.layout(self,bounds)
+			TeaExhibitUI.LAYOUT:TeaExhibitUI.layout(self,bounds)
+			FlowerParadeUI.LAYOUT:FlowerParadeUI.layout(self,bounds)
+			JibeiWeirUI.LAYOUT:JibeiWeirUI.layout(self,bounds)
+			DongshiOysterUI.LAYOUT:DongshiOysterUI.layout(self,bounds)
+			BeimenTastingUI.LAYOUT:BeimenTastingUI.layout(self,bounds)
+			XinsheFairUI.LAYOUT:XinsheFairUI.layout(self,bounds)
+			PingxiStreetUI.LAYOUT:PingxiStreetUI.layout(self,bounds)
+			PingxiWishUI.LAYOUT:PingxiWishUI.layout(self,bounds)
+			MadouUI.LAYOUT:MadouUI.layout(self,bounds)
+			QiguUI.LAYOUT:QiguUI.layout(self,bounds)
+			QiguFlyover.LAYOUT:QiguFlyover.layout(self,bounds)
+			XingangUI.LAYOUT:XingangUI.layout(self,bounds)
+			PinglinUI.LAYOUT:PinglinUI.layout(self,bounds)
+			PinglinResidentDialog.LAYOUT:
+				var dialogue_height:=310.0+100.0*maxf(0.0,font_scale_factor()-1.0)
+				modal.size=Vector2(minf(620,bounds.x-48),minf(dialogue_height,bounds.y-40))
+				modal.position=Vector2(floorf((bounds.x-modal.size.x)/2.0),bounds.y-modal.size.y-24.0)
+			MeinongUI.LAYOUT:MeinongUI.layout(self,bounds)
+			NanliaoUI.LAYOUT:NanliaoUI.layout(self,bounds)
+			NanliaoTideUI.LAYOUT:NanliaoTideUI.layout(self,bounds)
+			SeedFairUI.LAYOUT:SeedFairUI.layout(self,bounds)
+			XinsheWorkshopUI.LAYOUT:XinsheWorkshopUI.layout(self,bounds)
 			"tea_ceramics":
 				var tea_height:float=modal.get_meta("tea_height",360.0)
-				var tea_width:float=modal.get_meta("tea_width",540.0)
-				modal.size=Vector2(minf(tea_width,bounds.x-48),minf(tea_height,bounds.y-48))
+				var tea_width:=minf(float(modal.get_meta("tea_width",540.0)),bounds.x-48.0)
+				var dialogue:bool=modal.get_meta("tea_dialogue",false)
+				if dialogue:
+					modal.size.x=tea_width
+					var scroll:=modal.find_child("ModalScroll",true,false) as Control
+					var content:=modal.find_child("ModalContent",true,false) as Control
+					if scroll!=null and content!=null:
+						var chrome:=modal.get_combined_minimum_size().y-scroll.get_combined_minimum_size().y
+						tea_height=maxf(tea_height,chrome+content.get_combined_minimum_size().y+12.0)
+				modal.size=Vector2(tea_width,minf(tea_height,bounds.y-48))
 				modal.position=(bounds-modal.size)/2
-				if modal.get_meta("tea_dialogue",false):modal.position.y=bounds.y-modal.size.y-28
+				if dialogue:modal.position.y=bounds.y-modal.size.y-28
 			"island_map":
 				var walking:bool=modal.get_meta("home_walk_routes",false)
 				modal.size=Vector2(minf(700,bounds.x-48),minf(622 if walking else 592,bounds.y-(20 if walking else 48)))
 				modal.position=(bounds-modal.size)/2
 			"controller_shortcuts":
 				modal.size=Vector2(minf(600.0,bounds.x-48.0),minf(334.0,bounds.y-48.0))
+				modal.position=((bounds-modal.size)*0.5).floor()
+			"owner_transfer":
+				var confirmation_height:=350.0+240.0*maxf(0.0,font_scale_factor()-1.0)
+				modal.size=Vector2(minf(630.0,bounds.x-32.0),minf(confirmation_height,bounds.y-32.0))
 				modal.position=((bounds-modal.size)*0.5).floor()
 			"pause_drawer":
 				modal.size=Vector2(390,minf(600,bounds.y-48))
@@ -1577,8 +1768,14 @@ func _layout_preview() -> void:
 				modal.size=Vector2(minf(900,bounds.x-48),minf(580,bounds.y-64))
 				modal.position=(bounds-modal.size)/2
 			"collection_almanac":
-				modal.size=Vector2(minf(860,bounds.x-48),minf(470,bounds.y-64))
+				var story_tab: bool = modal.get_meta("collection_tab",-1)==LifeAlmanac.STORY_TAB
+				modal.size=Vector2(minf(860,bounds.x-48),minf(544 if story_tab else 470,bounds.y-64))
 				modal.position=(bounds-modal.size)/2
+			LifeAlmanac.EXHIBIT_LAYOUT:
+				modal.size=Vector2(minf(510,bounds.x-48),minf(344,bounds.y-64))
+				modal.position=(bounds-modal.size)/2
+			AvatarUI.LAYOUT:
+				AvatarUI.layout(self,bounds)
 			"shop_catalog","short_catalog":
 				modal.size=Vector2(minf(920,bounds.x-48),minf(500,bounds.y-64))
 				modal.position=(bounds-modal.size)/2
@@ -1593,6 +1790,98 @@ func _layout_preview() -> void:
 				AutumnFeastUI.layout(self,bounds)
 			WarmNightUI.LAYOUT:
 				WarmNightUI.layout(self,bounds)
+			FestivalCalendarUI.LAYOUT:
+				FestivalCalendarUI.layout(self,bounds)
+			FestivalLetterUI.LAYOUT:
+				FestivalLetterUI.layout(self,bounds)
+			HuazhaiShadesUI.LAYOUT:
+				HuazhaiShadesUI.layout(self,bounds)
+			HuazhaiFestivalUI.LAYOUT:
+				HuazhaiFestivalUI.layout(self,bounds)
+			DragonBankUI.LAYOUT:
+				DragonBankUI.layout(self,bounds)
+			DragonBoatUI.LAYOUT:
+				modal.size=Vector2(minf(790,bounds.x-48),minf(520,bounds.y-48))
+				modal.position=(bounds-modal.size)/2
+			MoonSupperUI.LAYOUT:
+				MoonSupperUI.layout(self,bounds)
+			WanganChimeFairUI.LAYOUT:
+				WanganChimeFairUI.layout(self,bounds)
+			DriftPostUI.LAYOUT:
+				DriftPostUI.layout(self,bounds)
+			WanganHarvestShowUI.LAYOUT:
+				WanganHarvestShowUI.layout(self,bounds)
+			WanganLighthouseUI.LAYOUT:
+				WanganLighthouseUI.layout(self,bounds)
+			StarNightUI.LAYOUT:
+				StarNightUI.layout(self,bounds)
+			XinpuUI.LAYOUT:
+				XinpuUI.layout(self,bounds)
+			YuanliUI.LAYOUT:
+				YuanliUI.layout(self,bounds)
+			YuanliUI.Story.LAYOUT:
+				YuanliUI.Story.layout(self,bounds)
+			HaikouUI.LAYOUT:
+				HaikouUI.layout(self,bounds)
+			MagongUI.LAYOUT:
+				MagongUI.layout(self,bounds)
+			LukangUI.LAYOUT:
+				LukangUI.layout(self,bounds)
+			RepairDayUI.LAYOUT:
+				RepairDayUI.layout(self,bounds)
+			LateStallsUI.LAYOUT:
+				LateStallsUI.layout(self,bounds)
+			ChishangUI.LAYOUT:
+				ChishangUI.layout(self,bounds)
+			ChishangFeastUI.LAYOUT:
+				ChishangFeastUI.layout(self,bounds)
+			ChishangShow.LAYOUT:
+				ChishangShow.layout(self,bounds)
+			SanyiUI.LAYOUT:
+				SanyiUI.layout(self,bounds)
+			SanyiWoodUI.LAYOUT:
+				SanyiWoodUI.layout(self,bounds)
+			FuchengUI.LAYOUT:
+				FuchengUI.layout(self,bounds)
+			DonggangUI.LAYOUT:
+				DonggangUI.layout(self,bounds)
+			DonggangHostDialog.LAYOUT:
+				DonggangHostDialog.layout(self,bounds)
+			TravelUI.HistoryMap.LAYOUT:
+				TravelUI.HistoryMap.layout(self,bounds)
+			TeaUI.MemoryUI.LAYOUT:
+				TeaUI.MemoryUI.layout(self,bounds)
+			XinpuFarmerDialog.LAYOUT:
+				XinpuFarmerDialog.layout(self,bounds)
+			StarChartUI.LAYOUT:
+				StarChartUI.layout(self,bounds)
+			CanalDayUI.LAYOUT:
+				CanalDayUI.layout(self,bounds)
+			WanganHarvestAlbumUI.LAYOUT:
+				WanganHarvestAlbumUI.layout(self,bounds)
+			DadaochengNewYearUI.LAYOUT:
+				DadaochengNewYearUI.layout(self,bounds)
+			"dadaocheng_note":
+				modal.size=Vector2(minf(680,bounds.x-32),minf(365,bounds.y-32))
+				modal.position=(bounds-modal.size)/2.0
+			"dongshi_note":
+				modal.size=Vector2(minf(680,bounds.x-32),minf(440,bounds.y-32))
+				modal.position=(bounds-modal.size)/2.0
+			"xinshe_note":
+				modal.size=Vector2(minf(680,bounds.x-32),minf(405,bounds.y-32))
+				modal.position=(bounds-modal.size)/2.0
+			SolsticeUI.LAYOUT:
+				SolsticeUI.layout(self,bounds)
+			PortErrandUI.LAYOUT:
+				PortErrandUI.layout(self,bounds)
+			RoadProjectUI.LAYOUT:
+				RoadProjectUI.layout(self,bounds)
+			ShopStreetUI.LAYOUT:
+				ShopStreetUI.layout(self,bounds)
+			YearGreenhouseUI.LAYOUT:
+				YearGreenhouseUI.layout(self,bounds)
+			SolsticeUI.StoryUI.LAYOUT:
+				SolsticeUI.StoryUI.layout(self,bounds)
 			BeachTreasureUI.LAYOUT:
 				BeachTreasureUI.layout(self,bounds)
 			StrollUI.LAYOUT:
@@ -1608,7 +1897,8 @@ func _layout_preview() -> void:
 				modal.size=Vector2(minf(700 if has_food else 620,bounds.x-48),minf(590 if has_food else 480,bounds.y-32))
 				modal.position=(bounds-modal.size)/2
 			"animal_card":
-				modal.size=Vector2(minf(620,bounds.x-48),minf(480,bounds.y-64))
+				var height:=480.0+maxf(0.0,font_scale_factor()-1.0)*220.0
+				modal.size=Vector2(minf(620,bounds.x-48),minf(height,bounds.y-64))
 				modal.position=(bounds-modal.size)/2
 
 func _world_pointer_allowed(point:Vector2) -> bool:
@@ -1644,6 +1934,7 @@ func _join() -> void:
 
 func _entered() -> void:
 	playing=true
+	_try_avatar_setup()
 	if sound:sound.set_world(session.snapshot,session.own_id)
 	# Scope must be read before join_result clears the identity world being joined.
 	_blueprint_setup()
@@ -1686,12 +1977,14 @@ func _offer_return_news(snapshot:Dictionary) -> void:
 
 func _disconnected() -> void:
 	playing=false
+	avatar_setup_queued=false
 	gather_hold.clear()
 	return_news_pending=false
 	return_news_snapshot_received=false
 	session.local_paused=false
 	controller_protected=false
 	activity_caption_time=0.0
+	huazhai_caption_until=0
 	if activity_caption:activity_caption.hide()
 	# The controller observes the Session itself (unknown on disconnect) and keeps
 	# any pending record; Main only drops the local drag and refreshes the picture.
@@ -1731,7 +2024,23 @@ func _sync_voyage_controls() -> void:
 	var bond:Dictionary=session.snapshot.get("resident_bonds",{}).get("achao",{})
 	voyage_photo.visible=voyage_active and int(bond.get("stage",0))>=4
 
+func _observe_porter_rock(snapshot:Dictionary)->void:
+	var rock:=World.PORTER.rock_feedback(snapshot)
+	if rock.is_empty():return
+	var previous:=World.PORTER.rock_feedback(view.data)
+	if rock.phase==previous.get("phase") and rock.strike_at==previous.get("strike_at"):return
+	match rock.phase:
+		World.PORTER.RockPhase.WARNING:
+			sound.play_porter_rock_warning()
+			if sound.activity_captions:_caption("落石快下來了！離開地上的圓圈。",2)
+		World.PORTER.RockPhase.RETREAT:
+			var waypoint:="出發處" if rock.stage==World.PORTER.Stage.TO_MIDDLE else "轉角"
+			_notice("落石擋住路了。回到%s，和搬運鼠重走這一段。"%waypoint,false)
+		World.PORTER.RockPhase.CLEAR:
+			if sound.activity_captions:_caption("現在可以和搬運鼠繼續前進。",2)
+
 func _state_changed(snapshot:Dictionary,id:String) -> void:
+	_try_avatar_setup()
 	if snapshot.has("island_news"):return_news_snapshot_received=true
 	var ballot_id:=int(snapshot.get("night_vote",{}).get("id",0))
 	var old_ballot:=int(view.data.get("night_vote",{}).get("id",0)) if view else 0
@@ -1741,8 +2050,18 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 	var previous_trade:Dictionary=view.data.get("own_trade",{}) if view else {}
 	var origin:=str(view.data.get("region_id","")) if view and not view.data.is_empty() else ""
 	var destination:=str(snapshot.get("region_id","home"))
+	if sound and playing and view and destination=="home":
+		var shore: Dictionary = snapshot.get(World.WANGAN_LIGHTHOUSE_VENUE.PUBLIC_KEY, {})
+		var previous_shore: Dictionary = view.data.get(World.WANGAN_LIGHTHOUSE_VENUE.PUBLIC_KEY, {})
+		var hearer: Dictionary = snapshot.get("players", {}).get(id, {})
+		if shore.get("boat_arrived", false) and not previous_shore.get("boat_arrived", false) and origin=="home" and not hearer.is_empty():
+			if World.WANGAN_COAST.VISITOR_AREA.grow(2.0).has_point(Vector2(hearer.x,hearer.y)):
+				sound.play_cue("lighthouse_horn")
+				if sound.activity_captions:_caption("海上傳來一聲船號。漁船靠岸了。",3)
 	if view and sound:ShyUI.observe_spores(self,snapshot)
+	if view and sound:MudTelegraph.observe(self,snapshot)
 	if view and sound:GuardianUI.observe_trial(self,snapshot)
+	if view and sound and playing:_observe_porter_rock(snapshot)
 	var meadow_trial:=World.MEADOW_ADVENTURE
 	if sound and playing and destination==World.MEADOW.REGION and snapshot.has(meadow_trial.VIEW):
 		var current:Dictionary=snapshot[meadow_trial.VIEW]
@@ -1777,6 +2096,13 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 		var settled:bool=sound.music.world_region==destination
 		sound.set_world(snapshot,id)
 		if settled and view:sound.music.play_milestone(SoftAudio.Music.milestone_for(view.data,snapshot))
+		if view and view.player_id==id and HuazhaiFestivalArt.sees_live_show(view.data,snapshot,id):
+			var own_show:bool=is_instance_valid(modal) and (modal.get_meta("huazhai_payload", "")=="finale" or modal.has_meta("huazhai_finale_shown"))
+			if not own_show:
+				sound.defer_action("warm_lantern")
+				if sound.activity_captions:
+					huazhai_caption_until=Time.get_ticks_msec()+12000
+					_update_activity_caption(0.0)
 	if view and playing and sound.activity_captions:
 		var finished:=SoftAudio.completed_batch(view.data,snapshot,id)
 		if not finished.is_empty():_caption("%s完工，可以領取成品。"%finished,1)
@@ -1791,6 +2117,7 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 		gather_hold.clear()
 		controller_farm_wide=false
 		activity_caption_time=0.0
+		huazhai_caption_until=0
 		island_messages.clear()
 		_close_modal()
 		area_drag=false
@@ -1802,7 +2129,7 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 		if playing and village_art_preview and origin==World.REGIONS.HOME and destination==origin:
 			var previous_crop_step:Dictionary=World.CHAPTER_ONE.first_crop_step(view.data,id)
 			var next_crop_step:Dictionary=World.CHAPTER_ONE.first_crop_step(snapshot,id)
-			if previous_crop_step.get("id")!=next_crop_step.get("id"):
+			if previous_crop_step.get("id")!=next_crop_step.get("id") or previous_crop_step.get("source")!=next_crop_step.get("source"):
 				# Pair the next hint with the confirmed field change in the next frame.
 				ui_clock=0.2
 		var previous_push:float=view.ore_cart_push_started
@@ -1837,6 +2164,57 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 	SeaFairUI.refresh(self)
 	AutumnFeastUI.refresh(self)
 	WarmNightUI.refresh(self)
+	HuazhaiFestivalUI.refresh(self)
+	HuazhaiShadesUI.refresh_open(self)
+	PortErrandUI.refresh_open(self)
+	RoadProjectUI.refresh_open(self)
+	ShopStreetUI.refresh_open(self)
+	YearGreenhouseUI.refresh_open(self)
+	HomeGuestWelcomeUI.refresh_open(self)
+	FestivalCalendarUI.refresh_open(self)
+	DragonBoatUI.refresh_open(self)
+	DragonBankUI.refresh_open(self)
+	MoonSupperUI.refresh_open(self)
+	WanganChimeFairUI.refresh_open(self)
+	DriftPostUI.refresh_open(self)
+	WanganHarvestShowUI.refresh(self)
+	WanganLighthouseUI.refresh_open(self)
+	StarNightUI.refresh_open(self)
+	XinpuUI.refresh_open(self)
+	YuanliUI.refresh_open(self)
+	HaikouUI.refresh_open(self)
+	SanyiWoodUI.refresh_open(self)
+	MagongUI.refresh_open(self)
+	LukangUI.refresh_open(self)
+	FuchengQixiUI.refresh_open(self)
+	RepairDayUI.refresh_open(self)
+	LateStallsUI.refresh_open(self)
+	ChishangFeastUI.refresh_open(self)
+	DonggangUI.refresh_open(self)
+	LifeAlmanac.refresh_exhibit(self)
+	CanalDayUI.refresh_open(self)
+	DadaochengNewYearUI.refresh_open(self)
+	SolsticeUI.refresh_open(self)
+	SaltMirrorUI.refresh_open(self)
+	MineLanternUI.refresh_open(self)
+	TeaExhibitUI.refresh_open(self)
+	FlowerParadeUI.refresh_open(self)
+	JibeiWeirUI.refresh_open(self)
+	DongshiOysterUI.refresh_open(self)
+	BeimenTastingUI.refresh_open(self)
+	XinsheFairUI.refresh_open(self)
+	PingxiWishUI.refresh_open(self)
+	MadouUI.refresh_open(self)
+	QiguUI.refresh_open(self)
+	XingangUI.refresh_open(self)
+	PinglinUI.refresh_open(self)
+	MeinongUI.refresh_open(self)
+	NanliaoUI.refresh_open(self)
+	NanliaoTideUI.refresh(self)
+	SeedFairUI.refresh(self)
+	XinsheWorkshopUI.refresh_open(self)
+	_announce_festival()
+	FestivalLetterUI.refresh_hud(self)
 	BeachTreasureUI.refresh(self)
 	CookingRelayUI.refresh(self)
 	LostChicksUI.refresh(self)
@@ -1864,8 +2242,14 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 				if sound.activity_captions and toast.text=="魚還沒咬鉤，再稍等一下":toast_time=0.0
 				_caption("魚咬鉤了！%s%s。"%[_fishing_reel_hint(),"對準魚影" if cast.has("band") else "收竿"],2)
 			if cue=="fish_catch":_caption("釣到了！魚已收入背包。",2)
-			if cue=="fish_release":_caption("記下魚種了！魚已放回河裡。",2)
-	if is_instance_valid(map_view):map_view.update_world(snapshot,id)
+			if cue=="fish_release":
+				var sea:bool=snapshot.get("region_id")==World.NANLIAO_TIDE.REGION
+				_caption("留下魚拓了！魚已放回海裡。" if sea else "記下魚種了！魚已放回河裡。",2)
+	if is_instance_valid(map_view):
+		map_view.update_world(snapshot,id)
+		if snapshot.get("region_id")==World.QIGU.REGION and is_instance_valid(modal) and modal.get_meta("qigu_route_auto",false):
+			var next_site:=World.QIGU.route_target(snapshot)
+			if map_view.qigu_route_site!=next_site:map_view.select_qigu_route(next_site)
 	if modal is ShippingPanel:modal.refresh(snapshot,id)
 	MarketUI.refresh(self)
 	HarvestUI.refresh(self)
@@ -1901,6 +2285,7 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 	MineSurveyUI.refresh(self)
 	GuardianUI.refresh(self)
 	ShyUI.refresh(self)
+	CrabUI.refresh(self)
 	FreightUI.refresh(self)
 	AutoFreightUI.refresh(self)
 	BoboSortUI.refresh(self)
@@ -1909,6 +2294,7 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 	WaterworksUI.refresh(self)
 	MineDrillUI.refresh(self)
 	CookingQueueUI.refresh(self)
+	LifeAlmanac.refresh_animal_card(self)
 	_refresh_classic_flour_offer()
 	LifeTasks.refresh_nursery_box(self)
 	LifeTasks.refresh_fish_counter(self)
@@ -1930,11 +2316,62 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 	if not origin.is_empty() and origin!=destination:
 		WanganUI.dismiss(self)
 		TravelUI.arrived(self,origin,destination)
+		if destination==HaikouUI.Rules.REGION:HaikouUI._play(self,HaikouUI.cue_for("arrive"))
+		if destination==MagongUI.Rules.REGION:MagongUI._play(self,MagongUI.cue_for("arrive",self))
+		if destination==LukangUI.Rules.REGION:LukangUI._play(self,LukangUI.cue_for("arrive"))
 	if playing:_offer_return_news(snapshot)
 
 func _action_completed(sequence:int,action:String,result:Dictionary) -> void:
+	HuazhaiFestivalUI.handle_result(self,sequence,action,result)
+	HuazhaiShadesUI.handle_result(self,sequence,action,result)
+	DragonBankUI.handle_result(self,sequence,action,result)
+	MoonSupperUI.handle_result(self,sequence,action,result)
+	WanganChimeFairUI.handle_result(self,sequence,action,result)
+	DriftPostUI.handle_result(self,sequence,action,result)
+	WanganHarvestShowUI.handle_result(self,sequence,action,result)
+	WanganLighthouseUI.handle_result(self,sequence,action,result)
+	StarNightUI.handle_result(self,sequence,action,result)
+	XinpuUI.handle_result(self,sequence,action,result)
+	YuanliUI.handle_result(self,sequence,action,result)
+	HaikouUI.handle_result(self,sequence,action,result)
+	SanyiWoodUI.handle_result(self,sequence,action,result)
+	MagongUI.handle_result(self,sequence,action,result)
+	LukangUI.handle_result(self,sequence,action,result)
+	FuchengQixiUI.handle_result(self,sequence,action,result)
+	RepairDayUI.handle_result(self,sequence,action,result)
+	LateStallsUI.handle_result(self,sequence,action,result)
+	ChishangFeastUI.handle_result(self,sequence,action,result)
+	DonggangUI.handle_result(self,sequence,action,result)
+	CanalDayUI.handle_result(self,sequence,action,result)
+	DadaochengNewYearUI.handle_result(self,sequence,action,result)
+	SolsticeUI.handle_result(self,sequence,action,result)
+	PortErrandUI.handle_result(self,sequence,action,result)
+	SaltMirrorUI.handle_result(self,sequence,action,result)
+	MineLanternUI.handle_result(self,sequence,action,result)
+	TeaExhibitUI.handle_result(self,sequence,action,result)
+	FlowerParadeUI.handle_result(self,sequence,action,result)
+	JibeiWeirUI.handle_result(self,sequence,action,result)
+	DongshiOysterUI.handle_result(self,sequence,action,result)
+	BeimenTastingUI.handle_result(self,sequence,action,result)
+	XinsheFairUI.handle_result(self,sequence,action,result)
+	PingxiWishUI.handle_result(self,sequence,action,result)
+	MadouUI.handle_result(self,sequence,action,result)
+	QiguUI.handle_result(self,sequence,action,result)
+	XingangUI.handle_result(self,sequence,action,result)
+	PinglinUI.handle_result(self,sequence,action,result)
+	MeinongUI.handle_result(self,sequence,action,result)
+	NanliaoUI.handle_result(self,sequence,action,result)
+	NanliaoTideUI.handle_result(self,sequence,action,result)
+	SeedFairUI.result(self,sequence,action,result)
+	XinsheWorkshopUI.handle_result(self,sequence,action,result)
+	if action==World.WINTER_SOLSTICE.ACTION and result.get("ok",false):
+		var guest:=str(result.get("delivered",""))
+		if SolsticeUI.LINES.has(guest):
+			_notice(SolsticeUI.LINES[guest],true)
+			sound.defer_action("meadow_gift")
 	GuardianUI.handle_result(self,action,result)
 	ShyUI.handle_result(self,action,result)
+	CrabUI.handle_result(self,action,result)
 	if action=="order_accept" and not result.get("ok",false):LifeAlmanac.reject_order_accept(self,sequence)
 	if action==World.RESIDENT_GOALS.ACTION and not result.get("ok",false):
 		LifeTasks.retry_story_hand_in(self,sequence)
@@ -1953,7 +2390,7 @@ func _action_completed(sequence:int,action:String,result:Dictionary) -> void:
 		if result.get("ok",false) and result.get("gather_continue",false):
 			gather_hold.pending=0
 		else:gather_hold.clear()
-	if sound and playing and result.get("ok",false):
+	if sound and playing and result.get("ok",false) and not result.get("porter_rock_warning",false):
 		var cue:=SoftAudio.action_cue(action,str(result.get("animal","")),result.get("mill_claimed",false))
 		if not cue.is_empty():sound.defer_action(cue)
 	if action=="undo_build":undo_ui.complete(result)
@@ -1961,6 +2398,7 @@ func _action_completed(sequence:int,action:String,result:Dictionary) -> void:
 		modal.complete(result)
 
 func _notice(message:String,success:bool) -> void:
+	if not success and is_instance_valid(modal) and modal.has_meta("festival_open_requested"):modal.remove_meta("festival_open_requested")  # failed own 開幕 click must not autoplay a later remote open
 	if not success and not playing and message==session.VERSION_MISMATCH_NOTICE:
 		if not is_instance_valid(room_update_dialog):
 			room_update_dialog=IdentityEntry.make_update_prompt(ui,self)
@@ -2017,6 +2455,13 @@ func _caption(message:String,priority:int) -> void:
 func _update_activity_caption(dt:float) -> void:
 	if not is_instance_valid(activity_caption):return
 	activity_caption_time=maxf(0.0,activity_caption_time-dt)
+	if huazhai_caption_until>0:
+		if not playing or not sound.activity_captions or Time.get_ticks_msec()>=huazhai_caption_until:
+			huazhai_caption_until=0
+		elif modal==null and not voyage_active and (toast_time<=0.0 or toast_success) and (activity_caption_time<=0.0 or activity_caption_priority<=1):
+			huazhai_caption_until=0
+			_caption(HuazhaiFestivalArt.SHOW_CAPTION,1)
+			return
 	activity_caption.visible=playing and sound.activity_captions and activity_caption_time>0.0 and modal==null and not voyage_active
 	if not activity_caption.visible:return
 	_layout_transient_notice(activity_caption,get_viewport().get_visible_rect().size)
@@ -2069,11 +2514,54 @@ func _layout_transient_notice(control:Label,bounds:Vector2)->void:
 			var left:=chair_rect.position.x-control.size.x-12.0
 			control.position.x=left if left>=12.0 else clampf(chair_rect.end.x+12.0,12.0,maxf(12.0,right-control.size.x-12.0))
 
+## Dedicated non-Windows server only. The native handler just records the signal;
+## the save and quit happen here on the main loop. Container PID 1 receives SIGTERM
+## once a handler exists, so `docker stop` reaches this path.
+func _watch_server_stop_signals() -> void:
+	if OS.get_name()=="Windows":
+		print("SERVER_STOP_WATCH unavailable code=%d"%ERR_UNAVAILABLE)
+		return
+	if not ClassDB.class_exists("IslandFileLock"):
+		print("SERVER_STOP_WATCH unavailable code=%d"%ERR_UNAVAILABLE)
+		return
+	var probe:Object=ClassDB.instantiate("IslandFileLock")
+	if probe==null or not probe.has_method("watch_stop_signals") or not probe.has_method("stop_signal"):
+		print("SERVER_STOP_WATCH unavailable code=%d"%ERR_UNAVAILABLE)
+		return
+	var code:int=probe.call("watch_stop_signals")
+	if code!=OK:
+		print("SERVER_STOP_WATCH unavailable code=%d"%code)
+		return
+	stop_probe=probe
+	print("SERVER_STOP_WATCH ready")
+
+## Up to 3 save attempts, 1 s apart (about 2 s of sleeping plus save time), then exit 2.
+## A pending admission recovery deliberately skips the world write (journal kept for
+## the next start), so it is reported as skipped rather than saved.
+func _server_stop(signal_number:int) -> void:
+	stop_started=true
+	var recovery_pending:bool=session.admission_recovery_required
+	var saved:=false
+	for attempt in 3:
+		saved=session.shutdown()
+		if saved:break
+		if attempt<2:OS.delay_msec(1000)
+	var status:="false"
+	if saved:status="skipped_recovery_pending" if recovery_pending else "true"
+	print("SERVER_STOP signal=%d saved=%s"%[signal_number,status])
+	get_tree().quit(0 if saved else 2)
+
 func _process(dt:float) -> void:
+	if stop_probe!=null and not stop_started:
+		var signal_number:int=stop_probe.call("stop_signal")
+		if signal_number!=0:
+			_server_stop(signal_number)
+			return
 	if test_seconds>0:
 		test_seconds-=dt
 		if test_seconds<=0:get_tree().quit(0 if session.shutdown() else 2)
 	if not playing:return
+	HaikouUI.ambient(self,dt)
 	_update_activity_caption(dt)
 	_update_world_label_obstacles()
 	session.set_full_view("structure",_structure_view_needed())
@@ -2109,6 +2597,7 @@ func _process(dt:float) -> void:
 	view.hand_farm_wide=(controller_farm_wide if controller_aim else Input.is_key_pressed(int(bindings.keys.get("area_modifier",KEY_NONE)))) and not _carried_range_tool().is_empty()
 	view.guardian_lit_bell=GuardianUI.lit_bell(self)
 	view.shy_view=ShyUI.view_state(self)
+	view.crab_view=CrabUI.view_state(self)
 	view.seed_kind=crop
 	view.building=building
 	view.edge_preview_kind=_edge_preview_kind()
@@ -2152,6 +2641,7 @@ func _refresh_fishing_hint(snapshot:Dictionary,angler:Dictionary) -> void:
 			hint="魚咬鉤了！"+_fishing_reel_hint()+"收竿。"
 	else:
 		var water_edge:="靠近河岸，點水面拋竿。"
+		if snapshot.get("region_id")==World.NANLIAO_TIDE.REGION:water_edge="靠近海邊，點水面拋竿。"
 		if snapshot.get("region_id","home")=="home":
 			var position:=Vector2(angler.x,angler.y)
 			if World.WANGAN_COAST.star_shore(Vector2i(position.floor())):
@@ -2215,14 +2705,13 @@ func _refresh_hud() -> void:
 			selected_label.text="耕田機 · 可整地 %d／9 格 · 木炭 %d · 成功施工耗 1 木炭"%[available,int(inv.get("charcoal",0))]
 			if int(inv.get("charcoal",0))<1:selected_label.text="耕田機缺少木炭 · 到炭窯製作燃料，或按 {hoe} 使用鋤頭"
 	if selected=="seed_area":
-		if int(inv.get("seeder",0))<1:_select_tool("hoe")
+		if not World.PUBLIC_TILLER.can_use(p,"seeder"):_select_tool("hoe")
 		else:
 			var plan:Dictionary=view.seeder_preview(target)
 			selected_label.text="播種機 · %s ×%d · 可播 %d 格 · 木炭 %d · {seeds} 換種子"%[World.CROPS[crop].name,int(inv.get(crop+"_seed",0)),plan.cells.size(),int(inv.get("charcoal",0))]
 			if int(inv.get("charcoal",0))<1:selected_label.text="播種機缺少木炭 · 到炭窯製作燃料，或按 {seed} 手動播種"
-			elif int(inv.get(crop+"_seed",0))<1:selected_label.text="這種種子用完了 · 按 {seeds} 換種子或到攤位購買"
 	if selected=="harvest_area":
-		if int(inv.get("harvester",0))<1:_select_tool("harvest")
+		if not World.PUBLIC_TILLER.can_use(p,"harvester"):_select_tool("harvest")
 		else:
 			var plan:Dictionary=view.harvester_preview(target)
 			var total:=0
@@ -2251,6 +2740,7 @@ func _refresh_hud() -> void:
 	elif selected_label.get_meta("regional_tool_hint",false):
 		selected_label.remove_meta("regional_tool_hint")
 		if selected!="fish":_select_tool(selected,true)
+	_refresh_seed_stock_hint(inv)
 	if _tea_guidance_active():
 		var heading:=hud.find_child("TrackerHeading",true,false) as Button
 		if heading:heading.text="茶陶合作手帳  ▾"
@@ -2302,7 +2792,8 @@ func _refresh_hud() -> void:
 	var chick_bucket:=_lost_chicks_active()
 	var cart_gallery:=current_region==World.PARTY_CART.REGION
 	var tea_room:=_in_maokong_tea_room() or _in_pottery_workshop()
-	if village_art_preview and is_instance_valid(preview_tracker):LifeShell.compact_tracker(self,tea_room)
+	if village_art_preview and is_instance_valid(preview_tracker):
+		LifeShell.compact_tracker(self,tea_room or current_region in [World.DONGSHI_HARBOR.REGION,World.XINSHE_MARKET.REGION,World.PINGXI_STREET.REGION,World.NANLIAO_HARBOR.REGION,World.MEINONG_FARM.REGION,World.XINPU_DAY.REGION,World.YUANLI_DAY.REGION,HaikouUI.Rules.REGION,MagongUI.Rules.REGION,LukangUI.Rules.REGION,World.DONGGANG_SHIPWRIGHT.REGION,World.MADOU.REGION,World.FUCHENG.REGION,World.QIGU.REGION,World.XINGANG.REGION,World.PINGLIN.REGION])
 	if not is_instance_valid(modal) and not voyage_active:
 		if is_instance_valid(preview_toolbar):preview_toolbar.visible=not (beach_shovel or cooking_tools or chick_bucket or cart_gallery or tea_room or _on_aru_bench())
 		if beach_shovel or cooking_tools or chick_bucket or cart_gallery:
@@ -2316,6 +2807,13 @@ func _refresh_hud() -> void:
 			selected_label.text=binding_text("活動廚具 · 到工位旁按 {interact}")
 		elif beach_shovel:
 			selected_label.text="活動小鏟 · 用十字鍵瞄準沙堆，按 X 挖掘" if controller_navigation else "活動小鏟 · 點沙堆挖掘，走近按 %s 共用標記"%binding_label("interact")
+		var winter_guest:=World.winter_delivery_recipient(s)
+		if not winter_guest.is_empty():
+			selected_label.text=binding_text("端湯圓給%s · {map} 看路線 · 走近按 {interact}"%World.WINTER_SOLSTICE.RESIDENTS[winter_guest])
+			selected_label.set_meta("winter_delivery_hint",true)
+		elif selected_label.has_meta("winter_delivery_hint"):
+			selected_label.remove_meta("winter_delivery_hint")
+			_select_tool(selected,true)
 	if beach_shovel:
 		var beach:Dictionary=s.get(World.BEACH_TREASURE.KEY,{})
 		var heading:=hud.find_child("TrackerHeading",true,false) as Button
@@ -2455,14 +2953,12 @@ func _select_tool(action:String,keep_blueprint:=false) -> void:
 			capture_drag=false
 			blueprints.cancel()
 	if action=="harvest_area":
-		var bag:Dictionary=session.snapshot.get("players",{}).get(session.own_id,{}).get("inventory",{})
-		if int(bag.get("harvester",0))<1:
-			_notice("先到工作台製作手推收割機，再按 {harvest_area} 使用",false)
+		if not World.PUBLIC_TILLER.can_use(session.snapshot.get("players",{}).get(session.own_id,{}),"harvester"):
+			_notice("先製作手推收割機或到渡口農機架借用，再按 {harvest_area} 使用",false)
 			return
 	if action=="seed_area":
-		var bag:Dictionary=session.snapshot.get("players",{}).get(session.own_id,{}).get("inventory",{})
-		if int(bag.get("seeder",0))<1:
-			_notice("先到工作台製作手推播種機，再按 {seed_area} 使用",false)
+		if not World.PUBLIC_TILLER.can_use(session.snapshot.get("players",{}).get(session.own_id,{}),"seeder"):
+			_notice("先製作手推播種機或到渡口農機架借用，再按 {seed_area} 使用",false)
 			return
 	if action=="till_area":
 		if not World.PUBLIC_TILLER.can_till(session.snapshot.get("players",{}).get(session.own_id,{})):
@@ -2486,7 +2982,25 @@ func _select_tool(action:String,keep_blueprint:=false) -> void:
 	selected_label.text=binding_text(selected_label.text)
 	if session:
 		_apply_regional_tool_hint(str(session.snapshot.get("region_id","home")))
+		var own:Dictionary=session.snapshot.get("players",{}).get(session.own_id,{})
+		if not own.is_empty():_refresh_seed_stock_hint(own.get("inventory",{}))
 	get_viewport().gui_release_focus()
+
+func _empty_seed_hint() -> String:
+	var step := World.CHAPTER_ONE.first_crop_step(session.snapshot, session.own_id)
+	if step.get("id") == "fund_seed":
+		return "%s · 看渡口來信的下一步" % str(step.text)
+	var change:="在選單選「作物種子」" if controller_navigation else binding_text("按 {seeds} 換種子")
+	return "%s種子用完了 · %s，或向小栗購買"%[World.CROPS[crop].name,change]
+
+func _refresh_seed_stock_hint(inventory:Dictionary) -> void:
+	if selected not in ["seed","seed_area"]:return
+	var stock:=int(inventory.get(crop+"_seed",0))
+	if stock<=0:
+		selected_label.text="%s種子 ×0 · 已用完"%World.CROPS[crop].name
+	elif selected=="seed" and _carried_range_tool().is_empty():
+		var change:="選單可換種子" if controller_navigation else binding_text("{seeds} 換種子")
+		selected_label.text="%s種子 ×%d · %s"%[World.CROPS[crop].name,stock,change]
 
 func _remove_tool_hint(snapshot:Dictionary) -> String:
 	if not is_instance_valid(view) or not view.show_target:return REMOVE_TOOL_HINT
@@ -2499,6 +3013,74 @@ func _remove_tool_hint(snapshot:Dictionary) -> String:
 	return "空農田 · 點擊恢復草地" if str(plot.get("kind","")).is_empty() else "農田還有作物 · 收成後才能恢復草地"
 
 func _apply_regional_tool_hint(region:String) -> bool:
+	if region==World.CHISHANG.REGION:
+		selected_label.text="沿田路找導覽牌、打穀棚與共餐長桌，靠近按 %s"%binding_label("interact")
+		return true
+	if region==World.SANYI.REGION:
+		selected_label.text="沿木雕街找導覽牌、木紋工坊與窗牌展示架，靠近按 %s"%binding_label("interact")
+		return true
+	if region==World.FUCHENG.REGION:
+		var qixi:Dictionary=session.snapshot.get(World.FUCHENG_QIXI.VIEW_KEY,{})
+		if str(qixi.get("phase","")) in ["open","catchup"]:
+			selected_label.text="走近攤位或小棠、阿澄，按 %s 聊聊"%binding_label("interact")
+		else:
+			selected_label.text="沿五條港石板巷找導覽牌、紙藝攤、茶攤與小舞台，靠近按 %s"%binding_label("interact")
+		return true
+	if region==World.DONGGANG_SHIPWRIGHT.REGION:
+		selected_label.text="沿岸找上色台、掛旗桌或碼頭，靠近按 %s"%binding_label("interact")
+		return true
+	if region==World.YUANLI_DAY.REGION:
+		selected_label.text="沿曬草場找分草架、備料架、織架與掛席架，靠近按 %s"%binding_label("interact")
+		return true
+	if region==HaikouUI.Rules.REGION:
+		selected_label.text="沿海堤找三面風旗、港邊工坊或觀景座，靠近按 %s"%binding_label("interact")
+		return true
+	if region==MagongUI.Rules.REGION:
+		selected_label.text="沿海堤找地圖看板、燈架與岸邊觀景處，靠近按 %s"%binding_label("interact")
+		return true
+	if region==LukangUI.Rules.REGION:
+		selected_label.text="沿老街找立蛋桌或麵茶攤，靠近按 %s"%binding_label("interact")
+		return true
+	if region==World.XINPU_DAY.REGION:
+		selected_label.text="沿曬場找備果桌、曬架與棚子，靠近按 %s"%binding_label("interact")
+		return true
+	if region==World.PINGLIN.REGION:
+		selected_label.text="到茶院找阿霧，或靠近茶桌按 %s 互動"%binding_label("interact")
+		return true
+	if region==World.XINGANG.REGION:
+		selected_label.text="靠近拼陶桌、陶窯或站牌，按 %s 互動"%binding_label("interact")
+		return true
+	if region==World.QIGU.REGION:
+		var next_site:=World.QIGU.route_target(session.snapshot)
+		selected_label.text="%s · 按 %s 看路線"%[World.QIGU.LABELS[next_site],binding_label("map")]
+		return true
+	if region==World.MADOU.REGION:
+		selected_label.text="靠近柚樹、裝箱棚或轉運台，按 %s 互動"%binding_label("interact")
+		return true
+	if region==World.MEINONG_FARM.REGION:
+		selected_label.text="沿路找蘿蔔田、分籃桌和湯灶，按 %s 互動"%binding_label("interact")
+		return true
+	if region==World.NANLIAO_HARBOR.REGION:
+		var state:Dictionary=session.snapshot
+		var person:Dictionary=state.get("players",{}).get(session.own_id,{})
+		var seat_key:String=person.get(World.RESIDENT_GOALS.MASTER_BENCH_SEAT,{}).get("cell","")
+		if World.NANLIAO_TIDE.WATCH_SEATS.has(seat_key):
+			selected_label.text="觀燈席・%s 或移動起身"%binding_label("interact")
+			return true
+		if selected=="fish":return false
+		var tide:Dictionary=session.snapshot.get(World.NANLIAO_TIDE.VIEW_KEY,{})
+		var prompt:="暮潮釣會・靠近借竿桌按 %s" if tide.get("phase") in ["invite","open"] else "靠近港邊設施，按 %s 互動"
+		selected_label.text=prompt%binding_label("interact")
+		return true
+	if region==World.PINGXI_STREET.REGION:
+		selected_label.text="靠近站牌或街區景點，按 %s 互動"%binding_label("interact")
+		return true
+	if region==World.XINSHE_MARKET.REGION:
+		selected_label.text="靠近攤位按 %s 互動"%binding_label("interact")
+		return true
+	if region==World.DONGSHI_HARBOR.REGION and selected!="fish":
+		selected_label.text="靠近站牌或港邊設施，按 %s 互動"%binding_label("interact")
+		return true
 	if region==World.REGIONS.HOME and selected in ["hoe","water","seed","harvest"]:
 		var upgraded_tool:=_carried_range_tool()
 		if not upgraded_tool.is_empty():
@@ -2557,6 +3139,10 @@ func _apply_regional_tool_hint(region:String) -> bool:
 	return true
 
 func _input(event:InputEvent) -> void:
+	if not playing and is_instance_valid(modal) and modal.get_meta("life_modal_layout","")==AvatarUI.LAYOUT and event is InputEventKey and event.pressed and not event.echo and InputBindings.event_key(event)==KEY_ESCAPE:
+		_close_modal()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
 		var stick:Vector2=controller_sticks.get(event.device,Vector2.ZERO)
 		stick[event.axis]=clampf(event.axis_value,-1.0,1.0)
@@ -2601,6 +3187,9 @@ func _input(event:InputEvent) -> void:
 			return
 	if not playing:return
 	if event is InputEventJoypadButton and event.pressed:
+		if DragonBoatUI.handle_gamepad(self,event.button_index):
+			get_viewport().set_input_as_handled()
+			return
 		if is_instance_valid(modal) and modal.has_meta("controller_shortcuts") and LifeShell.shortcut_direction(self,event.button_index):
 			get_viewport().set_input_as_handled()
 			return
@@ -2620,7 +3209,19 @@ func _input(event:InputEvent) -> void:
 			if _controller_menu_direction(event.button_index,board_controls):
 				get_viewport().set_input_as_handled()
 				return
+		# A modal opened by keyboard/mouse has no focus owner, so D-pad navigation would do nothing; the first D-pad press moves focus into it.
+		if is_instance_valid(modal) and event.button_index in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+			var rescue_focus:=get_viewport().gui_get_focus_owner()
+			if rescue_focus==null or not modal.is_ancestor_of(rescue_focus):
+				_focus_controller_menu(modal)
+				get_viewport().set_input_as_handled()
+				return
 		if event.button_index==JOY_BUTTON_A and is_instance_valid(modal):
+			if is_instance_valid(map_view) and map_view.map_signal_mode and get_viewport().gui_get_focus_owner()==map_view:
+				var first_marker:=modal.find_child("LocalMapSignal_wood",true,false) as Button
+				if first_marker!=null:first_marker.grab_focus()
+				get_viewport().set_input_as_handled()
+				return
 			var focused:=get_viewport().gui_get_focus_owner() as BaseButton
 			if focused!=null and modal.is_ancestor_of(focused) and not focused.disabled and (focused is CheckBox or focused is CheckButton or focused.name in ["BuildPlace","SaveComfort","PauseTrade","PauseComfort","PauseHelp"] or (board_controls or resident_controls or modal.has_meta("trade_view")) and focused is Button):
 				if focused.name=="BuildPlace":controller_aim=true
@@ -2645,6 +3246,9 @@ func _input(event:InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.button_index==JOY_BUTTON_X and preload("res://scripts/processing_queue_ui.gd").focus_primary(self):
+			get_viewport().set_input_as_handled()
+			return
+		if event.button_index==JOY_BUTTON_X and life_panels.focus_stall_offer(self):
 			get_viewport().set_input_as_handled()
 			return
 		if event.button_index==JOY_BUTTON_X and TravelUI.focus_departure(self):
@@ -2677,8 +3281,15 @@ func _input(event:InputEvent) -> void:
 		if event.button_index==JOY_BUTTON_X and logistics_ui.focus_primary(self):
 			get_viewport().set_input_as_handled()
 			return
+		# T074/T092: B on a page opened from the festival calendar returns to the calendar origin.
+		if event.button_index==JOY_BUTTON_B and FestivalCalendarUI.controller_back(self):
+			get_viewport().set_input_as_handled()
+			return
 		if event.button_index in [JOY_BUTTON_B,JOY_BUTTON_START]:
 			_cancel_navigation()
+			get_viewport().set_input_as_handled()
+			return
+		if _blueprint_pad_button(event.button_index):
 			get_viewport().set_input_as_handled()
 			return
 		if event.button_index==JOY_BUTTON_A and _world_keyboard_allowed():
@@ -2715,7 +3326,7 @@ func _input(event:InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	# Blueprint capture drag: same before-GUI release rule, but never build_area.
-	if capture_drag and event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+	if capture_drag and not blueprint_capture_by_pad and event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
 		_finish_capture_drag(event.position)
 		return
@@ -2889,10 +3500,10 @@ func _controller_world_button(index:int,device:int=GATHER_NONE) -> bool:
 ## 未擁有的跳過，避免輪到被 _select_tool 拒絕的工具而卡住。只讀快照，不送伺服器。
 func controller_tool_cycle() -> Array:
 	var cycle:Array=CONTROLLER_TOOLS.duplicate()
-	var bag:Dictionary=session.snapshot.get("players",{}).get(session.own_id,{}).get("inventory",{}) if session else {}
+	var person:Dictionary=session.snapshot.get("players",{}).get(session.own_id,{}) if session else {}
 	var at:=cycle.find("fish")+1
 	for machine in [["till_area","tiller"],["seed_area","seeder"],["harvest_area","harvester"]]:
-		if int(bag.get(machine[1],0))>0 or (machine[1]==World.PUBLIC_TILLER.ITEM and session and World.PUBLIC_TILLER.borrowed(session.snapshot.get("players",{}).get(session.own_id,{}))):
+		if World.PUBLIC_TILLER.can_use(person,machine[1]):
 			cycle.insert(at,machine[0])
 			at+=1
 	return cycle
@@ -2995,6 +3606,11 @@ func _use_selected_at(cell:Vector2i,gather_device:int=GATHER_NONE,pointer:=Vecto
 		gather_hold={"tool":selected,"cell":cell,"device":gather_device}
 		_send_gather_hit()
 		return
+	if selected in ["seed","seed_area"]:
+		var own:Dictionary=session.snapshot.get("players",{}).get(session.own_id,{})
+		if not own.is_empty() and int(own.get("inventory",{}).get(crop+"_seed",0))<=0:
+			_notice(_empty_seed_hint(),false)
+			return
 	if spread_tool and not _carried_range_tool().is_empty():
 		session.perform(selected,target,"spread:"+crop if selected=="seed" else "spread")
 		return
@@ -3348,11 +3964,17 @@ func _layout_blueprint_strip() -> void:
 
 func _blueprint_changed() -> void:
 	var mode:=_blueprint_mode()
-	if mode!="capture":capture_drag=false
+	if mode!="capture":
+		capture_drag=false
+		blueprint_capture_by_pad=false
 	if mode!="idle":
 		# A blueprint mode replaces any half-finished ordinary drag or move.
 		area_drag=false
 		moving_object=false
+	if controller_navigation and mode in ["capture","placing"]:controller_aim=true
+	if not blueprint_pad_armed.is_empty() and blueprint_pad_armed!=_blueprint_pad_key():
+		blueprint_pad_armed=""
+		_blueprint_release_strip_focus()
 	_blueprint_sync()
 
 func _blueprint_applied(_result:Dictionary) -> void:
@@ -3394,8 +4016,9 @@ func _blueprint_sync() -> void:
 func _blueprint_process(mouse:Vector2) -> void:
 	if blueprints==null:return
 	var mode:=_blueprint_mode()
-	var over_world:=_world_pointer_allowed(mouse)
-	var cell:Vector2i=view.to_cell(mouse)
+	var pad_aim:=controller_aim or (capture_drag and blueprint_capture_by_pad)
+	var over_world:=_world_keyboard_allowed() if pad_aim else _world_pointer_allowed(mouse)
+	var cell:Vector2i=_controller_target() if pad_aim else view.to_cell(mouse)
 	if mode=="placing" and not blueprints.locked and over_world and cell!=blueprints.origin:
 		blueprints.move_origin(cell)
 	if mode!="idle" and mode!="capture":view.show_target=false
@@ -3427,6 +4050,7 @@ func _blueprint_world_click(point:Vector2) -> bool:
 	match mode:
 		"capture":
 			capture_drag=true
+			blueprint_capture_by_pad=false
 			capture_start=cell
 		"placing":
 			# Clicking the ground again re-pins there and asks for a fresh quote.
@@ -3444,7 +4068,14 @@ func _finish_capture_drag(point:Vector2) -> void:
 	if not _world_pointer_allowed(point):
 		_notice("已取消這次框選（放開在介面上），沒有建立藍圖。",true)
 		return
-	var area:=_capture_rect(capture_start,view.to_cell(point))
+	_finish_capture_cell(view.to_cell(point))
+
+## Shared by the mouse release and the pad's second X: size check, capture, folio.
+func _finish_capture_cell(cell:Vector2i) -> void:
+	capture_drag=false
+	blueprint_capture_by_pad=false
+	if _blueprint_mode()!="capture":return
+	var area:=_capture_rect(capture_start,cell)
 	if area.size.x>BLUEPRINT_MAX_SPAN or area.size.y>BLUEPRINT_MAX_SPAN:
 		_notice("框選範圍 %d×%d 太大，最多 %d×%d 格；請重新拖曳。"%[area.size.x,area.size.y,BLUEPRINT_MAX_SPAN,BLUEPRINT_MAX_SPAN],false)
 		return
@@ -3455,6 +4086,97 @@ func _finish_capture_drag(point:Vector2) -> void:
 		_blueprint_menu()
 	elif not str(result.get("reason","")).is_empty():
 		_notice(str(result.reason),false)
+
+## Arm key of the pad's explicit second confirmation; "" when nothing can be armed.
+func _blueprint_pad_key() -> String:
+	if blueprints==null:return ""
+	var mode:=_blueprint_mode()
+	if mode=="placing":
+		if not blueprints.locked or blueprints.quote_waiting or not bool(blueprints.quote.get("ok",false)):return ""
+		var origin:Vector2i=blueprints.origin
+		return "%s|%d|%d,%d|%d"%[str(blueprints.quote.get("hash","")),int(blueprints.turns),origin.x,origin.y,int(blueprints.locked)]
+	if mode=="unknown" or (mode=="idle" and blueprints.busy()):
+		return "retry|"+str(blueprints.pending.get("nonce",""))
+	return ""
+
+func _blueprint_strip_button(button_name:String) -> Button:
+	if not is_instance_valid(blueprint_strip):return null
+	return blueprint_strip.find_child(button_name,true,false) as Button
+
+func _blueprint_release_strip_focus() -> void:
+	if not is_instance_valid(blueprint_strip) or not blueprint_strip.is_inside_tree():return
+	var focus:=get_viewport().gui_get_focus_owner()
+	if focus!=null and blueprint_strip.is_ancestor_of(focus):focus.release_focus()
+
+## Pad buttons while a blueprint mode (or pending construction) is active. Returns true
+## when the press belongs to the blueprint flow; D-pad is left to _controller_world_button.
+func _blueprint_pad_button(index:int) -> bool:
+	if blueprints==null or not _world_keyboard_allowed():return false
+	if _beach_shovel_active() or _cooking_relay_active() or _lost_chicks_active() or _in_cart_gallery():return false
+	var mode:=_blueprint_mode()
+	var busy:bool=blueprints.busy()
+	if mode=="idle" and not busy:return false
+	if index==JOY_BUTTON_A:return _blueprint_pad_confirm(mode)
+	if not index in [JOY_BUTTON_X,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_STICK]:return false
+	controller_aim=true
+	match index:
+		JOY_BUTTON_X:
+			var cell:=_controller_target()
+			match mode:
+				"capture":
+					if capture_drag and blueprint_capture_by_pad:_finish_capture_cell(cell)
+					else:
+						capture_drag=true
+						blueprint_capture_by_pad=true
+						capture_start=cell
+				"placing":
+					if blueprints.locked:blueprints.reposition()
+					blueprints.pin_origin(cell)
+				_:_blueprint_pad_busy_notice(mode)
+		JOY_BUTTON_RIGHT_SHOULDER:
+			if mode=="placing":blueprints.rotate()
+		JOY_BUTTON_LEFT_SHOULDER:
+			if mode=="placing" and blueprints.locked:blueprints.reposition()
+	return true
+
+func _blueprint_pad_busy_notice(mode:String) -> void:
+	if action_clock>0:return
+	action_clock=0.6
+	_notice("藍圖施工%s，期間不能用工具改動地面；可以移動、開選單或關閉視窗。"%("送出中，等待島上回覆" if mode=="submitting" else "結果未確認，請在側欄重試確認"),false)
+
+## A in a blueprint mode: never an ordinary interact; confirm/retry need a second A.
+func _blueprint_pad_confirm(mode:String) -> bool:
+	if mode=="capture":
+		_notice("先用十字鍵瞄準，按 X 定第一角、再按 X 定對角。",true)
+		return true
+	if mode=="submitting":
+		_blueprint_pad_busy_notice(mode)
+		return true
+	var button_name:="BlueprintConfirm" if mode=="placing" else "BlueprintRetry"
+	if mode=="placing":
+		if not blueprints.locked:
+			_notice("先用十字鍵瞄準，按 X 鎖定落點並估價。",true)
+			return true
+		if blueprints.quote_waiting:
+			_notice("估價中，請稍候。",true)
+			return true
+		if not bool(blueprints.quote.get("ok",false)):
+			var refusal:=str(blueprints.quote.get("message",""))
+			_notice(refusal if not refusal.is_empty() else "目前沒有可用報價，按 X 重新鎖定落點估價。",false)
+			return true
+	var button:=_blueprint_strip_button(button_name)
+	var key:=_blueprint_pad_key()
+	if button==null or not button.is_visible_in_tree() or button.disabled or key.is_empty():
+		_notice("現在還不能確認，請看側欄說明。",false)
+		return true
+	if blueprint_pad_armed!=key:
+		blueprint_pad_armed=key
+		button.grab_focus()
+		_notice("再按 A 確認施工並扣除材料。X 換位置，B 取消。" if mode=="placing" else "再按 A 用同一筆記錄重新查詢結果。",true)
+		return true
+	blueprint_pad_armed=""
+	button.pressed.emit()
+	return true
 
 func _interact() -> void:
 	if World.CHICKEN_CUDDLE.holder(session.snapshot)==session.own_id and not session.own_id.is_empty():
@@ -3470,6 +4192,12 @@ func _interact() -> void:
 	var p:Dictionary=s.players[session.own_id]
 	var seat:Dictionary=p.get(World.RESIDENT_GOALS.MASTER_BENCH_SEAT,{})
 	var seat_key:String=seat.get("cell","")
+	if s.get("region_id")==World.NANLIAO_TIDE.REGION and World.NANLIAO_TIDE.WATCH_SEATS.has(seat_key):
+		session.perform(World.NANLIAO_TIDE.ACTION,World.NANLIAO_TIDE.WATCH_SEATS[seat_key],"stand")
+		return
+	if s.get("region_id")==HaikouUI.Rules.REGION and HaikouUI.Rules.SEATS.has(seat_key):
+		session.perform(HaikouUI.ACTION,HaikouUI.Rules.SEATS[seat_key],"stand")
+		return
 	if World.RESIDENT_GOALS.aru_public_bench(s.objects.get(seat_key,{})):
 		session.perform(World.RESIDENT_GOALS.MASTER_BENCH_SIT,World.cell(seat_key))
 		return
@@ -3528,15 +4256,91 @@ func _interact() -> void:
 	var closest:=""
 	var dist:=3.2
 	var points:Dictionary={}
+	if region==World.DADAOCHENG_STREET.REGION:
+		points=World.dadaocheng_points(s,pos)
+	if region==World.DONGSHI_HARBOR.REGION:
+		points.merge(World.DONGSHI_HARBOR.points(pos))
+	if region==World.NANLIAO_HARBOR.REGION:
+		points.merge(World.NANLIAO_HARBOR.points(pos))
+		points.merge(World.NANLIAO_TIDE.points(s,pos,World.NANLIAO_HARBOR.REACH))
+	if region==World.MEINONG_FARM.REGION:
+		points.merge(World.MEINONG_FARM.points(pos))
+	if region==World.YUANLI_DAY.REGION:
+		for site:String in World.YUANLI_DAY.SITE_CELLS:
+			points[World.YUANLI_DAY.POINT_PREFIX+site]=Vector2(World.YUANLI_DAY.SITE_CELLS[site])+Vector2(0.5,0.5)
+	if region==HaikouUI.Rules.REGION:
+		for site:String in HaikouUI.Rules.SITE_CELLS:
+			points[HaikouUI.Rules.POINT_PREFIX+site]=Vector2(HaikouUI.Rules.SITE_CELLS[site])+Vector2(0.5,0.5)
+		for haikou_seat:String in HaikouUI.Rules.SEATS:
+			points[HaikouUI.Rules.POINT_PREFIX+"seat:"+haikou_seat]=Vector2(HaikouUI.Rules.SEATS[haikou_seat])+Vector2(0.5,0.5)
+	if region==MagongUI.Rules.REGION:
+		for magong_site:String in MagongUI.Rules.SITE_CELLS:
+			points[MagongUI.Rules.POINT_PREFIX+magong_site]=Vector2(MagongUI.Rules.SITE_CELLS[magong_site])+Vector2(0.5,0.5)
+		for magong_spot:String in MagongUI.Rules.WATCH_SPOTS:
+			points[MagongUI.Rules.POINT_PREFIX+"watch:"+magong_spot]=Vector2(MagongUI.Rules.WATCH_SPOTS[magong_spot])+Vector2(0.5,0.5)
+		points[MagongUI.Rules.POINT_PREFIX+"host"]=Vector2(MagongUI.Rules.HOST_CELL)+Vector2(0.5,0.5)
+		for magong_stall:String in MagongUI.Rules.STALL_IDS:
+			points[MagongUI.Rules.POINT_PREFIX+"stall:"+magong_stall]=Vector2(MagongUI.Rules.stall_cell(magong_stall))+Vector2(0.5,0.5)
+	if region==LukangUI.Rules.REGION:
+		for lukang_site:String in LukangUI.Rules.SITE_CELLS:
+			points[LukangUI.Rules.POINT_PREFIX+lukang_site]=Vector2(LukangUI.Rules.SITE_CELLS[lukang_site])+Vector2(0.5,0.5)
+		points[LukangUI.Rules.POINT_PREFIX+"host"]=Vector2(LukangUI.Rules.HOST_CELL)+Vector2(0.5,0.5)
+	if region==World.CHISHANG.REGION:
+		for site:String in World.CHISHANG.SITES:
+			points[World.CHISHANG.POINT_PREFIX+site]=Vector2(World.CHISHANG.SITES[site])+Vector2(0.5,0.5)
+		var host_pose:Dictionary=view.chishang_host_pose(float(s.time))
+		if not host_pose.is_empty():points[World.CHISHANG.POINT_PREFIX+"host"]=host_pose.position
+	if region==World.SANYI.REGION:
+		# 與 world_view 相同：只有 REACH 內的地標成為互動目標（名牌與 E 的對象一致）。
+		for carving_site:String in World.SANYI.SITE_ORDER:
+			var carving_center:=Vector2(World.SANYI.SITES[carving_site])+Vector2(0.5,0.5)
+			if pos.distance_to(carving_center)<=World.SANYI.REACH:points[World.SANYI.POINT_PREFIX+carving_site]=carving_center
+	if region==World.FUCHENG.REGION:
+		# 與 world_view 相同：只有 REACH 內的地標成為互動目標。
+		points.merge(World.FUCHENG.points(pos))
+	if region==World.XINPU_DAY.REGION:
+		for site:String in World.XINPU_DAY.SITE_CELLS:
+			points[World.XINPU_POINT_PREFIX+site]=Vector2(World.XINPU_DAY.SITE_CELLS[site])+Vector2(0.5,0.5)
+		points.merge(XinpuFarmer.points(s,pos))
+	if region==World.DONGGANG_SHIPWRIGHT.REGION:
+		for site:String in World.DONGGANG_SHIPWRIGHT.SITE_CELLS:
+			var center:=Vector2(World.DONGGANG_SHIPWRIGHT.SITE_CELLS[site])+Vector2(0.5,0.5)
+			if pos.distance_to(center)<=2.6:points[World.DONGGANG_POINT_PREFIX+site]=center
+		points.merge(DonggangHost.points(s,pos))
+	if region==World.MADOU.REGION:
+		points.merge(World.MADOU.points(pos))
+	if region==World.QIGU.REGION:
+		points.merge(World.QIGU.points(pos,s))
+	if region==World.XINGANG.REGION:
+		points.merge(World.XINGANG.points(pos,s))
+	if region==World.PINGLIN.REGION:
+		points.merge(World.PINGLIN.points(pos))
+		points.merge(World.PINGLIN.resident_points(s,pos))
+	if region==World.PINGXI_STREET.REGION:
+		points.merge(World.PINGXI_STREET.points(pos))
+	if region==World.XINSHE_MARKET.REGION:
+		points.merge(World.XINSHE_MARKET.points(pos))
+		points.merge(World.XINSHE_FAIR_VENUE.points(s))
+		points.merge(World.xinshe_workshop_points(s))
 	if region==World.Fox.REGION:points.merge(World.Fox.points(p))
 	points.merge(TeaUI.interaction_points(region,s))
+	points.merge(World.TEA_EXHIBIT_VENUE.points(s))
 	points.merge(FlowerUI.interaction_points(region))
+	points.merge(World.FLOWER_PARADE_VENUE.points(s))
+	points.merge(World.JIBEI_VENUE.points(s))
 	points.merge(SaltUI.interaction_points(region))
+	points.merge(World.SALT_MIRROR_VENUE.points(s))
+	points.merge(World.BEIMEN_TASTING_VENUE.points(s))
 	points.merge(PartyCartArt.points(s))
 	# 第 40 章北門儲滷槽（工寮東側）：不在 SaltUI.interaction_points（那份與 salt_world_art.sites() 對應）。
 	if region==SaltBrineUI.Brine.REGION:points[SaltBrineUI.POINT]=Vector2(SaltBrineUI.Brine.TANK)+Vector2(0.5,0.5)
 	if region=="home":
 		points={"board":Vector2(40.5,29.5),"shop":Vector2(43.5,29.5),"animal":Vector2(45.7,33.8),"quarry":Vector2(54.5,25.5),"copper":Vector2(World.COPPER_CELL)+Vector2(0.5,0.5)}
+		if s.has(World.RESIDENT_GOALS.MURAL_KEY):
+			points[World.RESIDENT_GOALS.MURAL_POINT]=World.RESIDENT_GOALS.MURAL_DISPLAY
+		var errand_center:=Vector2(World.PORT_ERRAND.SITE)+Vector2(0.5,0.5)
+		if int(s.get(World.PORT_ERRAND.VIEW_KEY,{}).get("step",0))==1 and pos.distance_to(errand_center)<=World.PORT_ERRAND.REACH:
+			points[World.PORT_ERRAND.POINT]=errand_center
 		if s.get(World.MILL_RESTORATION.SITE_VISIBLE,false):
 			points[World.MILL_RESTORATION.POINT]=Vector2(World.MILL_RESTORATION.DOOR)+Vector2(0.5,0.5)
 		var spring:Dictionary=s.get("own_spring_garden",{})
@@ -3545,6 +4349,21 @@ func _interact() -> void:
 				if not World.SPRING_GARDEN.has_stamp(int(spring.get("mask",0)),station):
 					points["spring_garden:"+station]=Vector2(World.SPRING_GARDEN.SPOTS[station].cell)+Vector2(0.5,0.5)
 		points.merge(WarmLanternArt.points(s))
+		HuazhaiFestivalArt.add_points(s,points)
+		points.merge(World.MOON_SUPPER_VENUE.points(s))
+		if World.wangan_chime_fair_site(s):
+			points[World.WANGAN_CHIME_FAIR.ACTION]=Vector2(World.WANGAN_CHIME_CELL)+Vector2(0.5,0.5)
+		points.merge(World.WANGAN_DRIFT_VENUE.points(s))
+		points.merge(World.WANGAN_SEED_FAIR.points(s,pos))
+		if World.wangan_harvest_show_site(s) and World.harvest_show_cell(s)!=World.HUAZHAI.BOARD:
+			points[World.WANGAN_HARVEST_SHOW.ACTION]=Vector2(World.WANGAN_HARVEST_CELL)+Vector2(0.5,0.5)
+		var harvest_host:=World.wangan_harvest_host_position(s)
+		if harvest_host.is_finite():points[World.WANGAN_HARVEST_HOST_POINT]=harvest_host
+		points.merge(World.wangan_harvest_resident_points(s))
+		points.merge(World.WANGAN_LIGHTHOUSE_VENUE.points(s))
+		points.merge(World.WANGAN_STAR_NIGHT_VENUE.points(s))
+		points.merge(RepairDayUI.points(s))
+		points.merge(World.wangan_late_stall_points(s))
 		points.merge(StrollArt.points(s))
 		points.merge(BeachTreasureArt.points(s))
 		points.merge(CookingRelayArt.points(s))
@@ -3560,7 +4379,8 @@ func _interact() -> void:
 			for animal_id in World.LIVESTOCK.ANIMALS:
 				points["livestock:"+animal_id]=Vector2(World.LIVESTOCK.ANIMALS[animal_id].cell)+Vector2(0.5,0.5)
 		for resident in Village.ids_for_region(region):
-			if resident!="xiaoli":points[resident]=Vector2(Village.resident_cell(s,resident))+Vector2(0.5,0.5)
+			if resident!="xiaoli" or Village.resident_cell(s,"xiaoli")!=Village.NPCS.xiaoli.cell:
+				points[resident]=Village.resident_position(s,resident)
 	# T066：走近即可開好感頁的居民（棉棉、阿潮、暖暖），出現條件與站位由伺服器同一套規則判定。
 	for walk_id:String in World.RESIDENT_BOND.WALK_UP:
 		var walk_spot:Array=World.bond_place(s,walk_id)
@@ -3617,8 +4437,10 @@ func _interact() -> void:
 		points["transit:"+station_id]=Vector2(World.TRANSIT.points(region)[station_id].cell)+Vector2(0.5,0.5)
 	if region=="lanyang":
 		points["gardener"]=Vector2(World.LANYANG_LIFE.SERVICE)+Vector2(0.5,0.5)
-		for blockage in World.LANYANG_LIFE.BLOCKAGES:
-			if not s.get("lanyang_life",{}).get("cleared",{}).has(World.key(blockage)):points["ditch:"+World.key(blockage)]=Vector2(blockage)+Vector2(0.5,0.5)
+		points.merge(World.LANYANG_CANAL_DAY_VENUE.points(s))
+		points.merge(DragonBoatUI.points(s))
+		points.merge(World.DRAGON_BANK.points(s))
+		points.merge(World.LANYANG_LIFE.blockage_points(s.get("lanyang_life", {}), pos))
 		if s.get("lanyang_life",{}).get("repaired",false):
 			for site in World.HISTORY_MEMORY.OBSERVATIONS:points["memory:"+World.key(site)]=Vector2(site)+Vector2(0.5,0.5)
 	elif region=="jinguashi":
@@ -3628,6 +4450,7 @@ func _interact() -> void:
 		points["mine_site:entry"]=Vector2(World.MINES.ENTRY)+Vector2(0.5,0.5)
 		for site in World.JINGUASHI.NODES:points["mine:"+World.key(site)]=Vector2(site)+Vector2(0.5,0.5)
 		points[GoldPanUI.POINT]=Vector2(World.GOLD_PANNING.SITE)+Vector2(0.5,0.5) # 第 40 章河邊淘砂金
+		points.merge(World.MINE_LANTERN_VENUE.points(s))
 		points[OreRouteUI.POINT]=Vector2(OreRouteUI.cart_point_cell(s))+Vector2(0.5,0.5) # 第 40 章運礦台車（位置隨階段移動；T066 推空車時改成劇情空車）
 	elif region.begins_with("mine_"):
 		var survey_point:Vector2i=World.MINE_SURVEY.POINTS[int(region.trim_prefix("mine_"))]
@@ -3643,13 +4466,16 @@ func _interact() -> void:
 			points["mine_mud"]=Vector2(mud_site)+Vector2(0.5,0.5)
 		points.merge(GuardianUI.points(s,p,region,int(s.get("mine_depths",{}).get("unlocked",1))))
 		points.merge(ShyUI.points(s,p,region,int(s.get("mine_depths",{}).get("unlocked",1))))
+		points.merge(CrabUI.points(s,p))
 		points.merge(World.PORTER.interaction_points(s,p))
 		points.merge(World.MEADOW_ADVENTURE.interaction_points(s,p))
 		for site in World.MINES.NODES:points["extract:"+World.key(site)]=Vector2(site)+Vector2(0.5,0.5)
 	for k in s.objects:
+		if s.objects[k].type==GuestRoomRules.GUEST_PLAQUE and GuestRoomRules.guest_plaque_visible(s,k,session.own_id):
+			points[k]=Vector2(World.cell(k))+Vector2(0.5,0.5)
 		if s.objects[k].type in World.INDUSTRY.SWITCHABLE_LAMPS and s.objects[k].get("owner")==session.own_id:points[k]=Vector2(World.cell(k))+Vector2(0.5,0.5)
 		if s.objects[k].type in World.RESIDENT_GOALS.FESTIVAL_BELL_KINDS or s.objects[k].type==World.WALL_FIXTURES.WATER_LISTENING_CHIME:points[k]=Vector2(World.cell(k))+Vector2(0.5,0.5)
-		if s.objects[k].type in [World.WELCOME_SIGN.KIND,World.WALL_FIXTURES.HOME_SIGN]:points[k]=Vector2(World.cell(k))+Vector2(0.5,0.5)
+		if s.objects[k].type in [World.WELCOME_SIGN.KIND,World.WALL_FIXTURES.HOME_SIGN,World.FLOWER_PARADE.KEEPSAKE,World.WANGAN_STAR_NIGHT.REWARD,World.DONGGANG_SHIPWRIGHT.REWARD]:points[k]=Vector2(World.cell(k))+Vector2(0.5,0.5)
 		if s.objects[k].type==World.INN_TEA_TABLE:points[k]=Vector2(World.cell(k))+Vector2(0.5,0.5)
 		if s.objects[k].type in [World.RESIDENT_GOALS.GARDEN_CHAIR,World.INDUSTRY.MUSHROOM_STOOL,World.INDUSTRY.WOOD_CHAIR,World.INDUSTRY.INDIGO_CUSHION]:points[k]=Vector2(World.cell(k))+Vector2(0.5,0.5)
 		if s.objects[k].type in [World.INDUSTRY.LUGGAGE_RACK,World.INDUSTRY.OBSERVATION_DESK,World.INDUSTRY.LEAF_DESK,World.INDUSTRY.SEED_CABINET,World.INDUSTRY.AQUARIUM,World.INDUSTRY.VINE_ARCH,World.INDUSTRY.POT_RACK,World.NURSERY_BOX.KIND,World.INDUSTRY.COAST_FISH_COUNTER,World.INDUSTRY.COAST_REGISTER,World.INDUSTRY.COAST_CART,World.INDUSTRY.MUSHROOM_TABLE,World.INDUSTRY.BAMBOO_TEA_TABLE,World.INDUSTRY.TEA_DISPLAY_CABINET,World.INDUSTRY.HOLLOW_BED,World.INDUSTRY.BEACH_CHAIR,World.INDUSTRY.RIVERSIDE_SCREEN,World.INDUSTRY.BAMBOO_LOUNGER,World.INDUSTRY.SHELL_TABLE,World.INDUSTRY.ROUNDED_TABLE,World.INDUSTRY.GRID_BOOKCASE,"table"]:points[k]=Vector2(World.cell(k))+Vector2(0.5,0.5)
@@ -3662,10 +4488,14 @@ func _interact() -> void:
 		World.POTTERY_WORKSHOP_INTERIOR.points(p,points)
 		if points.has(World.POTTERY_WORKSHOP_INTERIOR.PORTAL) and pos.distance_to(points[World.POTTERY_WORKSHOP_INTERIOR.PORTAL])>World.POTTERY_WORKSHOP_INTERIOR.REACH:
 			points.erase(World.POTTERY_WORKSHOP_INTERIOR.PORTAL)
+	# 府城七夕走動主持人最後才加入（與 world_view.interaction_focus 相同）：位置取自畫面上同一份 view.fucheng_hosts()，
+	# 等距時保留紙藝攤／茶攤／小舞台等原有點；對話只指路，不送任何動作。
+	if region==World.FUCHENG.REGION:points.merge(FuchengQixiUI.host_points(view.fucheng_hosts(),pos))
 	for key in points:
 		var distance:=pos.distance_to(points[key])
 		if distance<dist:closest=key;dist=distance
 	if region==World.ORE_ROUTE.REGION:closest=OreRouteUI.preferred_interaction(s,pos,closest,points)
+	if region==World.REGIONS.HOME:closest=World.winter_delivery_focus(s,pos,closest)
 	# T12: the open pavilion is only a fallback, so it never hides a nearer resident, chest, sign or any other point.
 	if closest.is_empty():closest=World.PAVILION.focus(s.objects,pos)
 	if not closest.is_empty():
@@ -3736,8 +4566,129 @@ func _interact() -> void:
 				control.disabled=(mode==access and s.crops[plot_key].has("harvest_access")) or (access=="friend" and mode=="friend:"+selected_friend)
 				body.add_child(control)
 			return
+		if closest.begins_with(World.DADAOCHENG_NEW_YEAR.KEY+":"):
+			DadaochengNewYearUI.open(self,closest.get_slice(":",1))
+			return
+		if closest.begins_with(World.DADAOCHENG_STREET.POINT_PREFIX):
+			_dadaocheng_visit(closest.trim_prefix(World.DADAOCHENG_STREET.POINT_PREFIX))
+			return
+		if closest.begins_with(World.DONGSHI_HARBOR.POINT_PREFIX):
+			_dongshi_visit(closest.trim_prefix(World.DONGSHI_HARBOR.POINT_PREFIX))
+			return
+		if closest.begins_with("xinshe_workshop:"):
+			XinsheWorkshopUI.open(self,closest.trim_prefix("xinshe_workshop:"))
+			return
+		if closest==World.XINSHE_FAIR_VENUE.PREFIX+"basket":
+			XinsheFairUI.open(self,"basket")
+			return
+		if closest.begins_with(World.MADOU.POINT_PREFIX):
+			MadouUI.open(self,closest.trim_prefix(World.MADOU.POINT_PREFIX))
+			return
+		if closest.begins_with(World.PINGLIN.RESIDENT_PREFIX):
+			PinglinResidentDialog.open(self,closest.trim_prefix(World.PINGLIN.RESIDENT_PREFIX))
+			return
+		if closest.begins_with(World.PINGLIN.POINT_PREFIX):
+			PinglinUI.open(self,closest.trim_prefix(World.PINGLIN.POINT_PREFIX))
+			return
+		if closest.begins_with(World.XINGANG.POINT_PREFIX):
+			var pottery_site:="kiln" if closest==World.XINGANG.HOST_POINT else closest.trim_prefix(World.XINGANG.POINT_PREFIX)
+			XingangUI.open(self,pottery_site)
+			return
+		if closest.begins_with(World.QIGU.POINT_PREFIX):
+			var qigu_site:="deck" if closest==World.QIGU.HOST_POINT else closest.trim_prefix(World.QIGU.POINT_PREFIX)
+			QiguUI.open(self,qigu_site)
+			return
+		if closest.begins_with(World.MEINONG_FARM.POINT_PREFIX):
+			MeinongUI.open(self,closest.trim_prefix(World.MEINONG_FARM.POINT_PREFIX))
+			return
+		if closest==XinpuFarmer.POINT:
+			XinpuFarmerDialog.open(self)
+			return
+		if closest.begins_with(World.YUANLI_DAY.POINT_PREFIX):
+			YuanliUI.open(self,closest.trim_prefix(World.YUANLI_DAY.POINT_PREFIX))
+			return
+		if closest.begins_with(HaikouUI.Rules.POINT_PREFIX):
+			HaikouUI.open(self,closest.trim_prefix(HaikouUI.Rules.POINT_PREFIX))
+			return
+		if closest.begins_with(MagongUI.Rules.POINT_PREFIX):
+			MagongUI.open(self,closest.trim_prefix(MagongUI.Rules.POINT_PREFIX))
+			return
+		if closest.begins_with(LukangUI.Rules.POINT_PREFIX):
+			LukangUI.open(self,closest.trim_prefix(LukangUI.Rules.POINT_PREFIX))
+			return
+		if closest.begins_with(World.CHISHANG.POINT_PREFIX):
+			var site:=closest.trim_prefix(World.CHISHANG.POINT_PREFIX)
+			var feast:Dictionary=s.get(World.CHISHANG_FEAST.VIEW_KEY,{})
+			if feast.get("phase","") in ["open","makeup"] or (site=="table" and (feast.get("can_claim",false) or feast.get("attended",false))):
+				ChishangFeastUI.open(self,"guide" if site=="host" else site)
+			else:ChishangUI.open(self,site)
+			return
+		if closest.begins_with(World.SANYI.POINT_PREFIX):
+			SanyiUI.open(self,closest.trim_prefix(World.SANYI.POINT_PREFIX))
+			return
+		if closest.begins_with(FuchengQixiUI.HOST_PREFIX):
+			FuchengQixiUI.open_host(self,closest.trim_prefix(FuchengQixiUI.HOST_PREFIX))
+			return
+		if closest.begins_with(World.FUCHENG.POINT_PREFIX):
+			FuchengUI.open(self,closest.trim_prefix(World.FUCHENG.POINT_PREFIX))
+			return
+		if closest.begins_with(RepairDayUI.Rules.POINT_PREFIX):
+			RepairDayUI.open(self,closest.trim_prefix(RepairDayUI.Rules.POINT_PREFIX))
+			return
+		if closest.begins_with(World.WANGAN_LATE_STALLS_PREFIX):
+			LateStallsUI.open(self,closest.trim_prefix(World.WANGAN_LATE_STALLS_PREFIX))
+			return
+		if closest.begins_with(World.XINPU_POINT_PREFIX):
+			XinpuUI.open(self,closest.trim_prefix(World.XINPU_POINT_PREFIX))
+			return
+		if closest==DonggangHost.POINT:
+			DonggangHostDialog.open(self)
+			return
+		if closest.begins_with(World.DONGGANG_POINT_PREFIX):
+			DonggangUI.open(self,closest.trim_prefix(World.DONGGANG_POINT_PREFIX))
+			return
+		if closest.begins_with(World.NANLIAO_HARBOR.POINT_PREFIX):
+			NanliaoUI.open(self,closest.trim_prefix(World.NANLIAO_HARBOR.POINT_PREFIX))
+			return
+		if closest==World.NANLIAO_TIDE.POINT:
+			NanliaoTideUI.open(self)
+			return
+		if closest.begins_with(World.NANLIAO_TIDE.WATCH_POINT):
+			var watch:Vector2i=World.NANLIAO_TIDE.WATCH_SEATS[closest.trim_prefix(World.NANLIAO_TIDE.WATCH_POINT)]
+			session.perform(World.NANLIAO_TIDE.ACTION,watch,"sit")
+			return
+		if closest.begins_with(World.PINGXI_STREET.POINT_PREFIX):
+			var pingxi_site := closest.trim_prefix(World.PINGXI_STREET.POINT_PREFIX)
+			var wish_phase: String = session.snapshot.get(World.PINGXI_WISH.VIEW_KEY,{}).get("phase","")
+			if pingxi_site != "lookout" and wish_phase in ["open","replay"]:
+				PingxiWishUI.open(self,pingxi_site)
+			else:
+				PingxiStreetUI.open(self,pingxi_site)
+			return
+		if closest.begins_with(World.XINSHE_MARKET.POINT_PREFIX):
+			_xinshe_visit(closest.trim_prefix(World.XINSHE_MARKET.POINT_PREFIX))
+			return
+		if closest.begins_with(World.JIBEI_VENUE.PREFIX):
+			JibeiWeirUI.open(self,closest.trim_prefix(World.JIBEI_VENUE.PREFIX))
+			return
+		if closest.begins_with(World.FLOWER_PARADE_VENUE.PREFIX):
+			FlowerParadeUI.open(self,closest.trim_prefix(World.FLOWER_PARADE_VENUE.PREFIX))
+			return
 		if closest.begins_with("flower:"):
 			FlowerUI.open(self,closest.trim_prefix("flower:"))
+			return
+		if closest.begins_with(World.TEA_EXHIBIT_VENUE.PREFIX):
+			TeaExhibitUI.open(self,closest.trim_prefix(World.TEA_EXHIBIT_VENUE.PREFIX))
+			return
+		if closest.begins_with(World.MINE_LANTERN_VENUE.PREFIX):
+			MineLanternUI.open(self,closest.trim_prefix(World.MINE_LANTERN_VENUE.PREFIX))
+			return
+		if closest.begins_with(World.BEIMEN_TASTING_VENUE.PREFIX):
+			if closest==World.BEIMEN_TASTING_VENUE.HOST_POINT:BeimenTastingUI.open_host(self)
+			else:BeimenTastingUI.open(self,closest.trim_prefix(World.BEIMEN_TASTING_VENUE.PREFIX))
+			return
+		if closest.begins_with(World.SALT_MIRROR_VENUE.PREFIX):
+			SaltMirrorUI.open(self,int(closest.trim_prefix(World.SALT_MIRROR_VENUE.PREFIX)))
 			return
 		if closest.begins_with("salt:"):
 			SaltUI.open(self,closest.trim_prefix("salt:"))
@@ -3768,6 +4719,7 @@ func _interact() -> void:
 		if closest=="mine_mud":_mine_mud_menu(int(p.get("mud_alcove",0)));return
 		if closest.begins_with(GuardianUI.POINT):GuardianUI.open(self,closest);return
 		if closest==ShyUI.POINT:ShyUI.interact(self);return
+		if closest in [CrabUI.POINT,CrabUI.CART_POINT]:CrabUI.interact(self,closest);return
 		if closest==World.PORTER.POINT:
 			var step:=World.PORTER.next_step(int(p.get(World.PORTER.FIELD,0)))
 			if not step.is_empty():session.perform(step.action,step.cell)
@@ -3797,17 +4749,26 @@ func _interact() -> void:
 			if RevisitUI.gardener_opens(s):RevisitUI.open(self,World.LANYANG_REVISIT.SERVICE)
 			else:_gardener_menu()
 			return
+		if closest.begins_with(World.LANYANG_CANAL_DAY_VENUE.PREFIX):
+			CanalDayUI.open(self,closest.trim_prefix(World.LANYANG_CANAL_DAY_VENUE.PREFIX))
+			return
 		if closest.begins_with("memory:"):
 			var memory_cell:=World.cell(closest.trim_prefix("memory:"))
 			if RevisitUI.available(s):RevisitUI.open(self,memory_cell)
 			else:HistoryUI.open(self,"observe",memory_cell)
 			return
 		if closest.begins_with("ditch:"):LanyangUI.open(self,"clear",World.cell(closest.trim_prefix("ditch:")));_layout_preview.call_deferred();return
+		var winter_guest:=World.winter_delivery_recipient(s)
+		if not winter_guest.is_empty() and (closest==winter_guest or (closest=="shop" and winter_guest=="xiaoli")):
+			session.perform(World.WINTER_SOLSTICE.ACTION,Village.resident_cell(s,winter_guest),"deliver:"+winter_guest)
+			return
 		if Village.NPCS.has(closest):_resident_menu(closest);return
 		if closest=="quarry":_quarry_menu();return
 		if closest=="copper":automation_ui.copper(self);return
 		if closest=="lingpopo_tree":LifeTasks.bell_inspection(self,"tree");return
 		if closest=="board":_board();return
+		if closest==World.RESIDENT_GOALS.MURAL_POINT:LifeTasks.public_mural(self);return
+		if closest==World.PORT_ERRAND.POINT:PortErrandUI.inspect(self);return
 		if closest==World.MILL_RESTORATION.POINT:
 			LifeTasks.mill_project(self,_close_modal,World.MILL_RESTORATION.DOOR)
 			return
@@ -3851,6 +4812,12 @@ func _interact() -> void:
 		if closest.begins_with(World.TEA_HOUSE_INTERIOR.SIT+":"):
 			session.perform(World.TEA_HOUSE_INTERIOR.SIT,World.cell(closest.get_slice(":",1)))
 			return
+		if closest==World.TEA_HOUSE_INTERIOR.COUNTER_POINT:
+			TeaUI.open(self,"house_inside",World.TEA_HOUSE_INTERIOR.COUNTER)
+			return
+		if closest.begins_with(World.TEA_HOUSE_INTERIOR.TABLE_PREFIX):
+			TeaUI.open(self,"house_table",World.cell(closest.get_slice(":",1)))
+			return
 		if closest=="market":MarketUI.open(self);return
 		if closest=="beach_treasure_sign":BeachTreasureUI.open(self);return
 		if closest.begins_with("beach_treasure:"):BeachTreasureUI.open(self,closest.get_slice(":",1));return
@@ -3860,6 +4827,40 @@ func _interact() -> void:
 		if closest.begins_with("cooking_relay:"):CookingRelayUI.open(self,closest.get_slice(":",1));return
 		if closest.begins_with(WarmLanternArt.POINT_PREFIX):
 			WarmNightUI.open(self,closest.get_slice(":",1))
+			return
+		if closest.begins_with(HuazhaiFestivalArt.PREP_PREFIX):
+			HuazhaiShadesUI.open(self,int(closest.trim_prefix(HuazhaiFestivalArt.PREP_PREFIX)))
+			return
+		if closest.begins_with(HuazhaiFestivalArt.PREFIX):
+			HuazhaiFestivalUI.open_station(self,int(closest.trim_prefix(HuazhaiFestivalArt.PREFIX)))
+			return
+		if closest==HuazhaiFestivalArt.STALL_POINT:
+			HuazhaiFestivalUI.open_stall(self)
+			return
+		if closest==World.MOON_SUPPER_VENUE.PREFIX+"stall":MoonSupperUI.open_stall(self);return
+		if closest==World.MOON_SUPPER_VENUE.PREFIX+"oven":MoonSupperUI.open_oven(self);return
+		if closest==World.WANGAN_CHIME_FAIR.ACTION:WanganChimeFairUI.open(self);return
+		if closest==World.WANGAN_DRIFT_VENUE.POINT:
+			DriftPostUI.open(self,_drift_post_site())
+			return
+		if closest==World.WANGAN_HARVEST_SHOW.ACTION:WanganHarvestShowUI.open(self);return
+		if closest.begins_with(World.WANGAN_SEED_FAIR.POINT):
+			SeedFairUI.open(self,closest.trim_prefix(World.WANGAN_SEED_FAIR.POINT))
+			return
+		if closest.begins_with(World.WANGAN_LIGHTHOUSE_VENUE.PREFIX):
+			WanganLighthouseUI.open(self,closest.trim_prefix(World.WANGAN_LIGHTHOUSE_VENUE.PREFIX))
+			return
+		if closest == World.WANGAN_STAR_NIGHT_VENUE.POINT:
+			StarNightUI.open(self)
+			return
+		if closest==World.WANGAN_HARVEST_HOST_POINT:WanganHarvestShowUI.open(self,true);return
+		if closest.begins_with(World.WANGAN_HARVEST_RESIDENTS_PREFIX):WanganHarvestShowUI.open_residents(self,closest);return
+		if closest.begins_with("harvest_guest:"):WanganHarvestShowUI.open_residents(self,World.WANGAN_HARVEST_RESIDENTS_PREFIX+closest.get_slice(":",1));return
+		if closest.begins_with(World.DRAGON_BANK.PREFIX):
+			DragonBankUI.open(self,closest.trim_prefix(World.DRAGON_BANK.PREFIX))
+			return
+		if closest==DragonBoatUI.POINT:
+			DragonBoatUI.open(self)
 			return
 		if closest.begins_with("spring_garden:"):
 			var station:=closest.get_slice(":",1)
@@ -3903,6 +4904,8 @@ func _interact() -> void:
 		if obj.type in ["chest","private_chest","supply_box"]:
 			if obj.get("locked",false) and not (obj.get("guest_deposit",false) or obj.get("guest_withdraw",false)):_notice("這個私人箱尚未向你開放。",false)
 			else:_chest(World.cell(closest))
+		elif obj.type==GuestRoomRules.GUEST_PLAQUE:HomeGuestWelcomeUI.open(self,World.cell(closest))
+		elif obj.type==World.WANGAN_STAR_NIGHT.REWARD:StarChartUI.open(self)
 		elif obj.type==World.WALL_FIXTURES.BARK_FRAME:LifeTasks.bark_frame(self,World.cell(closest),obj)
 		elif obj.type==World.WALL_FIXTURES.TOOL_BOARD:LifeTasks.tool_board(self,World.cell(closest))
 		elif obj.type==World.INDUSTRY.ACORN_CABINET:life_panels.acorn_cabinet(self,World.cell(closest))
@@ -3935,7 +4938,7 @@ func _interact() -> void:
 			var content:=_open_modal(World.BUILD[obj.type].name)
 			content.add_child(label("建造者 · "+str(obj.get("author","")),21))
 		elif obj.type==World.INDUSTRY.MUSHROOM_POST:LifeTasks.mushroom_mailbox(self,World.cell(closest),obj)
-		elif obj.type==World.RESIDENT_GOALS.MAILBOX_KIND:LifeTasks.address_letter(self)
+		elif obj.type==World.RESIDENT_GOALS.MAILBOX_KIND:LifeTasks.address_letter(self,Callable(),World.cell(closest))
 		elif obj.type in World.RESIDENT_GOALS.WARDROBES:LifeTasks.guest_wardrobe(self,World.cell(closest),obj.type)
 		elif obj.type=="sketch_easel":LifeAlmanac.collection_menu(self,1)
 		elif obj.type==World.INDUSTRY.LEAF_DESK:LifeTasks.leaf_desk(self,World.cell(closest))
@@ -3989,9 +4992,11 @@ func _interact() -> void:
 		elif obj.type==World.INDUSTRY.GATE_KIND:GateUI.open(self,World.cell(closest))
 		elif obj.type==World.INDUSTRY.TOWER_KIND:TowerUI.open(self,World.cell(closest))
 		elif obj.type==World.LANYANG_REVISIT.PLAQUE_KIND:GateUI.plaque(self,World.cell(closest))
+		elif obj.type==World.FLOWER_PARADE.KEEPSAKE:session.perform(World.FLOWER_PARADE_VENUE.CHANGE_ACTION,World.cell(closest))
 		elif obj.type==World.JINGUASHI_REVISIT.LANTERN_KIND:JgRevisitUI.lantern_card(self,World.cell(closest))
 		elif obj.type==World.TEA_REVISIT.TEAWARE_KIND:TeaRevisitUI.teaware_card(self,World.cell(closest))
 		elif obj.type==World.SALT_REVISIT.BASKET_KIND:SaltRevisitUI.basket_card(self,World.cell(closest))
+		elif obj.type==World.DONGGANG_SHIPWRIGHT.REWARD:DonggangHistoryUI.boat_card(self,World.cell(closest))
 		elif World.INDUSTRY.SPRINKLER_CAPACITIES.has(obj.type):automation_ui.sprinkler(self,World.cell(closest))
 		elif obj.type=="forester":forestry_ui.device(self,World.cell(closest))
 		elif obj.type=="conveyor":logistics_ui.device(self,World.cell(closest))
@@ -4076,20 +5081,22 @@ func _riverside_screen_menu(tile:Vector2i)->void:
 		body.add_child(label("只有屏風的主人能收起或展開。",15))
 	_layout_preview.call_deferred()
 
-func _open_modal(title:String,epilogue_music:=false,controller_scroll:=false) -> VBoxContainer:
+func _open_modal(title:String,epilogue_music:=false,controller_scroll:=false,at_title:=false) -> VBoxContainer:
+	blueprint_pad_armed=""
 	if playing:session.input_direction(Vector2.ZERO)
 	area_drag=false
 	capture_drag=false
 	moving_object=false
 	_close_modal(epilogue_music)
 	if epilogue_music and sound:sound.music.set_epilogue(true)
+	var layer:=menu if at_title else hud
 	if village_art_preview:
-		_hide_world_hud()
+		if not at_title:_hide_world_hud()
 		modal_shade=ColorRect.new()
 		modal_shade.color=Color(0.12,0.19,0.14,0.42)
 		modal_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		hud.add_child(modal_shade)
-		modal=panel(hud,Rect2(210,90,860,620))
+		layer.add_child(modal_shade)
+		modal=panel(layer,Rect2(210,90,860,620))
 		# Wrapped labels briefly report tall minimums before their parent receives
 		# its width. Refit when that minimum settles, keeping the body scrollable.
 		modal.minimum_size_changed.connect(_layout_preview.call_deferred)
@@ -4098,8 +5105,7 @@ func _open_modal(title:String,epilogue_music:=false,controller_scroll:=false) ->
 		modal.add_child(shell)
 		var heading:=HBoxContainer.new()
 		shell.add_child(heading)
-		var title_label:=label(title,26)
-		title_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+		var title_label:=heading_label(title,26)
 		heading.add_child(title_label)
 		heading.add_child(button("關閉  Esc",_close_modal))
 		shell.add_child(HSeparator.new())
@@ -4125,13 +5131,13 @@ func _open_modal(title:String,epilogue_music:=false,controller_scroll:=false) ->
 		LifeShell.reveal(self,modal)
 		if controller_navigation:_focus_controller_menu.call_deferred(content)
 		return content
-	modal=panel(hud,Rect2(365,95,640,570))
+	modal=panel(layer,Rect2(365,95,640,570))
 	var col:=VBoxContainer.new()
 	col.add_theme_constant_override("separation",10)
 	modal.add_child(col)
 	var row:=HBoxContainer.new()
 	col.add_child(row)
-	var h:=label(title,25)
+	var h:=heading_label(title,25)
 	h.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	row.add_child(h)
 	row.add_child(button("關閉  Esc",_close_modal))
@@ -4212,6 +5218,7 @@ func _close_modal(keep_epilogue_music:=false) -> void:
 	if village_art_preview and toast:toast.visible=toast_time>0
 	map_view=null
 	get_viewport().gui_release_focus()
+	if huazhai_caption_until>0:_update_activity_caption(0.0)
 	if village_art_preview:_layout_preview.call_deferred()
 	if session.local_paused:_resume_island_when_ready.call_deferred()
 
@@ -4410,6 +5417,141 @@ func _gardener_menu() -> void:
 func _history_menu(return_to:Callable=Callable()) -> void:
 	HistoryUI.open(self,"journal",Vector2i(-1,-1),return_to)
 
+func _dadaocheng_visit(site:String)->void:
+	var street=World.DADAOCHENG_STREET
+	if session.snapshot.get("region_id","")!=street.REGION or not street.CASE.has(site):return
+	var entry:Dictionary=street.CASE[site]
+	var body:=_open_modal(str(entry.title))
+	modal.set_meta("life_modal_layout","dadaocheng_note")
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",16)
+	body.add_child(row)
+	var art:=TextureRect.new()
+	art.texture=preload("res://assets/life-art/dadaocheng/shop-crates.png") if site=="dock" else preload("res://assets/life-art/dadaocheng/street-house.png")
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	art.custom_minimum_size=Vector2(132,120)
+	row.add_child(art)
+	var note:=label(str(entry.text),18)
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	note.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	note.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	note.name="DadaochengStreetNote"
+	row.add_child(note)
+	var map_button:=button("看街區地圖",_map_menu.bind(_dadaocheng_visit.bind(site),"返回街屋手記"))
+	map_button.name="DadaochengStreetMap"
+	map_button.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	body.add_child(map_button)
+	_layout_preview.call_deferred()
+
+## 花市期間打開選樣頁，平日可讀攤位手記並翻看往年風土籃。
+func _xinshe_visit(site:String)->void:
+	var market:=World.XINSHE_MARKET
+	if session.snapshot.get("region_id","")!=market.REGION or not market.CASE.has(site):return
+	if World.XINSHE_FAIR_VENUE.active(session.snapshot):
+		XinsheFairUI.open(self,site)
+		return
+	var entry:Dictionary=market.CASE[site]
+	var body:=_open_modal(str(entry.title),false,true)
+	modal.set_meta("life_modal_layout","xinshe_note")
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",14)
+	body.add_child(row)
+	var art:=TextureRect.new()
+	art.name="XinsheVisitArt"
+	art.texture=preload("res://scripts/xinshe_market_art.gd").picture(site)
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	art.custom_minimum_size=Vector2(132,118)
+	row.add_child(art)
+	var note:=label(str(entry.text),17)
+	note.name="XinsheVisitNote"
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	note.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	note.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	row.add_child(note)
+	var next_step:=label(str(entry.next),15)
+	next_step.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(next_step)
+	if site=="mushrooms" and session.snapshot.get(World.XINSHE_MUSHROOM_WORKSHOP.VIEW_KEY,{}).get("unlocked",false):
+		var workshop_button:=button("找菇農學曬香菇",XinsheWorkshopUI.open.bind(self,"shed"))
+		workshop_button.name="XinsheWorkshopDoor"
+		workshop_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		body.add_child(workshop_button)
+	if not XinsheFairUI.history_of(session.snapshot).is_empty():
+		var memory_button:=button("翻看風土籃回憶",XinsheFairUI.open.bind(self,"basket"))
+		memory_button.name="XinsheMemoryBook"
+		memory_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		body.add_child(memory_button)
+	var map_button:=button("打開山城地圖",_map_menu.bind(_xinshe_visit.bind(site),"返回新社手記"))
+	map_button.name="XinsheMarketMap"
+	map_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	body.add_child(map_button)
+	_layout_preview.call_deferred()
+
+func _dongshi_visit(site:String)->void:
+	var harbor=World.DONGSHI_HARBOR
+	if session.snapshot.get("region_id","")!=harbor.REGION or not harbor.CASE.has(site):return
+	# 蚵殼串日開場／補辦（或船正在返航、有吊飾可領）時改開活動頁；其餘維持歷史說明頁。
+	if DongshiOysterUI.wants_page(session.snapshot,site):
+		DongshiOysterUI.open(self,site)
+		return
+	var entry:Dictionary=harbor.copy(site)
+	var body:=_open_modal(str(entry.title),false,true)
+	modal.set_meta("life_modal_layout","dongshi_note")
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",16)
+	body.add_child(row)
+	# 蚵架頁用漁港插圖（若素材存在）；其他站點只有文字，不依賴素材。
+	if site=="racks" and ResourceLoader.exists("res://assets/life-art/dongshi/oyster-rack.png"):
+		var art:=TextureRect.new()
+		art.texture=load("res://assets/life-art/dongshi/oyster-rack.png")
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		art.custom_minimum_size=Vector2(132,120)
+		row.add_child(art)
+	var note:=label(str(entry.text),18)
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	note.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	note.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	note.name="DongshiHarborNote"
+	row.add_child(note)
+	var next_step:=label(str(entry.next),15)
+	next_step.name="DongshiNextStep"
+	next_step.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(next_step)
+	var buttons:=HBoxContainer.new()
+	buttons.add_theme_constant_override("separation",10)
+	if is_instance_valid(modal_feedback):
+		modal_feedback.get_parent().add_child(buttons)
+		modal_feedback.reparent(buttons,false)
+		modal_feedback.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	else:
+		body.add_child(buttons)
+	var map_button:=button("看漁港地圖",_map_menu.bind(_dongshi_visit.bind(site),"返回漁港手記"))
+	map_button.name="DongshiHarborMap"
+	buttons.add_child(map_button)
+	if site=="racks":
+		# 選用的延伸閱讀：只在玩家按下時才開外部網頁，遊戲流程不依賴它。
+		var link:=button(harbor.CITATION_LABEL,func():OS.shell_open(harbor.CITATION))
+		link.name="DongshiCitation"
+		link.tooltip_text=harbor.CITATION
+		buttons.add_child(link)
+	_layout_preview.call_deferred()
+
+func _dadaocheng_market_map(from_site:String)->void:
+	var event=World.DADAOCHENG_NEW_YEAR
+	var progress:Dictionary=session.snapshot.get(event.VIEW_KEY,{})
+	var target:="board"
+	if progress.get("can_claim",false) or progress.get("can_deliver",false):target="deliver"
+	elif progress.get("can_pack",false):target="pack"
+	elif progress.get("can_stock",false):target="stock"
+	_map_menu(DadaochengNewYearUI.open.bind(self,from_site),"返回年貨夜市")
+	if is_instance_valid(map_view):map_view.highlight_festival(event.SITE_CELLS[target])
+
 func _travel_menu(station_id:String="",selected:String="") -> void:
 	TravelUI.open(self,station_id,selected)
 	if station_id=="ferry":LifeTasks.add_achao_route_marker(self,"ferry")
@@ -4506,11 +5648,27 @@ func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票"
 	map_view.reduced_motion=sound.reduced_motion
 	col.add_child(map_view)
 	map_view.update_world(session.snapshot,session.own_id)
+	var at_home:bool=session.snapshot.get("region_id")==World.REGIONS.HOME
+	if at_home:
+		var legend:=label("紅點：你　藍點：朋友　棕色：農田與建物",14)
+		legend.name="IslandMapLegend"
+		legend.autowrap_mode=TextServer.AUTOWRAP_OFF
+		legend.size_flags_horizontal=Control.SIZE_SHRINK_END
+		if is_instance_valid(modal_feedback):
+			var footer:=HBoxContainer.new()
+			footer.add_theme_constant_override("separation",12)
+			modal_feedback.get_parent().add_child(footer)
+			modal_feedback.reparent(footer,false)
+			modal_feedback.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			modal_feedback.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			footer.add_child(legend)
+		else:col.add_child(legend)
 	if for_oar:
 		_oar_map_controls(col,oar_site)
 		_layout_preview.call_deferred()
 		return
-	if session.snapshot.get("region_id")==World.REGIONS.HOME:_home_walk_controls(col)
+	if at_home:_home_walk_controls(col)
+	elif session.snapshot.get("region_id")==World.QIGU.REGION:_qigu_walk_controls(col)
 	var map_heading:Node=col.get_parent().get_parent().get_child(0) if village_art_preview else col.get_child(0)
 	var trip_link:Button
 	if return_to_ticket.is_valid():
@@ -4531,17 +5689,74 @@ func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票"
 		var salt_history:=button("鹽田記憶",func():SaltUI.open(self,"journal"))
 		salt_history.name="BeimenMapHistory"
 		map_heading.add_child(salt_history)
+	var memory_place:String=preload("res://scripts/history_index.gd").place_for_region(str(session.snapshot.get("region_id","")))
+	if memory_place in ["yilan","wangan","donggang","maokong","yingge"]:
+		var place_memory:=button("地方記憶",func():preload("res://scripts/history_index_ui.gd").open(self,memory_place,"place",_map_menu))
+		place_memory.name="MapPlaceMemory"
+		map_heading.add_child(place_memory)
+	_local_map_signal_controls(col,map_heading)
 	_layout_preview.call_deferred()
+
+func _qigu_open_route() -> void:
+	if session.snapshot.get("region_id")!=World.QIGU.REGION:
+		_calendar_open_route(World.QIGU_BIRD_DAY.KEY,World.QIGU.REGION)
+		return
+	var site:=str(modal.get_meta(QiguUI.SITE_META,"board"))
+	_map_menu(QiguUI.open.bind(self,site),"返回候鳥活動")
+
+func _qigu_back_to_deck() -> void:
+	if session.snapshot.get("region_id")==World.QIGU.REGION:
+		QiguUI.open(self,"deck")
+	else:
+		_close_modal()
+
+func _qigu_walk_controls(col:VBoxContainer) -> void:
+	var controls:=HBoxContainer.new()
+	controls.name="QiguWalkRouteButtons"
+	controls.add_theme_constant_override("separation",8)
+	col.add_child(controls)
+	col.move_child(controls,map_view.get_index())
+	var next_route:=button("活動下一站",_qigu_map_target)
+	next_route.name="QiguMapNext"
+	next_route.toggle_mode=true
+	controls.add_child(next_route)
+	var deck:=button("夕陽木棧",_qigu_map_target.bind("deck"))
+	deck.name="QiguMapDeck"
+	deck.toggle_mode=true
+	controls.add_child(deck)
+	map_view.highlight_festival(World.QIGU.SITES.board)
+	_qigu_map_target()
+
+func _qigu_map_target(site:String="") -> void:
+	modal.set_meta("qigu_route_auto",site.is_empty())
+	map_view.select_qigu_route(World.QIGU.route_target(session.snapshot) if site.is_empty() else site)
+	var next:=modal.find_child("QiguMapNext",true,false) as Button
+	var deck:=modal.find_child("QiguMapDeck",true,false) as Button
+	next.set_pressed_no_signal(site.is_empty())
+	deck.set_pressed_no_signal(site=="deck")
 
 func _home_walk_controls(col:VBoxContainer)->void:
 	modal.set_meta("home_walk_routes",true)
 	var controls:=HFlowContainer.new()
+	controls.name="HomeWalkRouteButtons"
 	controls.add_theme_constant_override("h_separation",8)
 	col.add_child(controls)
 	col.move_child(controls,map_view.get_index())
 	var choices:Dictionary={}
 	var destinations:=[["ForestWalkRoute","西北資源林","forest"],["RiverWalkRoute","河灣橋","river"],["MillWalkRoute","渡口磨坊","mill"]]
-	if World.PUBLIC_TILLER.open(session.snapshot):destinations.append(["TillerWalkRoute","公用耕田機","tiller"])
+	if World.CHAPTER_ONE.phase(session.snapshot) == "works":
+		destinations.push_front(["FirstRepairWalkRoute", "渡口公告板", IslandMap.FIRST_REPAIR_ROUTE])
+	if World.PUBLIC_TILLER.open(session.snapshot):destinations.append(["TillerWalkRoute","渡口農機架","tiller"])
+	if session.snapshot.get("picnic",false):destinations.append(["PublicPickWalkRoute","練習礦料點","practice_ore"])
+	var supper:=MoonSupperUI.state(session.snapshot)
+	if session.snapshot.get("picnic",false) and (MoonSupperUI.phase(session.snapshot) in ["invite","open"] or (supper.get("earned",false) and not supper.get("claimed",false))):
+		destinations.append(["MoonSupperWalkRoute","柚香月宴",World.MOON_SUPPER.KEY])
+	var solstice:Dictionary=session.snapshot.get(World.WINTER_SOLSTICE.VIEW_KEY,{})
+	var winter_guest:=World.winter_delivery_recipient(session.snapshot)
+	if not winter_guest.is_empty():
+		destinations.append(["SolsticeDeliveryRoute","給%s的湯圓"%World.WINTER_SOLSTICE.RESIDENTS[winter_guest],World.WINTER_SOLSTICE.KEY+":"+winter_guest])
+	if session.snapshot.get("picnic",false) and (solstice.get("calendar",{}).get("phase","") in ["invite","open"] or (solstice.get("earned",false) and not solstice.get("claimed",false))):
+		destinations.append(["SolsticeWalkRoute","紅白圓仔日",World.WINTER_SOLSTICE.KEY])
 	for entry:Array in destinations:
 		var route:=button(entry[1],map_view.select_home_route.bind(entry[2]))
 		route.name=entry[0]
@@ -4551,11 +5766,13 @@ func _home_walk_controls(col:VBoxContainer)->void:
 	var status:=label("選一個地點，看看可以怎麼走。",15)
 	status.name="HomeWalkRouteStatus"
 	status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	controls.add_child(status)
+	col.add_child(status)
+	col.move_child(status,map_view.get_index())
 	var map:=map_view
 	map.home_route_hint.connect(func(message:String):
 		status.text=message
 		for target:String in choices:choices[target].set_pressed_no_signal(map.home_route==target))
+	if not winter_guest.is_empty():map.select_home_route(World.WINTER_SOLSTICE.KEY+":"+winter_guest)
 
 func _oar_map_controls(col:VBoxContainer,site:Vector2i)->void:
 	var rules:=World.OAR_SIGN
@@ -4591,6 +5808,68 @@ func _oar_map_controls(col:VBoxContainer,site:Vector2i)->void:
 	map_view.oar_target_selected.connect(func(cell:Vector2i):
 		status.text="指向%s · %d，%d"%[rules.direction_name(site,cell),cell.x,cell.y]
 		choose.disabled=false)
+
+func _local_map_signal_controls(col:VBoxContainer,map_heading:Node)->void:
+	if session.snapshot.get("players",{}).get(session.own_id,{}).is_empty():return
+	var map:=map_view as Control
+	var region:=str(session.snapshot.get("region_id",World.REGIONS.HOME))
+	var routes:=col.get_node_or_null("HomeWalkRouteButtons") as Control
+	var route_status:=col.get_node_or_null("HomeWalkRouteStatus") as Control
+	var signal_panel:=VBoxContainer.new()
+	signal_panel.add_theme_constant_override("separation",4)
+	signal_panel.visible=false
+	col.add_child(signal_panel)
+	col.move_child(signal_panel,map.get_index())
+	var status_lbl:=label("點附近陸地或按方向鍵選位置。Tab 或手把 A 選類型。",14)
+	status_lbl.name="LocalMapSignalStatus"
+	signal_panel.add_child(status_lbl)
+	var btn_row:=HFlowContainer.new()
+	btn_row.add_theme_constant_override("h_separation",8)
+	signal_panel.add_child(btn_row)
+	var toggle_btn:=Button.new()
+	toggle_btn.text="標記"
+	toggle_btn.custom_minimum_size.y=42
+	toggle_btn.name="LocalMapSignalToggle"
+	toggle_btn.toggle_mode=true
+	map_heading.add_child(toggle_btn)
+	var set_mode:=func(on:bool):
+		toggle_btn.set_pressed_no_signal(on)
+		signal_panel.visible=on
+		if routes!=null:routes.visible=not on
+		if route_status!=null:route_status.visible=not on
+		if on:
+			var player:Dictionary=session.snapshot.get("players",{}).get(session.own_id,{})
+			map_view.activate_map_signal(Vector2(float(player.get("x",0)),float(player.get("y",0))))
+			map.grab_focus.call_deferred()
+		else:
+			map_view.deactivate_map_signal()
+			toggle_btn.grab_focus.call_deferred()
+		_layout_preview.call_deferred()
+	toggle_btn.toggled.connect(set_mode)
+	var finish:=func(kind:String):
+		if str(session.snapshot.get("region_id",World.REGIONS.HOME))!=region:
+			_notice("已離開這個區域，請重新打開地圖。",false)
+			return
+		var c:Vector2i=map_view.map_signal_candidate
+		if c==Vector2i(-1,-1):
+			_notice("在你附近找一格陸地放標記。",false)
+			return
+		set_mode.call(false)
+		session.perform("map_signal",c,kind)
+	for kind:String in Session.MAP_SIGNALS:
+		var b:=button(Session.MAP_SIGNALS[kind],finish.bind(kind))
+		b.name="LocalMapSignal_"+kind
+		btn_row.add_child(b)
+		if kind=="wood":
+			map.focus_next=map.get_path_to(b)
+			b.focus_previous=b.get_path_to(map)
+	var cancel_b:=button("取消我的標記",func():
+		set_mode.call(false)
+		session.perform("map_signal",Vector2i.ZERO,"cancel"))
+	cancel_b.name="LocalMapSignal_cancel"
+	btn_row.add_child(cancel_b)
+	map_view.map_signal_position.connect(func(cell:Vector2i):
+		status_lbl.text="選定 %d，%d · 點附近陸地或按方向鍵 · Tab／手把 A 選類型"%[cell.x,cell.y])
 
 func _build_menu() -> void:
 	if village_art_preview:life_panels.build_menu(self);return
@@ -4699,6 +5978,11 @@ func _shipping_menu() -> void:
 	modal=shipping
 	hud.add_child(shipping)
 	shipping.close_requested.connect(_close_modal)
+	shipping.repair_route_requested.connect(func():
+		_map_menu()
+		if is_instance_valid(map_view) and not session.snapshot.get("board", false):
+			map_view.select_home_route(IslandMap.FIRST_REPAIR_ROUTE)
+	)
 	shipping.shipment_requested.connect(func(payload:String):
 		shipping.pending_sequence=session.counter+1
 		session.perform("ship",World.SHIPPING.cell_for(session.snapshot),payload)
@@ -4717,6 +6001,10 @@ func _board() -> void:
 		_add_freight_board_link()
 		return
 	var col:=_open_modal("渡口的共同工程")
+	PortErrandUI.add_board_link(self,col)
+	RoadProjectUI.add_board_link(self,col)
+	ShopStreetUI.add_board_link(self,col)
+	YearGreenhouseUI.add_board_link(self,col)
 	LifeTasks.add_milu_recipe_page(self,"board")
 	LifeTasks.add_public_mural_link(self)
 	var s:Dictionary=session.snapshot
@@ -4739,6 +6027,182 @@ func _board() -> void:
 	SeaFairUI.add_board_link(self,col)
 	AutumnFeastUI.add_board_link(self,col)
 	WarmNightUI.add_board_link(self,col)
+	FestivalCalendarUI.add_board_link(self,col)
+	var post_page:Dictionary=session.snapshot.get(World.WANGAN_DRIFT_POST.VIEW_KEY,{})
+	if World.WANGAN_DRIFT_VENUE.decode(post_page.get("desk"))==World.HUAZHAI.BOARD:
+		col.add_child(button("風鈴漂流郵局",func():DriftPostUI.open(self,_drift_post_site())))
+
+func _festival_notice_path()->String:
+	return settings_path.get_basename()+"-festival-notices.cfg"
+
+func _festival_scope()->String:
+	var context:=str(session.identity_world)
+	if session.world!=null:context=str(session.world.save_path)
+	elif context.is_empty() and is_instance_valid(address_input) and is_instance_valid(port_input):
+		context=address_input.text.strip_edges()+":"+port_input.text.strip_edges()
+	return (context+":"+str(session.own_id)).sha256_text()
+
+## 請帖已讀只存本機（與節慶提醒同一個 cfg），不進遊戲資料。
+func festival_letter_read(key:String)->bool:
+	if session==null or session.own_id.is_empty():return true
+	return bool(festival_notices.get_value(_festival_scope(),key,false))
+
+func festival_letter_mark(key:String)->void:
+	if session==null or session.own_id.is_empty() or festival_letter_read(key):return
+	festival_notices.set_value(_festival_scope(),key,true)
+	festival_notices.save(_festival_notice_path())
+
+func _festival_letter_open(id:String)->void:
+	FestivalLetterUI.open(self,id)
+
+func _festival_calendar_open(id:String)->void:
+	FestivalCalendarUI.open(self,id)
+
+func _announce_festival()->void:
+	if not playing or is_instance_valid(modal) or session.own_id.is_empty():return
+	var snapshot:Dictionary=session.snapshot
+	var scope:=_festival_scope()
+	var minute:=floori(float(snapshot.get("time",0.0)))
+	var flower_ready:bool=snapshot.get("own_festival_access",{}).get("flower_parade",false)
+	var oyster_ready:bool=snapshot.get("own_festival_access",{}).get("dongshi_oyster_day",false)
+	var tasting_ready:bool=snapshot.get("own_festival_access",{}).get(World.BEIMEN_TASTING.KEY,false)
+	var stamp:=[scope,minute,snapshot.get("region_id"),snapshot.get("picnic"),snapshot.get("community",{}).get("table",""),flower_ready,oyster_ready,tasting_ready]
+	if festival_notice_stamp==stamp:return
+	festival_notice_stamp=stamp
+	var seen:=festival_notices.get_section_keys(scope) if festival_notices.has_section(scope) else PackedStringArray()
+	var note:Dictionary=FestivalCalendar.notice(snapshot,session.own_id,seen)
+	if note.is_empty():return
+	festival_notices.set_value(scope,note.key,true)
+	festival_notices.save(_festival_notice_path())
+	_notice(str(note.text),true)
+
+func _calendar_site(id:String)->Vector2i:
+	match id:
+		"huazhai":return World.HUAZHAI.BOARD
+		"moon_supper","winter_solstice":return World.COMMUNITY.table_cell(session.snapshot)
+		"wangan_chime_fair":return World.WANGAN_CHIME_CELL
+		World.WANGAN_DRIFT_POST.KEY:
+			var post_page:Dictionary=session.snapshot.get(World.WANGAN_DRIFT_POST.VIEW_KEY,{})
+			var active_cell:=World.WANGAN_DRIFT_VENUE.decode(post_page.get("desk"))
+			return active_cell if active_cell.x>=0 else World.WANGAN_DRIFT_VENUE.cell_for(session.snapshot)
+		World.WANGAN_HARVEST_SHOW.KEY:return World.harvest_show_cell(session.snapshot)
+		World.WANGAN_SEED_FAIR.KEY:return session.snapshot.get(World.WANGAN_SEED_FAIR.VIEW_KEY,{}).get("sites",{}).get("desk",World.HUAZHAI.BOARD)
+		World.WANGAN_LIGHTHOUSE.KEY:return World.WANGAN_LIGHTHOUSE_VENUE.cell_for(session.snapshot,"dock")
+		World.WANGAN_STAR_NIGHT.KEY:return World.WANGAN_STAR_NIGHT_VENUE.cell_for(session.snapshot)
+		World.LANYANG_CANAL_DAY.KEY:return World.LANYANG_CANAL_DAY_VENUE.route_target(session.snapshot).cell
+		World.QIGU_BIRD_DAY.KEY:return World.QIGU.SITES.board
+		World.XINGANG_TILE_DAY.KEY:return World.XINGANG.SITES.board
+		World.PINGLIN_WINTER_TEA.KEY:return World.PINGLIN.SITES.board
+		"dadaocheng_new_year":return World.DADAOCHENG_NEW_YEAR.SITE_CELLS.board
+		"dragon_boat":return DragonBoatUI.board_cell(session.snapshot)
+		"flower_parade":return World.FLOWER_PARADE_VENUE.CELLS.board
+		"salt_mirror":return World.SALT_MIRROR_VENUE.SHED
+		World.BEIMEN_TASTING.KEY:return World.BEIMEN_TASTING_VENUE.OPEN_SITES.flag
+		World.XINSHE_FAIR.KEY:return World.XINSHE_FAIR_VENUE.BASKET
+		World.PINGXI_WISH.KEY:return World.PINGXI_STREET.SITES.square
+		World.MEINONG_DAY.KEY:return World.MEINONG_FARM.SITES.guide
+		World.XINPU_DAY.KEY:return World.XINPU_DAY.SITE_CELLS.guide
+		World.YUANLI_DAY.KEY:return World.YUANLI_DAY.SITE_CELLS.guide
+		HaikouUI.Rules.KEY:return HaikouUI.Rules.SITE_CELLS.guide
+		MagongUI.Rules.KEY:return MagongUI.Rules.SITE_CELLS.board
+		LukangUI.Rules.KEY:return LukangUI.Rules.SITE_CELLS.board
+		FuchengQixiUI.Rules.KEY:return World.FUCHENG.SITES.guide
+		RepairDayUI.Rules.KEY:return RepairDayUI.site_cell(session.snapshot,"shed")
+		World.WANGAN_LATE_STALLS.KEY:return session.snapshot.get(World.WANGAN_LATE_STALLS_SITES,{}).get("repair",World.HUAZHAI.BOARD)
+		World.CHISHANG_FEAST.KEY:return World.CHISHANG.SITES.guide
+		World.SANYI_DAY.KEY:
+			return World.SANYI.SITES.rack if session.snapshot.get(World.SANYI_DAY.VIEW_KEY,{}).get("gallery_open",false) else World.SANYI.SITES.workshop
+		World.DONGGANG_SHIPWRIGHT.KEY:return World.DONGGANG_SHIPWRIGHT.SITE_CELLS.guide
+		World.NANLIAO_KITE.KEY:return World.NANLIAO_HARBOR.SITES.craft
+		World.NANLIAO_TIDE.KEY:return World.NANLIAO_TIDE.BOARD
+		"mine_lantern":return World.MINE_LANTERN_VENUE.CELLS.board
+		"tea_exhibit":return World.TEA_EXHIBIT_VENUE.CELLS.kiln if session.snapshot.get("region_id")=="yingge" else World.TEA_EXHIBIT_VENUE.CELLS.start
+		"jibei":return World.JIBEI_VENUE.CELLS.board
+		"dongshi_oyster_day":return World.DONGSHI_OYSTER.SITE_CELLS.shed
+	return Vector2i(-1,-1)
+
+func _calendar_has_detail(id:String)->bool:
+	var snapshot:Dictionary=session.snapshot
+	var region:=str(snapshot.get("region_id","home"))
+	for entry:Dictionary in FestivalCalendar.entries(snapshot,session.own_id):
+		if entry.id!=id:continue
+		if id==World.LANYANG_CANAL_DAY.KEY:return entry.phase!="locked"
+		if entry.region!=region or entry.phase=="locked":return false
+		if id==World.XINSHE_FAIR.KEY and not World.XINSHE_FAIR_VENUE.active(snapshot):return false
+		if id==World.WANGAN_LIGHTHOUSE.KEY and not World.WANGAN_LIGHTHOUSE_VENUE.points(snapshot).has(World.WANGAN_LIGHTHOUSE_VENUE.PREFIX+"dock"):return false
+		if region=="home" and id!=World.WANGAN_LIGHTHOUSE.KEY:return true
+		var player:Dictionary=snapshot.get("players",{}).get(session.own_id,{})
+		var position:=Vector2(float(player.get("x",INF)),float(player.get("y",INF)))
+		return position.distance_squared_to(Vector2(_calendar_site(id))+Vector2(0.5,0.5))<=3.2*3.2
+	return false
+
+func _calendar_open_detail(id:String)->void:
+	if not _calendar_has_detail(id):return
+	match id:
+		"huazhai":HuazhaiFestivalUI.open(self)
+		"moon_supper":MoonSupperUI.open(self)
+		"wangan_chime_fair":WanganChimeFairUI.open(self)
+		World.WANGAN_DRIFT_POST.KEY:DriftPostUI.open(self,_drift_post_site())
+		World.WANGAN_HARVEST_SHOW.KEY:WanganHarvestShowUI.open(self)
+		World.WANGAN_SEED_FAIR.KEY:SeedFairUI.open(self)
+		World.WANGAN_LIGHTHOUSE.KEY:WanganLighthouseUI.open(self,"dock")
+		World.WANGAN_STAR_NIGHT.KEY:StarNightUI.open(self,true)
+		World.LANYANG_CANAL_DAY.KEY:CanalDayUI.open(self,"board",true)
+		World.QIGU_BIRD_DAY.KEY:QiguUI.open(self,"board")
+		World.XINGANG_TILE_DAY.KEY:XingangUI.open(self,"board")
+		World.PINGLIN_WINTER_TEA.KEY:PinglinUI.open(self,"board")
+		"dadaocheng_new_year":DadaochengNewYearUI.open(self,"board")
+		"winter_solstice":SolsticeUI.open(self)
+		"dragon_boat":DragonBoatUI.open(self)
+		"flower_parade":FlowerParadeUI.open(self,"board")
+		"salt_mirror":SaltMirrorUI.open(self)
+		World.BEIMEN_TASTING.KEY:BeimenTastingUI.open(self,"flag")
+		World.XINSHE_FAIR.KEY:XinsheFairUI.open(self,"basket")
+		World.MEINONG_DAY.KEY:MeinongUI.open(self,"guide")
+		World.XINPU_DAY.KEY:XinpuUI.open(self,"guide",true)
+		World.YUANLI_DAY.KEY:YuanliUI.open(self,"guide",true)
+		HaikouUI.Rules.KEY:HaikouUI.open(self,"guide",true)
+		MagongUI.Rules.KEY:MagongUI.open(self,"board",true)
+		LukangUI.Rules.KEY:LukangUI.open(self,"board",true)
+		FuchengQixiUI.Rules.KEY:FuchengQixiUI.open(self,"guide",true)
+		RepairDayUI.Rules.KEY:RepairDayUI.open(self,"shed",true)
+		World.WANGAN_LATE_STALLS.KEY:LateStallsUI.open(self,"repair",true)
+		World.CHISHANG_FEAST.KEY:ChishangFeastUI.open(self,"guide")
+		World.SANYI_DAY.KEY:
+			SanyiUI.open(self,"rack" if _calendar_site(id)==World.SANYI.SITES.rack else "workshop")
+		World.DONGGANG_SHIPWRIGHT.KEY:DonggangUI.open(self,"guide",true)
+		World.NANLIAO_KITE.KEY:NanliaoUI.open(self,"craft")
+		World.NANLIAO_TIDE.KEY:NanliaoTideUI.open(self)
+		World.PINGXI_WISH.KEY:
+			if session.snapshot.get(World.PINGXI_WISH.VIEW_KEY,{}).get("phase","") in ["open","replay"]:PingxiWishUI.open(self,"square")
+			else:PingxiStreetUI.open(self,"square")
+		"mine_lantern":MineLanternUI.open(self)
+		"tea_exhibit":TeaExhibitUI.open(self,"kiln" if session.snapshot.get("region_id")=="yingge" else "start")
+		"jibei":JibeiWeirUI.open(self,"board")
+		"dongshi_oyster_day":_dongshi_visit("shed")
+
+func _drift_post_site()->String:
+	var post_page:Dictionary=session.snapshot.get(World.WANGAN_DRIFT_POST.VIEW_KEY,{})
+	return "desk" if post_page.get("phase","") in ["invite","open"] else "mailbox"
+
+func _calendar_open_route(id:String,region:String)->void:
+	var snapshot:Dictionary=session.snapshot
+	var here:=str(snapshot.get("region_id","home"))
+	if here!=region:
+		if here=="home" and region=="lanyang":_travel_menu("ferry","lanyang");return
+		if here=="lanyang":_travel_menu("","home");return
+		var destination:=region if region!="lanyang" else "home"
+		var next:=TravelUI.route_toward(snapshot,session.own_id,destination)
+		if not next.is_empty():_travel_menu(str(next.station),str(next.selection));return
+	_map_menu(FestivalCalendarUI.open.bind(self,id),"返回節慶日曆")
+	if here!=region or not is_instance_valid(map_view):return
+	var prep_stop:=HuazhaiFestivalArt.next_preparation_stop(snapshot) if id=="huazhai" else 0
+	var festival_pin:Vector2i=World.HUAZHAI.STATION_CELLS[prep_stop] if prep_stop>0 else _calendar_site(id)
+	if id==World.WANGAN_LIGHTHOUSE.KEY:festival_pin=World.WANGAN_LIGHTHOUSE_VENUE.route_target(snapshot).get("cell",festival_pin)
+	map_view.highlight_festival(festival_pin)
+	if here=="home":
+		var destination:=("huazhai:"+ (str(prep_stop) if prep_stop>0 else "board")) if id=="huazhai" else id
+		if map_view.home_route!=destination:map_view.select_home_route(destination)
 
 func _auto_freight_menu() -> void:
 	AutoFreightUI.open(self)
@@ -4805,11 +6269,13 @@ func _shop() -> void:
 		LifeTasks.add_milu_recipe_page(self,"shop")
 		var content:=modal.find_child("ModalContent",true,false) as VBoxContainer
 		if content:
+			PortErrandUI.add_shop_link(self,content)
 			_add_tea_counter_link(content)
 			FlowerUI.counter_link(self,content)
 			SaltUI.counter_link(self,content)
 		return
 	var col:=_open_modal("小栗的種子攤")
+	PortErrandUI.add_shop_link(self,col)
 	LifeTasks.add_milu_recipe_page(self,"shop")
 	var chat:=button("和小栗聊聊",func():_resident_menu("xiaoli"))
 	chat.name="XiaoliShopChat"
@@ -5439,11 +6905,17 @@ func _rescue_label() -> String:
 func _passport_menu() -> void:
 	if island_passport.is_empty():return
 	var column:=_open_modal("島嶼通行簿")
+	passport_code=null
 	modal.set_meta("island_passport",true)
 	column.add_child(label(str(island_passport.get("world_name","封測島嶼")),23))
 	var members:Array=island_passport.get("members",[])
-	column.add_child(label("成員 %d／%d" % [members.size(),int(island_passport.get("capacity",4))],16))
-	if session.snapshot.has("can_build_public_plot"):
+	column.add_child(label("島民名冊 %d／%d" % [members.size(),int(island_passport.get("capacity",4))],16))
+	var visiting:bool=island_passport.get("role","")=="guest"
+	if visiting:
+		var visitor_note:=label("訪客可散步、聊天和觀景。需要耕作、交易或施工時，可以請島主升為正式成員。",16)
+		visitor_note.name="PassportVisitorNote"
+		column.add_child(visitor_note)
+	if not visiting and session.snapshot.has("can_build_public_plot"):
 		var plot_status:=label(_public_build_plot_status(session.snapshot),16)
 		plot_status.name="PublicBuildPlotStatus"
 		column.add_child(plot_status)
@@ -5460,7 +6932,7 @@ func _passport_menu() -> void:
 		roster.add_child(row)
 		var details:=VBoxContainer.new()
 		row.add_child(details)
-		var role_labels:={"owner":"島主","admin":"管理員","member":"成員"}
+		var role_labels:={"owner":"島主","admin":"管理員","member":"成員","guest":"訪客"}
 		details.add_child(label("%s  ·  %s" % [member.get("name","島民"),role_labels.get(member.get("role"),"成員")],18))
 		var activity:=int(member.get("last_activity",0))
 		details.add_child(label("最後活動 %s（UTC）" % Time.get_datetime_string_from_unix_time(activity,true) if activity>0 else "尚無活動紀錄",14))
@@ -5468,7 +6940,7 @@ func _passport_menu() -> void:
 		if not target_id.is_empty():
 			var actions:=HBoxContainer.new()
 			details.add_child(actions)
-			if island_passport.get("can_manage",false):
+			if island_passport.get("can_manage",false) and member.get("role")!="guest":
 				var enable:bool=member.get("role")!="admin"
 				actions.add_child(button("設為管理員" if enable else "收回管理權",func():session.request_admin_change(target_id,enable)))
 			var display_name:=str(member.get("name","島民"))
@@ -5478,16 +6950,30 @@ func _passport_menu() -> void:
 			actions.add_child(button("解除封鎖" if blocked else "封鎖入島",func():
 				if blocked:session.request_member_block(target_id,false)
 				else:_confirm_member_removal(target_id,display_name,true)))
+			if island_passport.get("can_manage",false) and member.get("role")=="guest" and not blocked:
+				var promote:=button("升為正式成員",func():session.request_guest_promotion(target_id))
+				promote.name="PassportPromoteGuest"
+				actions.add_child(promote)
+			if island_passport.get("can_transfer_owner",false) and member.get("role")!="guest" and not blocked:
+				var handover:=button("移交島主",_confirm_owner_transfer.bind(target_id,display_name))
+				handover.name="PassportTransferOwner"
+				handover.flat=true
+				handover.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+				details.add_child(handover)
 			if member.get("role")=="member":
 				var grant:bool=not member.get("public_builder",false)
 				details.add_child(button("授予渡口公共地塊施工權" if grant else "收回渡口公共地塊施工權",
 					func():session.request_public_builder(target_id,grant)))
 	if island_passport.get("can_manage",false):
-		var invite_actions:=HBoxContainer.new()
+		var invite_actions:=HFlowContainer.new()
 		column.add_child(invite_actions)
-		var rotate:=button("更新邀請（有效一小時）",func():session.request_invite_rotation())
+		var rotate:=button("發成員邀請",func():session.request_invite_rotation())
 		rotate.icon=LifeShell.icon("letter")
 		invite_actions.add_child(rotate)
+		if island_passport.get("can_invite_visitors",false):
+			var visitor_invite:=button("發訪客邀請",func():session.request_visitor_invite())
+			visitor_invite.name="PassportInviteVisitor"
+			invite_actions.add_child(visitor_invite)
 		var revoke:=button("撤銷目前邀請",func():session.request_invite_revocation())
 		revoke.flat=true
 		invite_actions.add_child(revoke)
@@ -5496,6 +6982,7 @@ func _passport_menu() -> void:
 		passport_code.editable=false
 		passport_code.placeholder_text="更新後可查看邀請碼"
 		column.add_child(passport_code)
+		column.add_child(label("每次發出新邀請，前一封邀請會失效。",14))
 		var reveal:=CheckButton.new()
 		reveal.text="顯示邀請碼"
 		reveal.toggled.connect(func(enabled:bool):passport_code.secret=not enabled)
@@ -5525,7 +7012,7 @@ func _passport_management_history() -> void:
 	scroll.add_child(rows)
 	var titles:={"invite_rotate":"更新邀請","invite_revoke":"撤銷邀請","admin_grant":"指派管理員",
 		"admin_revoke":"收回管理權","block":"封鎖入島","unblock":"解除封鎖","kick":"請離島",
-		"public_build_grant":"授予公共地塊施工權","public_build_revoke":"收回公共地塊施工權"}
+		"public_build_grant":"授予公共地塊施工權","public_build_revoke":"收回公共地塊施工權","owner_transfer":"移交島主","guest_promote":"升為正式成員"}
 	for index in range(history.size()-1,-1,-1):
 		var event:Dictionary=history[index]
 		var action:String=titles.get(event.get("action"),"")
@@ -5537,6 +7024,41 @@ func _passport_management_history() -> void:
 		rows.add_child(label("%s · %s UTC" % [event.actor,date],14))
 		rows.add_child(HSeparator.new())
 	column.add_child(button("返回通行簿",_passport_menu))
+
+func _confirm_owner_transfer(target_id:String,display_name:String) -> void:
+	if not island_passport.get("can_transfer_owner",false):return
+	var invitation:=passport_code.text if is_instance_valid(passport_code) else ""
+	var concealed:=not is_instance_valid(passport_code) or passport_code.secret
+	var return_to_passport:=func():
+		_passport_menu()
+		if is_instance_valid(passport_code):
+			passport_code.text=invitation
+			passport_code.secret=concealed
+	var column:=_open_modal("移交島主",false,true)
+	modal.set_meta("ownership_confirmation",true)
+	modal.set_meta("life_modal_layout","owner_transfer")
+	column.add_child(heading_label("交給 %s 管理這座島？"%display_name,22))
+	column.add_child(label("對方會接手島主權限，你會成為正式成員。兩人的角色、背包和私人財產都會保留。",17))
+	column.add_child(label("目前的邀請信會同時失效，新島主可以重新寄出。",16))
+	var actions:=HBoxContainer.new()
+	actions.add_theme_constant_override("separation",8)
+	column.add_child(actions)
+	var back:=button("返回通行簿",return_to_passport)
+	back.name="PassportTransferCancel"
+	back.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	actions.add_child(back)
+	var confirm:=button("確認移交",func():
+		if not island_passport.get("can_transfer_owner",false):return
+		return_to_passport.call()
+		session.request_owner_transfer(target_id))
+	confirm.name="PassportTransferConfirm"
+	confirm.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	confirm.add_theme_stylebox_override("normal",LifeTheme.surface(Color("43593c"),Color("2e442d"),12,7))
+	confirm.add_theme_stylebox_override("hover",LifeTheme.surface(Color("4f6648"),Color("2e442d"),12,7))
+	confirm.add_theme_color_override("font_color",Color("fff3cf"))
+	confirm.add_theme_color_override("font_hover_color",Color("fff3cf"))
+	actions.add_child(confirm)
+	if controller_navigation:back.grab_focus.call_deferred()
 
 func _confirm_member_removal(target_id:String,display_name:String,block:bool) -> void:
 	var dialog:=ConfirmationDialog.new()

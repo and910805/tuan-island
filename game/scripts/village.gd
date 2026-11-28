@@ -1,6 +1,10 @@
 extends RefCounted
 const Workshop=preload("res://scripts/bobo_workshop.gd")
+const LanternFestival=preload("res://scripts/huazhai_lantern_festival.gd")
+const MoonGuests=preload("res://scripts/moon_supper_guests.gd")
+const ChimeFair=preload("res://scripts/wangan_chime_fair.gd")
 const DAY:=1440.0
+const MoonSupper=preload("res://scripts/moon_supper.gd")
 const NPCS:={
 	"bobo":{"name":"波波","cell":Workshop.NPC_CELL,"region":"jinguashi","hello":"這塊怪石很像祖父的礦車把手。等我把它整理好再給你看。","color":"b68a63"},
 	"aru":{"name":"阿榆","cell":Vector2i(38,29),"hello":"木頭有自己的紋路，小島也有。我們慢慢把它住起來。","color":"91a879"},
@@ -54,10 +58,74 @@ static func npc_region(id:String)->String:
 
 const FESTIVAL_SPOTS := {"aru":Vector2i(40,28),"milu":Vector2i(42,28)}
 
-static func resident_cell(state:Dictionary,id:String)->Vector2i:
+static func lantern_festival_open(state: Dictionary) -> bool:
+	return state.get("picnic", false) and LanternFestival.calendar(float(state.get("time", 0.0))).phase == "open"
+
+static func daily_resident_cell(state:Dictionary,id:String)->Vector2i:
 	if id=="bobo":return Workshop.sites(state).npc
-	if state.get("festival_story_open",false) and FESTIVAL_SPOTS.has(id):return FESTIVAL_SPOTS[id]
+	if FESTIVAL_SPOTS.has(id) and (state.get("festival_story_open",false) or lantern_festival_open(state)):
+		return FESTIVAL_SPOTS[id]
+	if state.get("picnic",false):
+		var fair:=ChimeFair.calendar(float(state.get("time",0.0)))
+		if fair.phase=="open":
+			var guest_index:=ChimeFair.guests_for(fair.year).find(id)
+			if guest_index>=0:
+				var spot:=ChimeFair.CELL+Vector2i(-2+guest_index*3,-1)
+				var tile:="%d,%d" % [spot.x,spot.y]
+				if not state.get("objects",{}).has(tile):return spot
 	return NPCS[id].cell
+
+static func resident_pose(state:Dictionary,id:String)->Dictionary:
+	if id not in ["xiaoli","milu","aru"]:return {}
+	var guest:=MoonGuests.pose(state,id,daily_resident_cell(state,id))
+	return guest if guest.get("walking",false) or guest.get("at_table",false) else {}
+
+static func resident_cell(state:Dictionary,id:String)->Vector2i:
+	return resident_pose(state,id).get("cell",daily_resident_cell(state,id))
+
+static func resident_position(state:Dictionary,id:String)->Vector2:
+	return resident_pose(state,id).get("position",Vector2(daily_resident_cell(state,id))+Vector2(0.5,0.5))
+
+static func chime_fair_greeting(state:Dictionary,id:String)->String:
+	if not state.get("picnic",false):return ""
+	var fair:=ChimeFair.calendar(float(state.get("time",0.0)))
+	if fair.phase!="open" or id not in ChimeFair.guests_for(fair.year):return ""
+	match ChimeFair.topic_for(fair.year):
+		0:return "第一艘帶著風鈴回來的小船，遠遠就聽得見。今天也能挑一只帶回家。"
+		1:return "颱風過後，我把撿回來的貝殼一片片串好。傍晚來聽，還聽得到海。"
+		_:return "孩子們今天把自己的吊片都帶來了。等風一吹，猜猜哪一片是他們做的。"
+
+## 月宴正日 15:00–18:00，居民在日常位置說明今晚的準備與會場。
+static func moon_supper_setup_greeting(state:Dictionary,id:String)->String:
+	if id not in ["xiaoli","milu","aru"] or str(state.get("region_id","home"))!="home" or state.get("picnic",false)!=true:return ""
+	var time:=float(state.get("time",0.0))
+	var tod:=fposmod(time,DAY)
+	if tod<900.0 or tod>=1080.0 or MoonSupper.calendar(time).phase!="open":return ""
+	match id:
+		"xiaoli":return "我把今晚的杯子放到渡口長桌了。六點會點燈，空手來坐坐也好。"
+		"milu":return "麻豆來的文旦剛到。你可以先去攤上挑一顆，六點再來長桌看月亮。"
+		"aru":return "烤爐旁的長椅我挪過了。去看月餅的時候，記得幫我挑個看得到海的位置。"
+	return ""
+
+static func moon_supper_greeting(state:Dictionary,id:String)->String:
+	var guest:=resident_pose(state,id)
+	if guest.is_empty():return moon_supper_setup_greeting(state,id)
+	if not guest.get("at_table",false):return "我走過去。你先找個看得到月亮的地方。" if fposmod(float(state.get("time",0.0)),DAY)<1320.0 else "桌上剩下的點心我先收回去了。明天見。"
+	match id:
+		"xiaoli":return "貨單翻過來正好可以墊杯子。今晚想留到月亮過了屋頂再回去。"
+		"milu":return "我剝了一瓣文旦給你。桌邊這個位子，海風吹過來剛剛好。"
+		"aru":return "剛把最後一條船繩綁好。今晚我就坐這裡，聽浪聲慢慢小下去。"
+	return ""
+
+static func lantern_festival_line(state: Dictionary, id: String) -> String:
+	if id not in ["aru", "milu", "xiaoli"] or not lantern_festival_open(state):
+		return ""
+	var year: int = LanternFestival.calendar(float(state.get("time", 0.0))).year
+	if id == "aru":
+		return "去年的燈罩又找出來了。紙有點舊，透出來的光倒比新的好看。" if year % 2 == 0 else "海風一陣一陣的。我把燈架往石牆挪了半步，今晚它就站得住了。"
+	if id == "milu":
+		return "今年我把空桌留在燈邊。走累了就坐，還有位子。" if year % 2 == 0 else "米龜就在那頭。小時候我總以為牠會趁收攤後爬回海邊。"
+	return "還記得去年提的那盞嗎？我把同一張燈紙掛在老地方了。" if year % 2 == 0 else "以前提著燈走這條巷子，風一吹，我就用手護著火。"
 
 static func ids_for_region(region:String)->Array:
 	return NPCS.keys().filter(func(id):return npc_region(id)==region)

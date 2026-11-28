@@ -341,6 +341,7 @@ func reset()->void:
 	rec.trials={"jar":true,"fiber":true}  # PRESET
 	w.state.tea_ceramics.players[id]=rec  # PRESET
 	w.state.erase(TR.STATE_KEY)  # PRESET
+	w.state.erase(World.TEA_FREIGHT_ROUTE.KEY)  # PRESET
 	w.state.erase(Revisit.STATE_KEY)  # PRESET
 	w.state.erase(JG.STATE_KEY)  # PRESET
 	person().erase(Exhibit.RECORD_KEY)  # PRESET
@@ -369,6 +370,31 @@ func order_map(expected_cell:Vector2i,action:String,step:String)->void:
 	await shot(step)
 	app._close_modal()
 	await settle()
+
+func return_visit_flow()->void:
+	var host:=Vector2(Tea.TEA_NPC)+Vector2(0.5,1.5)
+	await stand(host,Tea.MAOKONG)
+	await interact()
+	if not await press("TeaDiscuss"):return
+	check(TR.waiting_for_return(app.session.snapshot),"Today the comparison starts a return invitation (%s)"%tag)
+	if not await press("TeaRevisitEntry"):return
+	check(label_text("TrHoldText")==TR.RETURN_TOMORROW and not (control("TrCards") as Control).visible,
+		"The same-day page explains when work begins (%s)"%tag)
+	await shot("return_today")
+	page_fits("return invitation "+tag)
+	if not await press("TrBack"):return
+	check(app.modal.get_meta("tea_site","")=="host","Returning goes back to Chacha (%s)"%tag)
+	app._close_modal()
+	w.state.time=World.WEATHER.DAY_SECONDS
+	await stand(host,Tea.MAOKONG)
+	await interact()
+	await shot("return_chacha_welcome")
+	if not await press("TeaRevisitEntry"):return
+	check(not TR.waiting_for_return(app.session.snapshot) and label_text("TrReason").contains("你回來啦")
+		and (control("TrCards") as Control).visible,"Tomorrow the same dialog welcomes the traveler to the full order (%s)"%tag)
+	await shot("return_next_day")
+	page_fits("return next day "+tag)
+	app._close_modal()
 
 func tea_flow()->void:
 	# Not ready.
@@ -561,6 +587,48 @@ func tea_house_flow()->void:
 	w.active_tokens.erase(guest)
 	app._close_modal()
 
+func local_tea_freight()->void:
+	var route=World.TEA_FREIGHT_ROUTE
+	w.state.erase(route.KEY)
+	var at:=Vector2(Tea.PACKER)+Vector2(0.5,1.5)
+	w.state.time=900.0
+	bag().tea_light=2
+	bag().tea_deep=2
+	bag().fiber=4
+	await stand(at,Tea.MAOKONG)
+	await interact()
+	if not await press("TeaFreightRoute"):return
+	check(app.modal.get_meta("tea_site","")=="route_origin","The packing table opens the freight route (%s)"%tag)
+	await shot("tea_freight_loading")
+	page_fits("freight loading "+tag,"tea_ceramics")
+	for style:String in route.STYLES:
+		for index in route.QUOTA:
+			if not await press("TeaFreightLoad_"+style):return
+	if not await press("TeaFreightDispatch"):return
+	check(w.state[route.KEY].departure==route.DEPARTURE,"A crate packed before 16:00 boards today (%s)"%tag)
+	await shot("tea_freight_queued")
+	var loaded:=World.new()
+	check(loaded.load_world(path) and route.stage(route.view(loaded.state),loaded.state.time)=="queued","The queued crate survives loading the save (%s)"%tag)
+	app._close_modal()
+	await stand(Vector2(Tea.RECEIVER)+Vector2(0.5,1.5),"home")
+	await interact()
+	if not await press("XiaoliTeaOrder"):return
+	if not await press("TeaFreightRoute"):return
+	w.state.time=route.DEPARTURE+route.TRAVEL-1
+	await refresh()
+	check(control("TeaFreightReceive")==null,"No receipt before arrival (%s)"%tag)
+	w.state.time+=1.0
+	await refresh()
+	var coins:=int(person().coins)
+	await shot("tea_freight_arrived")
+	if not await press("TeaFreightReceive"):return
+	check(w.state[route.KEY].completed==1 and int(person().coins)==coins+160,"One islander can complete the full route and gets the four-packet payment (%s)"%tag)
+	check(control("TeaFreightReceive")==null and route.view(w.state).number==2,"Accepting unlocks the next crate exactly once (%s)"%tag)
+	check(app.session.snapshot[route.KEY].last_payment==160,"The collector can review the tea payment afterwards (%s)"%tag)
+	await shot("tea_freight_receipt")
+	page_fits("freight receipt "+tag,"tea_ceramics")
+	app._close_modal()
+
 func home_flow()->void:
 	for cell:Vector2i in [TEAWARE,LANTERN,PLAQUE,PLANTER]:
 		if World.base_resource(cell)!="":w.state.removed[k(cell)]=true  # PRESET
@@ -681,8 +749,12 @@ func exhibit_flow()->void:
 func size_flow()->void:
 	reset()
 	await refresh()
+	await return_visit_flow()
+	reset()
+	await refresh()
 	await tea_flow()
 	await tea_house_flow()
+	await local_tea_freight()
 	await home_flow()
 	await exhibit_flow()
 

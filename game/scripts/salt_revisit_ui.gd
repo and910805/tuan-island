@@ -145,6 +145,8 @@ static func navigation(s:Dictionary,own_id:String) -> Dictionary:
 	if SR.completed(s):
 		if not SR.claim_block(s,bag).is_empty():return {}
 		return {"cell":SR.WORKER,"action":"到合作社找阿曬領鹽籃","tracker":"鹽籃批次送出了\n到阿曬那裡領鹽籃"}
+	if SR.waiting_for_return(s):
+		return {"cell":SR.WORKER,"action":"明天到合作社找阿曬","tracker":"阿曬正在整理倉棚\n明天起可到工寮交鹽"}
 	if SR.send_block(s).is_empty():
 		return {"cell":SR.STOP,"action":"到海邊公車站送出鹽籃","tracker":"鹽籃批次・6 籃都裝好了\n到海邊公車站送出"}
 	var kinds:=PackedStringArray()
@@ -169,8 +171,18 @@ static func brine_preparation(s:Dictionary) -> Dictionary:
 			var spot:=World.SALT_PAN.pan_rect(int(row.pan)).get_center()
 			return {"cell":spot,"action":"到%s收鹽，備下一批"%row.name,
 				"tracker":"鹽籃批次・鹽已結晶\n收好海鹽，再找阿曬入倉"}
+	var day:=Weather.day_index(s.get("time",0.0))
 	var wet:=Brine.rainy_now(s)
-	var rain_tomorrow:=Weather.rains(Weather.day_index(s.get("time",0.0))+1.0,SR.REGION)
+	var rain_tomorrow:=Weather.rains(day+1.0,SR.REGION)
+	var earliest:Dictionary={}
+	var finish:=INF
+	for row:Dictionary in rows:
+		var at:=Brine.harvest_time(s,int(row.pan))
+		if at>=0.0 and at<finish:
+			earliest=row
+			finish=at
+	if not wet and rain_tomorrow and finish<(day+1.0)*Weather.DAY_SECONDS:
+		return _drying_plan(earliest,finish,day)
 	for row:Dictionary in rows:
 		if (wet or rain_tomorrow) and int(row.store)>0:
 			return {"cell":Brine.TANK,"action":"到儲滷槽收存%s的滷水"%row.name,
@@ -178,7 +190,18 @@ static func brine_preparation(s:Dictionary) -> Dictionary:
 		if not wet and not rain_tomorrow and int(row.pour)>0:
 			return {"cell":Brine.TANK,"action":"到儲滷槽放滷到%s，備下一批"%row.name,
 				"tracker":"鹽籃批次・海鹽不足\n到儲滷槽放滷到%s"%row.name}
+	if not earliest.is_empty():return _drying_plan(earliest,finish,day)
 	return {}
+
+static func _drying_plan(row:Dictionary,finish:float,today:float) -> Dictionary:
+	var minute:=ceili(finish)
+	var clock_minute:=posmod(minute,int(Weather.DAY_SECONDS))
+	var day:=floori(float(minute)/Weather.DAY_SECONDS)
+	var date:="今天" if day==int(today) else "第 %d 日"%(day+1)
+	var eta:="%s %02d:%02d"%[date,clock_minute/60,clock_minute%60]
+	var plan:="先曬%s，預計%s可收。"%[row.name,eta]
+	return {"cell":World.SALT_PAN.pan_rect(int(row.pan)).get_center(),"action":plan,
+		"tracker":"鹽籃批次・等海鹽結晶\n"+plan}
 
 static func tracker_text(s:Dictionary,own_id:String) -> String:
 	return str(navigation(s,own_id).get("tracker",""))
@@ -194,6 +217,7 @@ static func journal_line(s:Dictionary) -> String:
 		if not SR.player_ready(s):return "✓ 鹽籃批次送出了・親手收一次鹽後可以領鹽籃"
 		return "✓ 鹽籃批次送出了・鹽籃已領，可擺在家園" if SR.claimed_own(s) else "✓ 鹽籃批次送出了・到阿曬那裡領鹽籃"
 	if not SR.player_ready(s):return "○ 鹽籃批次：先在保留手作池親手收一次鹽，再來幫忙"
+	if SR.waiting_for_return(s):return "○ 鹽籃批次：明天起可帶海鹽到工寮找阿曬"
 	return "○ 鹽籃批次：入倉 %d／6 批・已裝 %d／6 籃（阿曬入倉、收鹽箱裝籃、公車站送出）"%[SR.stocked_total(s),SR.packed_total(s)]
 
 ## The 儲滷槽 line on this page ("" before the Beimen gates are repaired).
@@ -397,6 +421,7 @@ static func build(app,body:VBoxContainer,origin:String) -> void:
 	var brine_button:=_button(app,brine_row,"SrBrine","查看儲滷槽",func():
 		app.SaltBrineUI.open(app,func():open(app,origin)))
 	brine_button.tooltip_text="工寮東側：雨前收滷，雨停後可放回鹽田，讓下一批海鹽更快曬好。"
+	_wrapped(app,worker,"SrBrinePlan",13,GOOD)
 	var chest:=_paper(cards,"SrPackCard")
 	(chest.get_parent() as Control).size_flags_stretch_ratio=1.25
 	_text(app,chest,"SrPackName",15)
@@ -505,6 +530,9 @@ static func refresh(app,force:=false) -> void:
 	var bag:=_bag(person)
 	var unlocked:=SR.unlocked(s)
 	var ready:=unlocked and SR.player_ready(s)
+	var waiting:=ready and SR.waiting_for_return(s)
+	var show_order:=ready and not waiting
+	var return_story:=SR.has_return_story(s)
 	var done:=SR.completed(s)
 	var claimed:=SR.claimed_own(s)
 	var progress:=SR.progress(s)
@@ -518,7 +546,9 @@ static func refresh(app,force:=false) -> void:
 	var weather:Dictionary=Weather.at(float(s.get("time",0.0)),SR.REGION)
 	var rainy:=SR.rainy_today(s)
 	var counts:={"sea_salt":int(bag.get(SR.SALT_ITEM,0)),"fiber":int(bag.get(SR.FIBER_ITEM,0))}
-	var signature:=JSON.stringify([unlocked,ready,done,claimed,progress,rows,stock_r,packs_r,send_r,claim_r,season,str(weather.get("label","")),SR.today(s),SR.record(s).get("day",0),SR.record(s).get("done_day",0),counts,region_of(s),brine_line(s)])
+	var plan:=brine_preparation(s) if show_order and not done and SR.stocked_total(s)<SR.TOTAL else {}
+	var plan_text:=str(plan.get("action",""))
+	var signature:=JSON.stringify([unlocked,ready,waiting,return_story,done,claimed,progress,rows,stock_r,packs_r,send_r,claim_r,season,str(weather.get("label","")),SR.today(s),SR.record(s).get("day",0),SR.record(s).get("done_day",0),counts,region_of(s),brine_line(s),plan_text])
 	if not force and str(app.modal.get_meta("sr_signature",""))==signature:return
 	app.modal.set_meta("sr_signature",signature)
 	var focus_before:=_focus_owner(app)
@@ -527,20 +557,25 @@ static func refresh(app,force:=false) -> void:
 	var day_line:="%s季的訂單・第 %d 日・北門%s"%[season_label,SR.today(s),weather_label]
 	if int(SR.record(s).get("day",0))>0 and not done:day_line="%s季的訂單（第 %d 日開始裝籃）・今天第 %d 日・北門%s"%[season_label,int(SR.record(s).get("day",0)),SR.today(s),weather_label]
 	if done:day_line="%s季的訂單・第 %d 日送出了"%[season_label,int(SR.record(s).get("done_day",0))]
+	if waiting:day_line="第一籃海鹽已收下・北門%s"%weather_label
 	_put(app,"SrDay",day_line)
 	# The rule's reason is reported speech (「阿曬說，…」); shown as 阿曬's own words without the
 	# doubled name.
-	_put(app,"SrReason","阿曬　「"+(DONE_LINE if done else SR.reason(s).trim_prefix("阿曬說，"))+"」")
+	var dialogue:=SR.reason(s).trim_prefix("阿曬說，")
+	if waiting:dialogue=SR.RETURN_TOMORROW
+	elif done:dialogue=DONE_LINE
+	elif return_story and SR.stocked_total(s)==0:dialogue=SR.RETURN_WELCOME+"\n"+dialogue
+	_put(app,"SrReason","阿曬　「"+dialogue+"」")
 	_show(app,"SrLocked",not unlocked)
 	_put(app,"SrLockedText",SR.LOCKED if not unlocked else "")
-	_show(app,"SrHold",unlocked and not ready)
-	_put(app,"SrHoldText",SR.NOT_READY if unlocked and not ready else "")
-	for part in ["SrProgress","SrCards","SrClaimCard"]:_show(app,part,ready)
+	_show(app,"SrHold",unlocked and not show_order)
+	_put(app,"SrHoldText","鹽籃訂單明日開放" if waiting else (SR.NOT_READY if unlocked and not ready else ""))
+	for part in ["SrCards","SrClaimCard"]:_show(app,part,show_order)
 	# Progress.
 	var lots:Dictionary=progress.stocked
 	var progress_line:="入倉 %d／6 批（晴天 %d、多雲 %d）・已裝 %d／6 籃"%[int(progress.stocked_total),int(lots.sunny),int(lots.cloudy),int(progress.packed_total)]
 	if int(progress.rain_packs)>0:progress_line+="（雨天裝 %d 籃）"%int(progress.rain_packs)
-	_put(app,"SrProgress",progress_line if ready else "",GOOD if done else INK)
+	_put(app,"SrProgress",progress_line if show_order else "",GOOD if done else INK)
 	# 阿曬: stock.
 	_put(app,"SrStockName","阿曬・合作社工寮前（%d,%d）"%[SR.WORKER.x,SR.WORKER.y],INK)
 	var salt_have:=int(counts.sea_salt)
@@ -554,6 +589,8 @@ static func refresh(app,force:=false) -> void:
 	_put(app,"SrRainNote",RAIN_PACK_NOTE if rainy and not done and stock_line==SR.RAIN_STOCK else "")
 	_put(app,"SaltBrineLine",brine_line(s),MUTED)
 	_show(app,"SrBrineRow",Brine.unlocked(s) and not done)
+	_put(app,"SrBrinePlan",plan_text,GOOD)
+	_show(app,"SrBrinePlan",not plan_text.is_empty())
 	# Co-op chest: pack.
 	_put(app,"SrPackName","合作社收鹽箱（%d,%d）"%[SR.CHEST.x,SR.CHEST.y],INK)
 	var order:Dictionary=progress.order

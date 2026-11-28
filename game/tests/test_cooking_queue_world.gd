@@ -61,6 +61,7 @@ func run() -> void:
 	test_ten_jobs_split_frames_match()
 	test_competing_claim_and_replay()
 	test_cancellation()
+	test_xinshe_recipe()
 	test_claim_output_cap()
 	test_legacy_preserved_and_conversion()
 	test_legacy_conversion_edges()
@@ -75,6 +76,27 @@ func run() -> void:
 
 func cleanup() -> void:
 	_remove_tree(dir)
+
+func test_xinshe_recipe() -> void:
+	var w: World = new_world()
+	var workshop := World.XINSHE_MUSHROOM_WORKSHOP
+	var p := place_stove(w)
+	for token: String in [A, B]:
+		w.state.players[token].inventory[workshop.DRIED] = 2
+	refuse(w, A, "cook", p, workshop.DISH, "Unlearned recipe cannot use the simple stove", "香菇寮")
+	refuse(w, A, "queue_cook", p, workshop.DISH, "Unlearned recipe cannot join the queue", "香菇寮")
+	var record := workshop.fresh()
+	record.accepted = true
+	record.collected = 1
+	record.learned = true
+	w.state.players[A][workshop.KEY] = record
+	refuse(w, B, "cook", p, workshop.DISH, "Learning does not unlock the recipe for another resident", "香菇寮")
+	must(w, A, "cook", p, workshop.DISH, "Learned dish starts on a simple stove")
+	expect(w.step(21.0, true), "The legacy job reaches its ready time")
+	must(w, A, "claim_cook", p, "", "Claim the home-cooked mushrooms")
+	expect(inv(w,A).get(workshop.DISH,0)==1 and inv(w,A).get(workshop.DRIED,0)==1, "The dish uses one unit of dried shiitake")
+	expect(w.state.players[A].collection.meals.get(workshop.DISH,false), "The cooked dish enters the almanac")
+	must(w, A, "queue_cook", p, workshop.DISH, "Learned dish also works through the queue")
 
 func _remove_tree(path:String) -> void:
 	var root_path:=dir.replace("\\","/").simplify_path()

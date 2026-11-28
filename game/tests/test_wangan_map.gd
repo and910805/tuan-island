@@ -145,7 +145,9 @@ func no_yilan_home()->void:
 		for key in table:
 			var text:=str(table[key])
 			check(not text.contains("宜蘭熟悉的渡口") and not text.contains("宜蘭渡口") and not text.contains("步行"),"No Yilan ferry village or walking in %s"%key)
-			if text.contains("交通船"):check(text.contains("合併") and text.contains("縮短"),"Boat note says merged and shortened: %s"%key)
+			if text.contains("交通船"):
+				var island_ferry := str(key) in ["magong", "home>magong", "magong>home"]
+				check(text.contains("縮短") and (island_ferry or text.contains("合併")), "Ferry note describes compressed travel and any transfer: %s" % key)
 			for word in BANNED:check(not text.contains(word),"No timetable/operator wording 「%s」 in %s"%[word,key])
 	check(TravelUI.HOME_LANYANG_MODE=="交通船","Home<->Lanyang mode constant is 交通船")
 	check(Transit.HOME_FERRY_MODE=="交通船・轉乘" and Transit.POINTS.home.ferry.mode==Transit.HOME_FERRY_MODE and Transit.POINTS.toucheng.street.mode==Transit.HOME_FERRY_MODE,"Home<->Toucheng ferry links use the boat transfer mode")
@@ -273,13 +275,14 @@ func dock_flow()->void:
 		var row:=control("TravelDestinations")
 		if row!=null:
 			for child in row.get_children():shown.append(str(child.name).trim_prefix("SelectRoute_"))
-		var expected:=["lanyang","toucheng"]+(["jiaoxi"] if stage>=2 else [])
+		var expected:=["lanyang","toucheng"]+(["jiaoxi","jibei"] if stage>=2 else [])+["magong"]
 		check(shown==expected,"Ferry destinations at dock stage %d: %s"%[stage,str(shown)])
 		var options:=Transit.options("home",Transit.fresh(),true,"ferry",false,false,false,false,stage>=2)
-		check(options.map(func(o):return o.region)==expected.slice(1),"Transit options unchanged at stage %d"%stage)
+		check(options.map(func(o):return o.region)==expected.slice(1),"Ferry and transit list the same destinations at stage %d"%stage)
 		for option in options:
 			if option.region=="jiaoxi":check(option.mode=="合作小船" and option.direct and option.via==[],"Co-op boat to Jiaoxi unchanged")
 			if option.region=="toucheng":check(option.mode=="交通船・轉乘" and option.direct,"Ferry to Toucheng is the boat transfer")
+			if option.region=="magong":check(option.mode==Transit.MAGONG_MODE and option.direct and option.via==[], "Magong is directly reachable at each dock stage after the picnic")
 		fits("dock %d"%stage)
 		if stage>=2:
 			await press("SelectRoute_jiaoxi")

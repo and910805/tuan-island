@@ -3,7 +3,7 @@ extends RefCounted
 const CropArt=preload("res://scripts/crop_sprite_art.gd")
 const CharacterArt=preload("res://scripts/character_sprite_art.gd")
 const Pixel=preload("res://scripts/inventory_pixel_theme.gd")
-const INK:=Color("354334")
+const INK:=Color("30392a")
 
 static func surface(fill:Color,border:Color,horizontal:float,vertical:float) -> StyleBoxFlat:
 	var style:=StyleBoxFlat.new()

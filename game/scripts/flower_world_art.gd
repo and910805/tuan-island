@@ -11,6 +11,7 @@ extends RefCounted
 const Flower=preload("res://scripts/flower_nursery.gd")
 const SceneArt=preload("res://scripts/flower_scene_art.gd")
 const ResidentArt=preload("res://scripts/flower_resident_art.gd")
+const AWAY_SIGN=preload("res://assets/ui-life/handcarved-home-sign.png")
 const FlowerArt=preload("res://scripts/flower_art.gd")
 const LanyangLifeArt=preload("res://scripts/lanyang_life_art.gd")
 const Terrain=preload("res://assets/village-preview/terrain.png")
@@ -73,9 +74,10 @@ static func site_cell(site:String)->Vector2i:
 
 ## Same rule as main.gd _interact for tianwei: flower sites first, then transit
 ## stops, then interactive objects; strict nearest within 3.2 tiles.
-static func focus(position:Vector2,transit_points:Dictionary,objects:Dictionary,object_types:Array)->String:
+static func focus(position:Vector2,transit_points:Dictionary,objects:Dictionary,object_types:Array,event_points:Dictionary={})->String:
 	var points:Dictionary={}
 	for site in SITES:points["flower:"+site]=Vector2(site_cell(site))+Vector2(0.5,0.5)
+	points.merge(event_points)
 	for gate in transit_points:points["transit:"+str(gate)]=Vector2(transit_points[gate].cell)+Vector2(0.5,0.5)
 	for key in objects:
 		if objects[key].get("type","") in object_types:
@@ -169,7 +171,7 @@ static func shed(canvas:CanvasItem,origin:Vector2)->void:
 
 ## Tall props and residents that sit on row `y`, in feet order. Returns the
 ## labels to place as [anchor, site] pairs.
-static func draw_row(canvas:CanvasItem,origin:Vector2,y:int,data:Dictionary,elapsed:float,reduced_motion:bool)->Array:
+static func draw_row(canvas:CanvasItem,origin:Vector2,y:int,data:Dictionary,elapsed:float,reduced_motion:bool,farmer_away:=false)->Array:
 	var labels:Array=[]
 	for tree in TREES:
 		if tree.y==y:prop(canvas,origin+Vector2(tree)*32,[0,2,0,1][absi(tree.x)%4])
@@ -182,9 +184,12 @@ static func draw_row(canvas:CanvasItem,origin:Vector2,y:int,data:Dictionary,elap
 		scene_prop(canvas,feet_of.call(Flower.TRANSFER)+Vector2(-12,0),"nursery_shuttle_shelter")
 		labels.append([feet_of.call(Flower.TRANSFER)+Vector2(0,-74),"transfer"])
 	if y==Flower.FARMER.y:
-		var alei:=ResidentArt.resident_texture()
 		var feet:Vector2=feet_of.call(Flower.FARMER)
-		if alei:canvas.draw_texture(alei,(feet-Vector2(ResidentArt.RESIDENT_FEET)).round())
+		if farmer_away:
+			canvas.draw_texture_rect(AWAY_SIGN,Rect2(feet-Vector2(16,24),Vector2(32,20)),false)
+		else:
+			var alei:=ResidentArt.resident_texture()
+			if alei:canvas.draw_texture(alei,(feet-Vector2(ResidentArt.RESIDENT_FEET)).round())
 		labels.append([feet+Vector2(0,-50),"farmer"])
 	if y==Flower.SEED_TABLE.y:
 		var feet:Vector2=feet_of.call(Flower.SEED_TABLE)

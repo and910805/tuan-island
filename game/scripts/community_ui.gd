@@ -24,6 +24,8 @@ const TeaService=preload("res://scripts/tea_service.gd")
 const TeaArt=preload("res://scripts/tea_revisit_art.gd")
 const Almanac=preload("res://scripts/life_ui_almanac.gd")
 const AutumnFeastUI=preload("res://scripts/autumn_feast_ui.gd")
+const MoonSupperUI=preload("res://scripts/moon_supper_ui.gd")
+const SolsticeUI=preload("res://scripts/winter_solstice_ui.gd")
 
 const LAYOUT:="community_table"
 const TITLE:="渡口的共餐桌"
@@ -276,6 +278,8 @@ static func build(app,body:VBoxContainer) -> void:
 	var feast_slot:=VBoxContainer.new()
 	actions.add_child(feast_slot)
 	AutumnFeastUI.add_table_link(app,feast_slot)
+	MoonSupperUI.add_table_link(app,feast_slot)
+	SolsticeUI.add_kitchen_link(app,feast_slot)
 
 # ------------------------------------------------------------------ actions --
 

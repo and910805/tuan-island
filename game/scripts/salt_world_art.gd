@@ -18,6 +18,7 @@ extends RefCounted
 ## invented glints. 阿曬 does not blink (not root-approved).
 
 const Salt=preload("res://scripts/salt_pan.gd")
+const TastingVenue=preload("res://scripts/beimen_tasting_venue.gd")
 const SaltArt=preload("res://scripts/salt_art.gd")
 const PropsArt=preload("res://scripts/salt_props_art.gd")
 const BrineArt=preload("res://scripts/salt_brine_art.gd")
@@ -184,8 +185,9 @@ static func site_title(id:String)->String:
 
 ## Same rule as main.gd _interact for beimen: salt sites first, then transit
 ## stops, then interactive objects; strict nearest within 3.2 tiles.
-static func focus(position:Vector2,transit_points:Dictionary,objects:Dictionary,object_types:Array)->String:
+static func focus(position:Vector2,transit_points:Dictionary,objects:Dictionary,object_types:Array,event_points:Dictionary={})->String:
 	var points:=sites()
+	points.merge(event_points)
 	for gate in transit_points:points["transit:"+str(gate)]=Vector2(transit_points[gate].cell)+Vector2(0.5,0.5)
 	for key in objects:
 		if objects[key] is Dictionary and objects[key].get("type","") in object_types:
@@ -328,7 +330,11 @@ static func draw_row(canvas:CanvasItem,origin:Vector2,y:int,data:Dictionary,elap
 		draw_structure(canvas,origin+Vector2(rect_center(Salt.SHED).x,Salt.SHED.end.y)*32+Vector2(0,-1),"shed")
 	if y==Salt.SALT_WORKER.y:
 		var feet:=feet_of(origin,Salt.SALT_WORKER)
-		SaltArt.draw_anchored(canvas,SaltArt.resident_texture("front"),feet,SaltArt.RESIDENT_FEET)
+		if TastingVenue.worker_away(data):
+			const NOTE=preload("res://assets/ui-life/handcarved-home-sign.png")
+			canvas.draw_texture_rect(NOTE,Rect2(feet-Vector2(16,20),Vector2(32,20)),false)
+		else:
+			SaltArt.draw_anchored(canvas,SaltArt.resident_texture("front"),feet,SaltArt.RESIDENT_FEET)
 		labels.append([feet+Vector2(0,-50),"salt:worker"])
 	if y==Salt.APPRENTICE_CHEST.y:
 		var feet:=origin+Vector2(Salt.APPRENTICE_CHEST.x+0.5,y+1)*32+Vector2(0,-2)

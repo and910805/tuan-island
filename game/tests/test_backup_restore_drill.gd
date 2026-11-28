@@ -1,7 +1,7 @@
 extends SceneTree
 ## T059/T089 backup / restore / migration rehearsal on DISPOSABLE COPIES.
 ##
-## Every fixture is an on-disk project save under the repository `work/` tree
+## Every fixture is an on-disk synthetic project save under game/tests/fixtures
 ## (or passed with `-- --fixture=<abs path>`). The source file is only ever
 ## READ: it is hashed, copied into a fresh sandbox under the OS temp directory,
 ## and every World API call (load_world / save) targets the copy. The drill
@@ -28,13 +28,15 @@ const SaveSchema = preload("res://scripts/save_schema.gd")
 
 ## Real saves produced by earlier project runs, chosen to span schema versions
 ## (1, 6, 13, 23, 24) and to carry buildings, stored items and story progress.
-const DEFAULT_FIXTURES := [
-	"work/xiaoli/20261113-035419-645/world.json",
-	"work/depths/journey-complete.json",
-	"work/auto-freight/native-final-saved.json",
-	"work/public-kitchen/journey-second/earned-kitchen-final.json",
-	"work/weather/bakery-network/world-final.json",
-]
+## They are committed under res://tests/fixtures (excluded from release exports
+## by tests/*), byte-identical to the originals; value = pinned sha256.
+const DEFAULT_FIXTURES := {
+	"legacy_v1_xiaoli_network.json": "a13e5c1eec2f69cb84524c4d82a75a4ecd6854be2e822c1baf0f1676125cd3d4",
+	"legacy_v6_depths_journey.json": "540ddee671dc1ba1f39705494390822959185aae22c790e0b3fd679f4da22fc8",
+	"legacy_v13_auto_freight.json": "b21dd8c395e7dbd572dee36d7ff36c6663b6508358810454856cff5354fca7b7",
+	"legacy_v23_public_kitchen.json": "beb53ff1da1c550852caba8e1608839173814588ba97e1465d398cf335d3b101",
+	"legacy_v24_bakery_network.json": "96dd845e2f9bfceea7ba28a5947476d90528794267348e152f91b72e973b27d8",
+}
 
 var checks := 0
 var failures := 0
@@ -55,9 +57,12 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--fixture="):
 			sources.append(_norm(arg.trim_prefix("--fixture=")))
+	var pinned := {}
 	if sources.is_empty():
 		for rel in DEFAULT_FIXTURES:
-			sources.append(repo.path_join(rel))
+			var abs_path := _norm(ProjectSettings.globalize_path("res://tests/fixtures/" + rel))
+			sources.append(abs_path)
+			pinned[abs_path] = DEFAULT_FIXTURES[rel]
 	sandbox_root = _norm(OS.get_temp_dir()).path_join("bridge-backup-drill-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()])
 	if DirAccess.make_dir_recursive_absolute(sandbox_root) != OK:
 		push_error("Cannot create sandbox " + sandbox_root)
@@ -68,8 +73,10 @@ func _initialize() -> void:
 		index += 1
 		current = source.get_file() + "#%d" % index
 		if not FileAccess.file_exists(source):
-			unverified.append("missing fixture, not exercised: " + source)
+			expect(false, "fixture present (missing is a failure, not a skip): " + source)
 			continue
+		if pinned.has(source):
+			expect(FileAccess.get_sha256(source) == pinned[source], "fixture bytes match pinned sha256")
 		var refusal := _refuse(source, repo)
 		if not refusal.is_empty():
 			failures += 1
@@ -82,7 +89,7 @@ func _initialize() -> void:
 		_drill(source, dir)
 		fixtures_run += 1
 	_cleanup()
-	expect(fixtures_run > 0, "at least one real project fixture was exercised")
+	expect(fixtures_run == sources.size() and fixtures_run > 0, "every declared fixture was exercised: %d of %d" % [fixtures_run, sources.size()])
 	for note in unverified:
 		print("UNVERIFIED " + note)
 	print("BACKUP_RESTORE_DRILL fixtures=%d checks=%d failures=%d unverified=%d" % [fixtures_run, checks, failures, unverified.size()])

@@ -14,6 +14,10 @@ const POINT:="mine_porter"
 const WATCH_POINTS:=[Vector2(22.5,26.5),Vector2(25.5,26.5)]
 const WATCH_LABELS:=["轉角守望","材料箱守望"]
 const WATCH_RADIUS:=0.42
+const ROCK_WARNING_SECONDS:=1.6
+const ROCK_RADIUS:=0.85
+const RETREAT_RADIUS:=0.7
+const ROCK_VIEW:="own_porter_rock"
 const ROUTE_CELLS:=[Vector2i(21,25),Vector2i(22,25),Vector2i(22,26),Vector2i(23,26),Vector2i(24,26),Vector2i(24,27),Vector2i(25,26),CRATE]
 const REACH:=1.4
 const REWARD_ITEM:="iron_ore"
@@ -21,6 +25,7 @@ const REWARD_COUNT:=2
 const ACTIONS:=["porter_offer","porter_wait","porter_deliver","porter_claim"]
 
 enum Stage { WAITING, TO_MIDDLE, TO_CRATE, DELIVERED, REWARDED }
+enum RockPhase { WARNING, CLEAR, RETREAT }
 
 const STEPS:=[
 	{"cell":Vector2i(21,25),"at":START,"prompt":"問問搬運鼠","message":"搬運鼠把大背包往上扶了扶。和牠走到轉角歇一下。"},
@@ -45,9 +50,40 @@ static func valid(stage:Variant)->bool:
 static func watch_index(stage:int)->int:
 	return stage-Stage.TO_MIDDLE if stage in [Stage.TO_MIDDLE,Stage.TO_CRATE] else -1
 
+static func start_rock(stage:int,position:Vector2,time:float) -> Dictionary:
+	return {"stage":stage,"phase":RockPhase.WARNING,"center":position,"strike_at":time+ROCK_WARNING_SECONDS}
+
+static func route_start(stage:int) -> Vector2:
+	return START if stage==Stage.TO_MIDDLE else MIDDLE
+
+static func update_rock(rock:Dictionary,stage:int,position:Vector2,time:float,guarded:bool) -> Dictionary:
+	if rock.is_empty() or rock.stage!=stage:return {}
+	if rock.phase==RockPhase.RETREAT:
+		return {} if position.distance_to(route_start(stage))<=RETREAT_RADIUS else rock
+	if rock.phase!=RockPhase.WARNING or (not guarded and time<float(rock.strike_at)):return rock
+	var next:=rock.duplicate()
+	var outside:=position.distance_to(rock.center)>ROCK_RADIUS
+	next.phase=RockPhase.CLEAR if guarded or outside else RockPhase.RETREAT
+	return next
+
+static func rock_feedback(snapshot:Dictionary) -> Dictionary:
+	if snapshot.get("region_id")!=REGION or snapshot.get("world_mode")!="adventure":return {}
+	var rock:Dictionary=snapshot.get(ROCK_VIEW,{})
+	if rock.get("phase",-1)==RockPhase.WARNING and float(snapshot.get("time",0.0))>=float(rock.strike_at):return {}
+	return rock
+
 static func visible_step(stage:int,snapshot:Dictionary)->Dictionary:
 	var step:=next_step(stage)
 	var index:=watch_index(stage)
+	var rock:=rock_feedback(snapshot)
+	if index>=0 and rock.get("stage",-1)==stage:
+		match rock.phase:
+			RockPhase.WARNING:
+				step.prompt="離開落石圈"
+				return step
+			RockPhase.RETREAT:
+				step.prompt="回到出發處" if index==0 else "回到轉角"
+				return step
 	var watches:Array=snapshot.get("porter_watches",[])
 	if index>=0 and watches.size()==WATCH_POINTS.size() and not watches[index]:
 		step.prompt="請同伴守住"+("轉角" if index==0 else "材料箱旁")

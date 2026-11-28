@@ -59,7 +59,17 @@ func _initialize() -> void:
 	claim.expires = Time.get_unix_time_from_system() + 30.5
 	server.identity_requests.erase(2)
 	expect(server.valid_identity_claim(claim) and server.identity_allows_play(2), "Refreshed claim restores play")
+	expect(server.membership.link_legacy("owner","successor","接任者","existing-character"), "Prepare a durable successor")
+	expect(server.membership.transfer_owner("owner",Session.Membership.management_id("existing-character")), "Transfer before restarting the server")
+	server.write_guard.release()
 	server.free()
+	var restarted := Session.new()
+	var api := "http://127.0.0.1:8142"
+	expect(restarted.configure_identity(api,"island","secret",path,"successor",true,null,path+".world") == ERR_UNAUTHORIZED, "Server requires the original deployment anchor")
+	expect(restarted.configure_identity(api,"island","secret",path,"owner",true,null,path+".world") == OK, "Server restarts with the original deployment configuration")
+	expect(restarted.membership.is_owner("successor") and not restarted.membership.is_owner("owner"), "Restart keeps the new owner in control")
+	restarted.write_guard.release()
+	restarted.free()
 	DirAccess.remove_absolute(path)
 	print("IDENTITY_SESSION_TESTS checks=%d failures=%d" % [checks, failures])
 	quit(int(failures > 0))

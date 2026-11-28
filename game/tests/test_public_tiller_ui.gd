@@ -117,8 +117,8 @@ func run() -> void:
 	expect(app.view.interaction_focus()==Loan.POINT,"Standing beside the rack focuses it (got %s)"%app.view.interaction_focus())
 	if DisplayServer.get_name()!="headless":
 		await settle(4)
-		expect(rack_label()=="借用公用耕田機","The map label invites borrowing (got '%s')"%rack_label())
-	expect(Loan.label(person)=="借用公用耕田機","Label text for a player who has not borrowed")
+		expect(rack_label()=="渡口農機架・可借用","The map label invites borrowing (got '%s')"%rack_label())
+	expect(Loan.label(person)=="渡口農機架・可借用","Label text for a player who has not borrowed")
 	await capture("01-rack-on-map.png")
 
 	# --- 互動鍵開登記頁 -------------------------------------------------------
@@ -129,6 +129,10 @@ func run() -> void:
 	var borrow:=button("PublicTillerBorrow")
 	expect(borrow!=null and not borrow.disabled,"The borrow button is enabled beside the rack")
 	expect(visible_text(app.modal).contains("不進背包"),"The page says the loan is not an item")
+	var loan_scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+	for id:String in ["PublicTillerBorrow","PublicMachineBorrow_seeder","PublicMachineBorrow_harvester"]:
+		var choice:=button(id)
+		expect(loan_scroll!=null and choice!=null and loan_scroll.get_global_rect().grow(1).encloses(choice.get_global_rect()),id+" is visible on the first visit")
 	await capture("02-loan-page.png")
 	var bag_before:Dictionary=person.inventory.duplicate(true)
 	if borrow!=null and not borrow.disabled:borrow.pressed.emit()
@@ -143,7 +147,7 @@ func run() -> void:
 	Shell.refresh_hud(app,app.session.snapshot,app.session.snapshot.players[app.session.own_id])
 	await settle()
 	expect(slot.visible,"Tiller slot appears for a borrower")
-	expect(Loan.label(app.session.snapshot.players[app.session.own_id])=="公用耕田機・已登記","Label changes once registered")
+	expect(Loan.label(app.session.snapshot.players[app.session.own_id])=="渡口農機架・可借用","The rack still offers the remaining loans")
 	var shortcut:=InputEventKey.new()
 	shortcut.keycode=KEY_U
 	shortcut.physical_keycode=KEY_U
@@ -175,8 +179,32 @@ func run() -> void:
 	app._interact()
 	await settle()
 	expect(is_instance_valid(app.modal) and button("PublicTillerBorrow")==null and visible_text(app.modal).contains("已登記"),"A registered player sees the status instead of the button")
+	expect(button("PublicTillerKilnRecipe")==null,"A borrower with fuel can focus on using the tiller")
 	check_fit("registered page")
 	await capture("05-registered-page.png")
+	# Empty fuel fixture for the recovery path.
+	app._close_modal()
+	person.inventory.charcoal=0
+	stand(beside)
+	await settle()
+	app._interact()
+	await settle()
+	var kiln_recipe:=button("PublicTillerKilnRecipe")
+	var fuel:Dictionary=World.INDUSTRY.PROCESS.charcoal
+	expect(kiln_recipe!=null and not kiln_recipe.disabled and visible_text(app.modal).contains("%d 份木材"%fuel.ingredients.wood),"A borrower without charcoal sees a usable kiln recipe link and the actual wood cost")
+	check_fit("empty fuel page")
+	if kiln_recipe!=null:
+		var clip:Node=kiln_recipe.get_parent()
+		while clip!=null and not clip is ScrollContainer:clip=clip.get_parent()
+		if clip is ScrollContainer:
+			expect(clip.get_global_rect().grow(1).encloses(kiln_recipe.get_global_rect()),"The fuel link is fully visible before scrolling")
+	await capture("05b-empty-fuel.png")
+	if kiln_recipe!=null:
+		kiln_recipe.pressed.emit()
+		await settle()
+		var recipe_panel:Control=app.modal.find_child("BuildRecipe",true,false) as Control
+		expect(recipe_panel!=null and visible_text(recipe_panel).contains("炭窯"),"The link opens the building catalog directly on the kiln recipe")
+		await capture("05c-kiln-recipe.png")
 	app._close_modal()
 	person.erase(Loan.FIELD)
 	stand(rack+Vector2i(8,8))
@@ -216,6 +244,7 @@ func run() -> void:
 	await settle()
 	expect(is_instance_valid(app.modal) and button("PublicTillerBorrow")==null and visible_text(app.modal).contains("自己的手推耕田機"),"An owner is told to leave the public machine for others")
 	app._close_modal()
+	await field_machine_flow(beside,field,plan.cells)
 
 	app.playing=false
 	app.session.shutdown()
@@ -225,3 +254,53 @@ func run() -> void:
 	await process_frame
 	print("PUBLIC_TILLER_UI_TESTS checks=%d failures=%d art=%s"%[checks,failures,"png" if Loan.texture()!=null else "fallback"])
 	quit(int(failures>0))
+
+func field_machine_flow(beside:Vector2i,field:Vector2i,cells:Array) -> void:
+	for machine:String in ["seeder","harvester"]:
+		stand(beside)
+		await settle()
+		app._interact()
+		await settle()
+		var borrow:=button("PublicMachineBorrow_"+machine)
+		expect(borrow!=null and not borrow.disabled,"Rack offers the "+machine)
+		if borrow==null:return
+		var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+		expect(scroll!=null and scroll.get_global_rect().grow(1).encloses(borrow.get_global_rect()),"The "+machine+" borrow button is visible")
+		borrow.pressed.emit()
+		stand(beside)
+		await settle()
+		expect(Loan.borrowed(person,machine) and not person.inventory.has(machine),"Loan has no machine item")
+	Shell.refresh_hud(app,app.session.snapshot,app.session.snapshot.players[app.session.own_id])
+	await settle()
+	for slot_name:String in ["SeederSlot","HarvesterSlot"]:
+		var slot:=app.preview_toolbar.find_child(slot_name,true,false) as Button
+		expect(slot!=null and slot.is_visible_in_tree(),slot_name+" displays borrowed tool")
+	expect("seed_area" in app.controller_tool_cycle() and "harvest_area" in app.controller_tool_cycle(),"Controller cycle includes both loans")
+	person.inventory.charcoal=2
+	person.inventory.radish_seed=2
+	stand(field)
+	await settle()
+	app._select_tool("seed_area")
+	expect(app.selected=="seed_area","Loaned seeder can be equipped")
+	app._perform_build_action("seed_area",field,"radish")
+	var seeded:=0
+	for key:String in cells:
+		if world.state.crops[key].kind!="radish":continue
+		seeded+=1
+		world.state.crops[key].growth=World.CROPS.radish.time
+	expect(seeded==2 and person.inventory.radish_seed==0 and person.inventory.charcoal==1,"Seeder uses the borrower's crop and charcoal in the field")
+	stand(field)
+	await settle()
+	app._select_tool("harvest_area")
+	expect(app.selected=="harvest_area","Loaned harvester can be equipped")
+	app._perform_build_action("harvest_area",field)
+	await settle()
+	expect(int(person.inventory.get("radish",0))==2*World.CROPS.radish.yield and person.inventory.charcoal==0,"Harvester collects ripe crops and uses the remaining charcoal")
+	await capture("08-harvested-with-borrowed-tools.png")
+	stand(beside)
+	await settle()
+	app._interact()
+	await settle()
+	check_fit("registered machines")
+	await capture("09-registered-machines.png")
+	app._close_modal()

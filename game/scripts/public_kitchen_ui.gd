@@ -36,6 +36,7 @@ const Items=preload("res://scripts/inventory_item_art.gd")
 const Pixel=preload("res://scripts/inventory_pixel_theme.gd")
 const Art=preload("res://scripts/life_ui_theme.gd")
 const Folio=preload("res://scripts/kitchen_folio_art.gd")
+const SolsticeUI=preload("res://scripts/winter_solstice_ui.gd")
 const LAYOUT:="public_kitchen"
 const META:="public_kitchen"
 const FURNITURE:="res://assets/ui-life/furniture.png"
@@ -632,6 +633,7 @@ class Controller extends Node:
 		# Right page: the shared story scrapbook.
 		var story_sub:=_ribbon(right,"KitchenStoryRibbon",[[Folio.life_icon("journal"),28,""]],"共餐記憶",13)
 		story_sub.text="已發生的故事都能反覆重看"
+		SolsticeUI.add_kitchen_link(app,right)
 		var tabs:=HFlowContainer.new()
 		tabs.name="KitchenStoryTabs"
 		tabs.add_theme_constant_override("h_separation",3)

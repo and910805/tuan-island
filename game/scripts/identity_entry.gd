@@ -170,8 +170,20 @@ func setup(owner_app) -> void:
 	world_actions.add_child(logout_button)
 	logout_button.hide()
 	world_page.visibility_changed.connect(func():logout_button.visible=world_page.visible)
+	world_page.visibility_changed.connect(_fit_panel.bind(panel))
+	resized.connect(_fit_panel.bind(panel))
+	_fit_panel(panel)
 	update_destination()
 	invite.text_submitted.connect(func(_text:String):join_world())
+
+func _fit_panel(panel:Control) -> void:
+	var bounds:=get_viewport_rect().size
+	var width:=minf(592.0 if world_page.visible else 490.0,bounds.x-32.0)
+	var height:=minf(640.0 if world_page.visible else 556.0,bounds.y-32.0)
+	panel.offset_left=-width/2.0
+	panel.offset_right=width/2.0
+	panel.offset_top=-height/2.0
+	panel.offset_bottom=height/2.0
 
 func foldout(parent:VBoxContainer,title:String) -> VBoxContainer:
 	var card:=PanelContainer.new()
@@ -285,12 +297,41 @@ func resolve_invite() -> void:
 	invitation_view.hide()
 	show_world(record,code)
 
+static func world_protocol(record:Dictionary) -> int:
+	var value:Variant=record.get("protocol",0)
+	if not (value is int or value is float) or not is_finite(float(value)) or value<=0 or value!=floorf(float(value)):return 0
+	return int(value)
+
+static func card_number(value:Variant, fallback:int, maximum:int) -> int:
+	if not (value is int or value is float):return fallback
+	var number:=float(value)
+	if not is_finite(number) or number<0.0 or number>maximum or number!=floorf(number):return fallback
+	return int(number)
+
+static func card_capacity(record:Dictionary) -> int:
+	var capacity:=card_number(record.get("capacity"),Session.ROOM_CAPACITY,Session.ROOM_CAPACITY)
+	return capacity if capacity>0 else Session.ROOM_CAPACITY
+
 func world_state(record:Dictionary) -> String:
 	if blocked_worlds.has(record.get("world_id","")):return blocked_worlds[record.get("world_id","")]
 	if record.get("status")!="online":return "世界離線"
-	if record.get("protocol",0)!=Session.PROTOCOL:return "需要更新"
-	if int(record.get("online",0))>=int(record.get("capacity",4)):return "島上已滿"
+	var protocol:=world_protocol(record)
+	if protocol<=0:return "連線版本待確認"
+	if protocol<Session.PROTOCOL:return "島嶼版本較舊"
+	if protocol>Session.PROTOCOL:return "遊戲版本較舊"
+	var capacity:=card_capacity(record)
+	if card_number(record.get("online"),0,capacity)>=capacity:return "島上已滿"
 	return "可加入"
+
+static func format_activity_time(unix_time:int) -> String:
+	if unix_time<=0:return "尚無活動紀錄"
+	var now:=int(Time.get_unix_time_from_system())
+	if unix_time>now+60:return "時間待確認"
+	var diff:=maxi(0,now-unix_time)
+	if diff<60:return "剛才"
+	if diff<3600:return "%d 分鐘前" % (diff/60)
+	if diff<86400:return "%d 小時前" % (diff/3600)
+	return "%d 天前" % (diff/86400)
 
 func show_world(record:Dictionary,code:String) -> void:
 	if busy or joining:return
@@ -306,43 +347,77 @@ func show_world(record:Dictionary,code:String) -> void:
 	content.add_child(title)
 	title.add_child(Shell.picture(Shell.icon("home"),44))
 	title.add_child(app.label(str(record.get("name","島嶼")),22))
-	var capacity:=int(record.get("capacity",4))
-	content.add_child(app.label("%s  ·  %s  ·  線上 %d／%d  ·  成員 %d" % [world_state(record),record.get("mode","生活"),int(record.get("online",0)),capacity,int(record.get("members_count",0))],15))
+	var capacity:=card_capacity(record)
+	var state:=world_state(record)
+	var online:=card_number(record.get("online"),0,capacity)
+	content.add_child(app.label("%s  ·  %s  ·  在線 %d／%d" % [state,record.get("mode","生活"),online,capacity],15))
 	var role:=str(record.get("role",""))
-	var role_labels:={"owner":"島主","admin":"管理員","member":"成員"}
+	var role_labels:={"owner":"島主","admin":"管理員","member":"成員","guest":"訪客"}
 	var role_label:String=role_labels.get(role,"受邀")
-	var activity:=int(record.get("last_activity",0))
-	var last:="尚無活動紀錄" if activity<=0 else Time.get_datetime_string_from_unix_time(activity,true)+" UTC"
-	content.add_child(app.label("%s  ·  協定 %d  ·  %s" % [role_label,int(record.get("protocol",0)),last],14))
-	if world_state(record)=="需要更新":
-		content.add_child(secondary("查看更新方式",func():show_update_prompt(int(record.get("protocol",0)))))
-	var roster:Variant=record.get("members",[])
+	if role=="guest" and not code.is_empty() and record.get("invited_role")!="guest":
+		role_label="受邀"
+	var activity:=card_number(record.get("last_activity"),0,253402300799)
+	var protocol:=world_protocol(record)
+	var activity_label:Label=app.label("%s  ·  最近活動 %s" % [role_label,format_activity_time(activity)],14)
+	activity_label.name="WorldActivity"
+	activity_label.tooltip_text="" if activity<=0 else Time.get_datetime_string_from_unix_time(activity,true)+"（UTC）"
+	content.add_child(activity_label)
+	if record.get("invited_role")=="guest":
+		content.add_child(app.label("可散步、聊天和觀景。島主可日後升為正式成員。",14))
+	var version_help:Button
+	if state in ["島嶼版本較舊","遊戲版本較舊","連線版本待確認"]:
+		version_help=secondary("查看版本說明",func():show_update_prompt(protocol))
+		version_help.name="WorldVersionHelp"
+		content.add_child(version_help)
+	var roster_value:Variant=record.get("members",[])
+	var roster:Array=roster_value if roster_value is Array else []
+	var member_count:=card_number(record.get("members_count"),roster.size(),capacity)
+	var vacancy:=maxi(0,capacity-member_count)
+	var cap_text:="成員名冊 %d／%d" % [member_count,capacity]
+	if vacancy>0:cap_text+="　尚有 %d 個名額" % vacancy
+	var capacity_label:Label=app.label(cap_text,13)
+	capacity_label.name="WorldRosterCapacity"
+	content.add_child(capacity_label)
 	var seats:=GridContainer.new()
+	seats.name="WorldRoster"
 	seats.columns=2
 	seats.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	seats.add_theme_constant_override("h_separation",8)
+	seats.add_theme_constant_override("v_separation",3)
 	content.add_child(seats)
-	for index in range(4):
+	for index in mini(roster.size(),capacity):
+		if not roster[index] is Dictionary:continue
+		var member:Dictionary=roster[index]
+		var is_online:bool=state!="世界離線" and member.get("online",false)==true
 		var seat:=HBoxContainer.new()
+		seat.name="WorldSeat%d" % index
 		seat.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		seats.add_child(seat)
-		var member:Dictionary=roster[index] if roster is Array and index<roster.size() and roster[index] is Dictionary else {}
-		seat.add_child(Shell.picture(Shell.icon("sign" if member.is_empty() else "home"),24))
-		var caption:Label=app.label("空位" if member.is_empty() else "%s · %s · %s" % [str(member.get("name","島民")).left(6),role_labels.get(member.get("role"),"成員"),"在線" if member.get("online",false) else "離線"],14)
+		seat.add_child(Shell.picture(Shell.icon("home" if is_online else "sign"),20))
+		var member_name:=str(member.get("name","島民"))
+		var member_role:String=role_labels.get(str(member.get("role","member")),"成員")
+		var status_word:="在線" if is_online else "離線"
+		var caption:Label=app.label("%s · %s · %s" % [member_name,member_role,status_word],13)
 		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		caption.autowrap_mode=TextServer.AUTOWRAP_OFF
-		caption.tooltip_text=caption.text
+		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		caption.tooltip_text="%s（%s）・%s" % [member_name,member_role,status_word]
+		caption.add_theme_color_override("font_color",Color("2b532d") if is_online else Color("51483c"))
 		seat.add_child(caption)
-	var join:=primary("加入這座島",func():join_target(str(chosen_world.get("address","")),str(chosen_world.get("world_id","")),resolved_code))
-	join.disabled=world_state(record)!="可加入"
+	var join:=primary("以訪客身分入島" if record.get("invited_role")=="guest" else "加入這座島",
+		func():join_target(str(chosen_world.get("address","")),str(chosen_world.get("world_id","")),resolved_code))
+	join.name="JoinSelectedWorld"
+	join.disabled=state!="可加入"
 	content.add_child(join)
 	if blocked_worlds.has(record.get("world_id","")):
 		content.add_child(secondary("重新查看島嶼",func():show_world_tab(false);load_worlds()))
-	reveal_world.call_deferred(card,join)
+	reveal_world.call_deferred(card,version_help if version_help!=null else join)
 
-func reveal_world(card:Control,join:Button) -> void:
+func reveal_world(card:Control,action:Button) -> void:
 	if not is_instance_valid(card) or not card.is_visible_in_tree():return
-	if join.disabled:entry_scroll.ensure_control_visible(card)
-	else:join.grab_focus()
+	if action.disabled:entry_scroll.ensure_control_visible(card)
+	else:
+		action.grab_focus()
+		entry_scroll.ensure_control_visible(action)
 
 func field(parent:VBoxContainer,label:String,hint:String,initial:="") -> LineEdit:
 	parent.add_child(app.label(label,16))
@@ -469,6 +544,7 @@ func join_target(url:String,requested_world:String,invitation:String) -> void:
 
 func join_result(ok:bool,message:String,code:="") -> void:
 	joining=false
+	var room_protocol:=world_protocol(chosen_world) if not pending_world_id.is_empty() and pending_world_id==chosen_world.get("world_id") else 0
 	if not ok and code in ["RECOVERING","SAVE_FAILED"] and not pending_world_id.is_empty():
 		blocked_worlds[pending_world_id]="等待復原" if code=="RECOVERING" else "暫時無法保存"
 		for card in world_cards.get_children():
@@ -481,7 +557,7 @@ func join_result(ok:bool,message:String,code:="") -> void:
 	pending_world_id=""
 	set_status(message)
 	if not ok and (code=="VERSION_MISMATCH" or message.contains("版本過舊") or message.contains("版本不相容")):
-		show_update_prompt(int(chosen_world.get("protocol",0)))
+		show_update_prompt(room_protocol)
 	if ok:
 		invite.clear()
 		resolved_code=""

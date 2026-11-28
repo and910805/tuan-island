@@ -4,6 +4,7 @@ const Loan=preload("res://scripts/public_tiller.gd")
 const Tasks=preload("res://scripts/life_ui_tasks.gd")
 const ItemArt=preload("res://scripts/inventory_item_art.gd")
 const FurnitureArt=preload("res://scripts/furniture_sprite_art.gd")
+const Industry=preload("res://scripts/industry.gd")
 const POINT:=Loan.POINT
 
 static func person(snapshot:Dictionary,id:String) -> Dictionary:
@@ -47,11 +48,17 @@ static func add_loan(app,parent:Container,close_after:=true) -> void:
 		Tasks.line(app,parent,"你已有自己的手推耕田機。公用耕田機留給還沒有機器的島民。",15)
 		return
 	if Loan.borrowed(own):
-		Tasks.line(app,parent,"你已登記公用耕田機。這是使用資格，不會進背包。每次成功整地耗自己的 1 份木炭。",15)
+		Tasks.line(app,parent,"你已登記。每次成功整地耗自己的 1 份木炭。",15)
+		if int(own.get("inventory",{}).get("charcoal",0))<1:
+			var recipe:Dictionary=Industry.PROCESS.charcoal
+			Tasks.line(app,parent,"木炭用完了。在工作台做炭窯，再用 %d 份木材燒成 %d 份木炭。"%[recipe.ingredients.wood,recipe["yield"]],15)
+			var kiln:Button=app.button("查看炭窯建造配方",app.life_panels.build_menu.bind(app,"charcoal_kiln"))
+			kiln.name="PublicTillerKilnRecipe"
+			parent.add_child(kiln)
 		return
 	var cell:=Loan.loan_cell(snapshot)
 	var at_desk:=cell==Loan.DESK
-	Tasks.line(app,parent,"還沒有耕田機的島民可以登記借用。登記後一次最多開 9 格田，每次成功整地耗自己的 1 份木炭；播種機和收割機要自己製作。",15)
+	Tasks.line(app,parent,"一次最多開 9 格田。",15)
 	var borrow:Button=app.button("登記借用公用耕田機",func():
 		app.session.perform(Loan.ACTION,cell)
 		if close_after:app._close_modal())
@@ -69,6 +76,38 @@ static func add_loan(app,parent:Container,close_after:=true) -> void:
 			Tasks.line(app,parent,"走近渡口公告板後，就能登記。" if at_desk else "走近廣場東南的農機架後，就能登記。",15)
 		else:Tasks.line(app,parent,"回到風鈴渡口後，可從周邊地圖找到借用處。",15)
 
+static func add_field_machines(app,parent:Container) -> void:
+	var snapshot:Dictionary=app.session.snapshot
+	if not Loan.open(snapshot):return
+	var own:=Tasks.player(app)
+	var cell:=Loan.loan_cell(snapshot)
+	var nearby:=near(app,cell)
+	for machine:String in Loan.FIELD_MACHINES:
+		var row:=HBoxContainer.new()
+		row.add_theme_constant_override("separation",8)
+		parent.add_child(row)
+		var picture:=TextureRect.new()
+		picture.texture=ItemArt.icon(machine)
+		picture.custom_minimum_size=Vector2(32,32)
+		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		row.add_child(picture)
+		var name_text:String=Loan.MACHINE_NAMES[machine]
+		var hint:Label=Tasks.line(app,row,"公用%s・%s"%[name_text,"自備種子與木炭" if machine=="seeder" else "成熟作物，成功耗 1 木炭"],15)
+		hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		if Loan.can_use(own,machine):
+			Tasks.line(app,row,"已有自用機" if Loan.owns(own,machine) else "已登記",15)
+			continue
+		var borrow:Button=app.button("借用"+name_text,func():
+			app.session.perform(Loan.FIELD_ACTION,cell,machine)
+			app._close_modal())
+		borrow.name="PublicMachineBorrow_"+machine
+		borrow.disabled=not nearby
+		row.add_child(borrow)
+	if not nearby and Loan.can_till(own) and (not Loan.can_use(own,"seeder") or not Loan.can_use(own,"harvester")):
+		Tasks.line(app,parent,"走近渡口農機架或公告板借用處，可登記還缺的農機。",15)
+
 ## 世界標籤的 y 偏移：讓標籤底邊落在農機架屋頂上方（圖比一格高時往上推）。
 static func label_offset_y() -> float:
 	var art:=Loan.texture()
@@ -76,7 +115,7 @@ static func label_offset_y() -> float:
 	return minf(-12.0,29.0-height)
 
 static func open(app) -> void:
-	var body:VBoxContainer=app._open_modal("公用耕田機")
+	var body:VBoxContainer=app._open_modal("渡口農機架")
 	app.modal.set_meta("life_modal_layout","public_tiller")
 	var card:=Tasks.card(body)
 	var row:=HBoxContainer.new()
@@ -96,9 +135,14 @@ static func open(app) -> void:
 	details.add_theme_constant_override("separation",8)
 	details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	row.add_child(details)
-	Tasks.line(app,details,"渡口的手推耕田機。借的是使用資格，不進背包，也不能出售或交易。",15)
-	add_loan(app,details)
 	var own:=Tasks.player(app)
+	if not Loan.borrowed(own):
+		Tasks.line(app,details,"登記後從工具列選用，借用資格不進背包。每次成功耗 1 份木炭。",15)
+	add_loan(app,details)
 	if Loan.can_till(own):
 		var charcoal:=int(own.get("inventory",{}).get("charcoal",0))
-		Tasks.line(app,details,app.binding_text("木炭 %d 份。"%charcoal+("到炭窯燒木炭後就能整地。" if charcoal<1 else "按 {till_area} 拿起耕田機。")),15)
+		if charcoal>0:
+			Tasks.line(app,details,app.binding_text("木炭 %d 份。按 {till_area} 拿起耕田機。"%charcoal),15)
+		elif Loan.owns(own):
+			Tasks.line(app,details,"木炭 0 份。到炭窯燒木炭後就能整地。",15)
+	add_field_machines(app,body)

@@ -514,7 +514,7 @@ func test_not_currency(w)->void:
 	# Market stall.
 	var stall:=Market.cell_for(w.state)
 	stand(w,"alpha",Vector2(stall)+Vector2(1.5,0.5))
-	expect_rejected(w,"alpha","market_stock",stall,"relay_crate_stack_kit:1","stock a kit on the market stall","接力菜箱堆不能擺上市集攤位；攤位只收農漁產、料理和花。")
+	expect_rejected(w,"alpha","market_stock",stall,"relay_crate_stack_kit:1","stock a kit on the market stall","接力菜箱堆不能擺上市集攤位；攤位只收農漁產、料理、花和市集專賣的花束與家具。")
 	stand(w,"alpha",NEAR_SPOT)
 
 # 9. Save -> reload, legacy saves, schema tampering.

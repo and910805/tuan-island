@@ -161,7 +161,7 @@ func test_rules()->void:
 	expect(Market.sale_prices()==prices,"sale_prices equals the shipping price table")
 	expect(Market.ACTIONS==["market_stock","market_take","market_open","market_collect"],"Four market actions")
 	expect(Market.MAX_KINDS==4 and Market.MAX_STOCK==12,"Limits are 4 kinds / 12 pieces")
-	expect(Market.CATEGORY_NAMES=={"produce":"農漁產","dish":"料理","flower":"花"},"Category names")
+	expect(Market.CATEGORY_NAMES=={"produce":"農漁產","dish":"料理","flower":"花","decor":"家具"},"Category names")
 	expect(Market.THEMES==["produce","dish","flower"],"Theme rotation")
 	for d in range(-3,9):expect(Market.theme_of(d)==Market.THEMES[posmod(d,3)],"theme_of(%d)"%d)
 	var expected_visitors:={1:8,2:5,3:4,4:3,5:2,6:2,7:2,8:1,9:1,20:1}
@@ -180,12 +180,14 @@ func test_rules()->void:
 	for crop:String in World.CROPS:
 		expect(not Market.sellable(crop+"_seed"),"%s_seed is never sellable"%crop)
 	var items:Array=Market.sellable_items()
-	expect(items.size()==2*World.CROPS.size()+World.FISH.size()+World.OTHER_SALES.size(),"Both crop grades, fish and other goods are sellable (%d)"%items.size())
-	for item:String in items:expect(prices.has(item) and int(prices[item])>=1,"%s has a shipping price"%item)
+	var market_prices:Dictionary=World.MARKET_MERCH.BASE_PRICES
+	expect(items.size()==2*World.CROPS.size()+World.FISH.size()+World.OTHER_SALES.size()+market_prices.size(),"Market includes shipping produce and listed exclusives (%d)"%items.size())
+	for item:String in items:
+		expect(prices.has(item)!=market_prices.has(item),"%s has exactly one base price source"%item)
 	# Price arithmetic (integer ceil) for every sellable item and all three themes.
 	for d in range(3):
 		for item:String in items:
-			var base:int=int(prices[item])
+			var base:=int(market_prices.get(item,prices.get(item,0)))
 			var category:=Market.category_of(item)
 			var price:=Market.price_for(base,category,d)
 			var factor:=13 if category==Market.theme_of(d) else 11
@@ -569,7 +571,8 @@ func test_arbitrage()->void:
 	var prices:=Market.sale_prices()
 	for item:String in Market.sellable_items():
 		var best:=0
-		for d in range(3):best=maxi(best,Market.price_for(int(prices[item]),Market.category_of(item),d))
+		var base:=int(World.MARKET_MERCH.BASE_PRICES.get(item,prices.get(item,0)))
+		for d in range(Market.THEMES.size()):best=maxi(best,Market.price_for(base,Market.category_of(item),d))
 		p.coins=100000
 		var held:=int(p.inventory.get(item,0))
 		var r:=act(w,"arb","buy",shop,item)

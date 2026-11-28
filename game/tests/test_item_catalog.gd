@@ -20,14 +20,16 @@ const World = preload("res://scripts/world.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Catalog = preload("res://scripts/item_catalog.gd")
 const CAP := 1000000000
-const LEGACY_FIXTURES := [
-	"work/xiaoli/20261113-035419-645/world.json",
-	"work/depths/journey-complete.json",
-	"work/auto-freight/native-final-saved.json",
-	"work/public-kitchen/journey-second/earned-kitchen-final.json",
-	"work/weather/bakery-network/world-final.json",
-	"work/salt/network/runs/20261114T054823Z/world-final.json",
-]
+## Synthetic historical saves committed under res://tests/fixtures (excluded from
+## release exports by tests/*): file name -> pinned sha256 of the original bytes.
+const LEGACY_FIXTURES := {
+	"legacy_v1_xiaoli_network.json": "a13e5c1eec2f69cb84524c4d82a75a4ecd6854be2e822c1baf0f1676125cd3d4",
+	"legacy_v6_depths_journey.json": "540ddee671dc1ba1f39705494390822959185aae22c790e0b3fd679f4da22fc8",
+	"legacy_v13_auto_freight.json": "b21dd8c395e7dbd572dee36d7ff36c6663b6508358810454856cff5354fca7b7",
+	"legacy_v23_public_kitchen.json": "beb53ff1da1c550852caba8e1608839173814588ba97e1465d398cf335d3b101",
+	"legacy_v24_bakery_network.json": "96dd845e2f9bfceea7ba28a5947476d90528794267348e152f91b72e973b27d8",
+	"dock_public_garden_v26.json": "e36dc22acdd6fbce0c1967ed8b5466ae5ab63682c983fc9b46a8437f124f0eac",
+}
 
 var checks := 0
 var failures := 0
@@ -270,14 +272,14 @@ func fresh_world_inventory() -> void:
 	expect(not bag.is_empty() and report.ok and report.unknown.is_empty(), "fresh player inventory uses only catalog IDs: " + str(report))
 
 func legacy_fixtures() -> void:
-	var repo := ProjectSettings.globalize_path("res://").replace("\\", "/").trim_suffix("/").get_base_dir()
 	var exercised := 0
 	for rel in LEGACY_FIXTURES:
-		var path: String = repo.path_join(rel)
+		var path: String = ProjectSettings.globalize_path("res://tests/fixtures/" + rel)
 		if not FileAccess.file_exists(path):
-			unverified.append("missing legacy fixture " + rel)
+			expect(false, rel + ": fixture present (missing is a failure, not a skip)")
 			continue
 		var before := FileAccess.get_sha256(path)
+		expect(before == LEGACY_FIXTURES[rel], rel + ": bytes match pinned sha256")
 		var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 		expect(data is Dictionary, rel + ": parses as a JSON object")
 		if not data is Dictionary:
@@ -297,7 +299,7 @@ func legacy_fixtures() -> void:
 		expect(bad.is_empty(), rel + ": every item-count dictionary is within stack limits: " + str(bad))
 		expect(FileAccess.get_sha256(path) == before, rel + ": fixture unchanged (read only)")
 		exercised += 1
-	expect(exercised > 0, "at least one legacy fixture exercised")
+	expect(exercised == LEGACY_FIXTURES.size(), "every legacy fixture exercised: %d of %d" % [exercised, LEGACY_FIXTURES.size()])
 
 ## Every Dictionary stored under an "inventory" or "items" key whose values are
 ## all numbers (player bags, chest / machine contents).

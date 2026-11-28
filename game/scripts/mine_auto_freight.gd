@@ -58,7 +58,7 @@ static func status(state:Dictionary,actor:String)->Dictionary:
 static func hint(id:String,message:String,available:int=0)->Dictionary:
 	return {"id":id,"text":message,"available":available}
 
-static func step(state:Dictionary)->bool:
+static func step(state:Dictionary,events:Variant=null)->bool:
 	var changed:=false
 	for actor in state.mine_auto_freight.routes:
 		if status(state,actor).id!="ready":continue
@@ -70,6 +70,7 @@ static func step(state:Dictionary)->bool:
 		if source.items[item]==0:source.items.erase(item)
 		Freight.record_history(source,{item:quantity},false,float(state.time))
 		state.mine_freight.jobs[actor]={"status":"transit","items":{item:quantity},"target":route.target.duplicate(true),"ready":float(state.time)+Freight.TRANSIT}
+		if events is Array:events.append({"ev":"load","actor":actor,"items":{item:quantity},"region":str(route.region),"cell":str(route.source.cell),"ready":float(state.time)+Freight.TRANSIT,"t":float(state.time)})
 		changed=true
 	return changed
 

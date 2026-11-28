@@ -271,9 +271,9 @@ func hud_panels()->Array:
 	return result
 
 ## Native frame grab. Waits for modal / arrival fades first. Returns null in headless.
-func shot(step:String)->Image:
+func shot(step:String,keep_modal:=false)->Image:
 	if not native:return null
-	close_modal()
+	if not keep_modal:close_modal()
 	await create_timer(FADE_WAIT).timeout
 	clear_overlays()
 	await settle()
@@ -537,6 +537,66 @@ func entry_flow()->void:
 	await music_check("Inside the tea house")
 	if native:check(app.sound.ambience_kind.is_empty() and not app.sound.ambience.playing,"The tea house has no outdoor wind bed")
 
+func press_service(id:String)->bool:
+	var button:=app.modal.find_child(id,true,false) as Button if is_instance_valid(app.modal) else null
+	if button==null or button.disabled or not button.is_visible_in_tree():
+		check(false,"Tea service button is usable: "+id)
+		return false
+	if native:
+		var scroll:=app.modal.find_child("ModalScroll",true,false) as Control
+		check(root.get_visible_rect().encloses(button.get_global_rect()) and (scroll==null or scroll.get_global_rect().encloses(button.get_global_rect())),id+" is fully visible")
+		for down:bool in [true,false]:
+			var click:=InputEventMouseButton.new()
+			click.position=button.get_global_rect().get_center()
+			click.button_index=MOUSE_BUTTON_LEFT
+			click.pressed=down
+			root.push_input(click)
+	else:button.pressed.emit()
+	await refresh()
+	return true
+
+func service_flow()->void:
+	var previous_time:float=w.state.time
+	var inventory:Dictionary=person().inventory
+	inventory.tea_deep=1
+	check(not act(me,"claim-tray-remote",TR.CLAIM_ACTION,TR.POTTER),"The reward cannot be claimed remotely from inside")
+	put(me,centre(TR.POTTER+Vector2i.DOWN),TR.JAR_REGION)
+	check(act(me,"claim-tray",TR.CLAIM_ACTION,TR.POTTER),"The finished order awards its real tea set")
+	await place_me(centre(House.DOOR))
+	await interact()
+	await place_me(centre(House.COUNTER+Vector2i.DOWN))
+	check(str(app.view.interaction_focus())==House.COUNTER_POINT,"The indoor counter is a focus target")
+	await interact()
+	check(is_instance_valid(app.modal) and app.modal.get_meta("tea_site","")=="house_inside","The counter opens the indoor tea menu")
+	if not await press_service("TeaHouseDisplay"):return
+	check(int(inventory.get(TR.TEAWARE_ITEM,0))==0 and w.state[TR.HOUSE_KEY].lender==me,"The counter loans the original tea set")
+	if not await press_service("TeaHouseBrew_deep"):return
+	check(int(inventory.get("tea_deep",0))==0 and w.state[TR.HOUSE_KEY].round.portions==6,"Brewing at the counter makes one shared six-cup pot")
+	await shot("interior_hot_counter",true)
+	close_modal()
+	await shot("interior_hot_tray")
+	var table:=Vector2i(59,22)
+	await place_me(centre(table+Vector2i.LEFT))
+	check(str(app.view.interaction_focus())==House.TABLE_PREFIX+World.key(table),"The tea table is a separate focus target")
+	await interact()
+	check(is_instance_valid(app.modal) and app.modal.get_meta("tea_site","")=="house_table","A table opens the guest tea service")
+	if not await press_service("TeaHouseSip"):return
+	check(w.state[TR.HOUSE_KEY].round.portions==5,"Table service draws from the counter pot")
+	check((app.modal.find_child("TeaHouseSip",true,false) as Button).disabled,"The same guest cannot drink twice")
+	check(app.modal.find_child("TeaHouseBrew_deep",true,false)==null,"Guest tables do not offer brewing")
+	await shot("interior_table_sipped",true)
+	close_modal()
+	await place_me(centre(House.COUNTER+Vector2i.DOWN))
+	check(not act(me,"take-hot",TR.HOUSE_RECLAIM,House.COUNTER),"Hot tea still reserves the owner's set")
+	w.state.time=previous_time+World.WEATHER.DAY_SECONDS
+	await refresh()
+	await interact()
+	if not await press_service("TeaHouseReclaim"):return
+	check(int(inventory.get(TR.TEAWARE_ITEM,0))==1 and not w.state.has(TR.HOUSE_KEY),"The cold pot allows the original tea set to be reclaimed")
+	close_modal()
+	w.state.time=previous_time
+	await place_me(centre(House.EXIT+Vector2i.UP))
+
 func furniture_flow()->void:
 	var start:Vector2i=House.EXIT+Vector2i.UP
 	check(not solid(House.EXIT) and standable(centre(start)),"The exit tile and the tile before it are walkable")
@@ -766,6 +826,13 @@ func run()->void:
 	await outdoor_flow()
 	await entry_flow()
 	var empty_view:Image=await overview("interior_empty")
+	var previous_scale:int=app.sound.preferred_text_scale
+	if not wide:
+		app.sound.preferred_text_scale=3
+		app._apply_font_scale_tree()
+	await service_flow()
+	app.sound.preferred_text_scale=previous_scale
+	app._apply_font_scale_tree()
 	await furniture_flow()
 	await seats_flow(empty_view)
 	await persistence_flow()

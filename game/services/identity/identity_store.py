@@ -282,7 +282,7 @@ class IdentityStore:
             IdentityStore._text(member["account_id"], 128)
             IdentityStore._text(member["name"], 24)
             IdentityStore._integer(member["last_activity"])
-            if member["account_id"] in accounts or member["role"] not in ("owner", "admin", "member"):
+            if member["account_id"] in accounts or member["role"] not in ("owner", "admin", "member", "guest"):
                 raise ValueError("invalid member identity")
             owners += member["role"] == "owner"
             accounts.add(member["account_id"])
@@ -290,8 +290,11 @@ class IdentityStore:
         if owners != 1 or not isinstance(online, list) or not all(isinstance(v, str) for v in online) or len(set(online)) != len(online) or not set(online) <= accounts:
             raise ValueError("invalid presence")
         invitation = data["invite"]
-        if not isinstance(invitation, dict) or set(invitation) != {"digest", "generation", "expires"}:
+        required_invite_keys = {"digest", "generation", "expires"}
+        if not isinstance(invitation, dict) or not required_invite_keys <= set(invitation) or set(invitation) - required_invite_keys - {"guest"}:
             raise ValueError("invalid invitation metadata")
+        if "guest" in invitation and invitation["guest"] is not True:
+            raise ValueError("invalid guest invite flag")
         IdentityStore._integer(invitation["generation"])
         IdentityStore._integer(invitation["expires"])
         secret_hash = invitation["digest"]
@@ -302,6 +305,8 @@ class IdentityStore:
                 raise ValueError("invalid invitation digest")
         elif invitation["expires"]:
             raise ValueError("revoked invitation must not expire")
+        elif invitation.get("guest", False):
+            raise ValueError("a revoked invitation cannot grant visitor access")
 
     def publish_directory(self, credential, snapshot, allow_test_loopback=False):
         self._validate_snapshot(snapshot, allow_test_loopback)
@@ -414,7 +419,12 @@ class IdentityStore:
             card = self._world_card(row, account, now)
             if card["status"] == "offline":
                 raise DirectoryError("WORLD_OFFLINE")
-            if card["role"] == "guest" and card["members_count"] >= WORLD_CAPACITY:
+            known_account = any(member["account_id"] == account for member in data["members"])
+            if not known_account and card["members_count"] >= WORLD_CAPACITY:
                 raise DirectoryError("WORLD_FULL")
             # Resolving is discovery, never membership admission.
-            return {"world": card, "invitation_code": code}
+            result_card = card
+            if not known_account and invitation.get("guest", False):
+                result_card = dict(card)
+                result_card["invited_role"] = "guest"
+            return {"world": result_card, "invitation_code": code}

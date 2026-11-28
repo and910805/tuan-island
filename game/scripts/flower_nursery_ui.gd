@@ -308,7 +308,8 @@ static func refresh(app)->void:
 		var work:Dictionary=record.get(job,{})
 		if not work.is_empty():remaining[job]=maxi(0,ceili(float(work.get("ready",0))-now))
 	var view:={"tab":app.modal.get_meta("flower_tab","progress"),"story":app.modal.get_meta("flower_story","")}
-	var fingerprint:=JSON.stringify([record,shared,own_given(snapshot),bag,coins,remaining,nearby,unlocked(snapshot),view,sugar_left(record,now),actor.get("travel_book",{}),snapshot.get("resident_memories",[]), snapshot.get("resident_participation",{})])
+	var away:=site=="farmer" and bool(snapshot.get(preload("res://scripts/wangan_harvest_show.gd").AWAY_KEY,false))
+	var fingerprint:=JSON.stringify([record,shared,own_given(snapshot),bag,coins,remaining,nearby,unlocked(snapshot),view,sugar_left(record,now),actor.get("travel_book",{}),snapshot.get("resident_memories",[]), snapshot.get("resident_participation",{}),away])
 	if app.modal.get_meta("flower_fingerprint","")==fingerprint:return
 	app.modal.set_meta("flower_fingerprint",fingerprint)
 	var body:VBoxContainer=app.modal.get_meta("flower_body")
@@ -334,13 +335,13 @@ static func refresh(app)->void:
 	var ctx:={"app":app,"snapshot":snapshot,"own_id":own_id,"record":record,"garden":shared,"bag":bag,"coins":coins,"now":now,"cell":cell,"nearby":nearby,"remaining":remaining,"intro":bool(record.get("intro",false))}
 	match site:
 		"letter":letter_panel(ctx,page)
-		"farmer":farmer_panel(ctx,page)
+		"farmer":farmer_panel(ctx,page,away)
 		"seed":seed_panel(ctx,page)
 		"dye":dye_panel(ctx,page)
 		"market":market_panel(ctx,page)
 		"garden":garden_panel(ctx,page)
 		"xinghe":xinghe_panel(ctx,page)
-	if site in ["farmer","xinghe"]:app._resident_story_dialogue(page,"alei" if site=="farmer" else "xinghe")
+	if site in ["farmer","xinghe"] and not away:app._resident_story_dialogue(page,"alei" if site=="farmer" else "xinghe")
 	# Panels may tuck the journal link into their own header (market does).
 	if not page.find_child("FlowerJournal",true,false):
 		var footer:=HBoxContainer.new()
@@ -498,12 +499,15 @@ static func letter_panel(ctx:Dictionary,page:VBoxContainer)->void:
 	if not unlocked(ctx.snapshot):reason="完成第二章的茶陶包裝比較後，小栗才會交給你介紹信。"
 	act(ctx,page,"FlowerLetter","收下介紹信","flower_letter",reason)
 
-static func farmer_panel(ctx:Dictionary,page:VBoxContainer)->void:
+static func farmer_panel(ctx:Dictionary,page:VBoxContainer,away:=false)->void:
 	var app=ctx.app
 	var record:Dictionary=ctx.record
 	var guide:=next_step(ctx.snapshot,ctx.own_id)
+	var portrait:Texture2D=null if away else Resident.portrait_texture()
+	var speaker:="花圃留言簿" if away else FARMER_NAME
+	if away:label(app,page,"阿蕾去了望安秋收展，20:00 回來。留種、染色與市集照常。",16).name="FlowerHarvestAway"
 	if not ctx.intro:
-		portrait_row(app,page,Resident.portrait_texture(),FARMER_NAME,"歡迎來到田尾合作花圃。我這裡有三種花的起始種子，種下去之前，先想好要留哪一朵回來。",128)
+		portrait_row(app,page,portrait,speaker,"阿蕾把三種花的起始種子留在這裡。" if away else "歡迎來到田尾合作花圃。我這裡有三種花的起始種子，種下去之前，先想好要留哪一朵回來。",128)
 		counts_row(app,page,Flower.STARTER,"FlowerStarter")
 		var reason:=""
 		if not record.get("letter",false):reason="先在家鄉渡口向小栗收下田尾的介紹信。"
@@ -511,7 +515,7 @@ static func farmer_panel(ctx:Dictionary,page:VBoxContainer)->void:
 		elif not bag_has_room(ctx.bag,Flower.STARTER):reason="背包放不下起始種子，請先騰出空間。"
 		act(ctx,page,"FlowerIntro","收下起始種子","flower_intro",reason)
 		return
-	var words:=portrait_row(app,page,Resident.portrait_texture(),FARMER_NAME,str(guide.get("detail","育苗床在棚子南邊，每人可照顧 %d 格。"%Flower.PLOT_CAP)),128)
+	var words:=portrait_row(app,page,portrait,speaker,str(guide.get("detail","育苗床在棚子南邊，每人可照顧 %d 格。"%Flower.PLOT_CAP)),128)
 	label(app,words,"下一步：%s"%str(guide.get("title","")),14,Color("7a4e2b")).name="FlowerFarmerNext"
 	label(app,page,"育苗床每人最多 %d 格，只能種花、只收自己的花。"%Flower.PLOT_CAP,14)
 

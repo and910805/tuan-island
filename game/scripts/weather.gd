@@ -22,6 +22,7 @@ const CYCLE := ["sunny","cloudy","rainy","sunny","sunny","rainy","cloudy"]
 const LABELS := {"sunny":"晴天","cloudy":"多雲","rainy":"小雨","windy":"微風","snowy":"細雪","indoor":"洞內"}
 const BREEZE_REGIONS := ["home","bamboo_grove"]
 const INDOOR_REGIONS := ["mine_1","mine_2","mine_3","mine_4","mine_5","mine_6","mine_7","mine_8","mine_9","mine_10","mine_11","mine_12","mine_13","mine_14","mine_15"]
+const XINPU_SHOWER_MINUTE:=14*60
 ## Largest day index converted to int; keeps int() well defined for absurd times.
 const MAX_DAY_INDEX := 9.0e15
 ## Hard cap on per-day iterations in advance_plot (normally <= ~16 because a
@@ -52,6 +53,12 @@ static func is_indoor(region: String) -> bool:
 static func rains(day: float, region: String = "home") -> bool:
 	return not is_indoor(region) and outdoor_id(day) == "rainy"
 
+static func xinpu_shower(time: float) -> bool:
+	var day:=int(day_index(time))
+	var year_length:=DAYS_PER_SEASON*SEASONS.size()
+	var second_year:=floori(float(day)/year_length)%2==1
+	return second_year and day%year_length==2*DAYS_PER_SEASON+10 and fposmod(time,DAY_SECONDS)>=XINPU_SHOWER_MINUTE
+
 static func at(time: float, region: String = "home") -> Dictionary:
 	var day := day_index(time)
 	var id := "indoor" if is_indoor(region) else outdoor_id(day)
@@ -60,7 +67,26 @@ static func at(time: float, region: String = "home") -> Dictionary:
 		id="windy"
 	if region=="jiaoxi" and slot==6 and season_on_day(day)=="winter":
 		id="snowy"
-	return {"id": id, "label": LABELS[id], "raining": id == "rainy", "day": int(day) + 1}
+	if region=="xinpu" and xinpu_shower(time):id="rainy"
+	var result:={"id": id, "label": LABELS[id], "raining": id == "rainy", "day": int(day) + 1}
+	if harbor_gust(time,region):
+		result["gust"]=true
+		result["gust_label"]="港邊強風"
+	return result
+
+## 原創「風停後的修繕小日」的港邊強風疊加旗標：只在 home、奇數年 doy 21 / 偶數年 doy 22；
+## 不改 id / raining，作物與雨完全不受影響。
+const HARBOR_GUST_DOYS := [21, 22]
+const HARBOR_YEAR_DAYS := 56
+
+static func harbor_gust_doy(year: int) -> int:
+	return HARBOR_GUST_DOYS[0] if year % 2 != 0 else HARBOR_GUST_DOYS[1]
+
+static func harbor_gust(time: float, region: String = "home") -> bool:
+	if region != "home":return false
+	var day := int(day_index(time))
+	var year := day / HARBOR_YEAR_DAYS + 1
+	return day % HARBOR_YEAR_DAYS == harbor_gust_doy(year)
 
 ## Advances one plot over world time [start, start+dt].
 ## wet: wetness at `start`; exposed: plot receives rain (outdoor and unroofed);

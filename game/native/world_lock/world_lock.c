@@ -15,6 +15,7 @@ typedef HANDLE NativeHandle;
 #else
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -25,7 +26,7 @@ typedef int NativeHandle;
 #define PATH_LITERAL(s) s
 #endif
 
-enum { OK = 0, OUT_OF_MEMORY = 6, FILE_CANT_OPEN = 12, INVALID_PARAMETER = 31, ALREADY_IN_USE = 22 };
+enum { OK = 0, FAILED = 1, UNAVAILABLE = 2, OUT_OF_MEMORY = 6, FILE_CANT_OPEN = 12, INVALID_PARAMETER = 31, ALREADY_IN_USE = 22 };
 typedef struct { NativeHandle handle; } Lock;
 /* The 64-bit Godot API stores StringName and String as one pointer. */
 typedef void *BuiltinString;
@@ -47,6 +48,41 @@ static GDExtensionInterfaceClassdbRegisterExtensionClassMethod register_method;
 static GDExtensionInterfaceStringToWideChars path_chars;
 #else
 static GDExtensionInterfaceStringToUtf8Chars path_chars;
+#endif
+
+#ifndef _WIN32
+/* Graceful stop: the handler only records the signal number (async-signal-safe).
+   GDScript polls stop_signal() from the main loop and performs the real save. */
+static volatile sig_atomic_t stop_number;
+static bool stop_watch_installed;
+
+static void record_stop(int number) {
+    stop_number = (sig_atomic_t)number;
+}
+
+static int watch_stop_signals(void) {
+    if (stop_watch_installed) return OK;
+    struct sigaction action;
+    memset(&action, 0, sizeof action);
+    action.sa_handler = record_stop;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = SA_RESTART;
+    if (sigaction(SIGTERM, &action, NULL) != 0 || sigaction(SIGINT, &action, NULL) != 0) return FAILED;
+    stop_watch_installed = true;
+    return OK;
+}
+
+static int stop_signal(void) {
+    return (int)stop_number;
+}
+#else
+static int watch_stop_signals(void) {
+    return UNAVAILABLE;
+}
+
+static int stop_signal(void) {
+    return 0;
+}
 #endif
 
 static void unlock(Lock *lock) {
@@ -128,8 +164,9 @@ static void destroy(void *userdata, GDExtensionClassInstancePtr instance) {
     free(instance);
 }
 
-enum Method { ACQUIRE, RELEASE, IS_HELD };
-static enum Method acquire_id = ACQUIRE, release_id = RELEASE, held_id = IS_HELD;
+enum Method { ACQUIRE, RELEASE, IS_HELD, WATCH_STOP, STOP_SIGNAL };
+static enum Method acquire_id = ACQUIRE, release_id = RELEASE, held_id = IS_HELD,
+                   watch_id = WATCH_STOP, signal_id = STOP_SIGNAL;
 
 static void ptrcall(void *userdata, GDExtensionClassInstancePtr instance,
                     const GDExtensionConstTypePtr *args, GDExtensionTypePtr result) {
@@ -138,6 +175,8 @@ static void ptrcall(void *userdata, GDExtensionClassInstancePtr instance,
         case ACQUIRE: *(int64_t *)result = lock_path(lock, args[0]); break;
         case RELEASE: unlock(lock); break;
         case IS_HELD: *(GDExtensionBool *)result = lock->handle != INVALID_LOCK; break;
+        case WATCH_STOP: *(int64_t *)result = watch_stop_signals(); break;
+        case STOP_SIGNAL: *(int64_t *)result = stop_signal(); break;
     }
 }
 
@@ -168,6 +207,9 @@ static void call(void *userdata, GDExtensionClassInstancePtr instance,
     } else if (method == RELEASE) {
         unlock(instance);
         nil_variant(result);
+    } else if (method == WATCH_STOP || method == STOP_SIGNAL) {
+        int64_t value = method == WATCH_STOP ? watch_stop_signals() : stop_signal();
+        from_variant_type(GDEXTENSION_VARIANT_TYPE_INT)(result, &value);
     } else {
         GDExtensionBool value = ((Lock *)instance)->handle != INVALID_LOCK;
         from_variant_type(GDEXTENSION_VARIANT_TYPE_BOOL)(result, &value);
@@ -206,6 +248,8 @@ static void initialize(void *userdata, GDExtensionInitializationLevel level) {
     add_method("acquire", &acquire_id, GDEXTENSION_VARIANT_TYPE_INT);
     add_method("release", &release_id, GDEXTENSION_VARIANT_TYPE_NIL);
     add_method("is_held", &held_id, GDEXTENSION_VARIANT_TYPE_BOOL);
+    add_method("watch_stop_signals", &watch_id, GDEXTENSION_VARIANT_TYPE_INT);
+    add_method("stop_signal", &signal_id, GDEXTENSION_VARIANT_TYPE_INT);
 }
 
 static void deinitialize(void *userdata, GDExtensionInitializationLevel level) {

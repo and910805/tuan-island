@@ -5,7 +5,7 @@ const StoneStation = preload("res://tests/stone_station_fixture.gd")
 const TILE := Vector2i(38, 34)
 ## 3×3 shelter site: clear west-side grass, off the village footpaths and every reserved cell.
 const PAVILION_TILE := Vector2i(31, 35)
-const MATERIALS := ["roof_tile","bamboo","blue_dye","acorn_ornament_kit","star_mushroom","resin","seashell","animal_collector_kit","woodwork_parts","iron_ingot","copper_ingot","clay","rope","flower_pot","cotton_cloth","wool_cloth","supply_box_kit", "wood", "stone", "fiber", "hardwood", "copper_ore", "sprinkler_kit","pipe_kit","tank_kit","pump_kit","sawmill_kit","kiln_kit","forester_kit","conveyor_kit","gold_sample","waterworks_kit","mine_drill_kit","mill_kit","plank","copper_joint","glass","crystal_sand","chime_herb","ochre_earth","veg_basket_rack_kit","relay_crate_stack_kit","carp_banner_kit","float_garland_kit","lantern_post_kit","flower_arch_kit","trio_keepsake_kit","water_share_plaque_kit","diversion_gate_kit","mine_lantern_kit","tea_ware_kit","salt_basket_kit","water_tower_kit","keepsake_aru_kit","keepsake_milu_kit","keepsake_bobo_kit","keepsake_chacha_kit","keepsake_achao_kit","keepsake_mianmian_kit","keepsake_xinghe_kit","keepsake_lingpopo_kit","keepsake_xiaoli_kit","keepsake_luoluo_kit","keepsake_diandian_kit","keepsake_nuannuan_kit","keepsake_nuannuan_room_kit","keepsake_bobo_cart_kit","keepsake_aru_bird_kit","keepsake_achao_oar_kit","keepsake_xinghe_sign_kit","keepsake_lingpopo_memorial_kit"]
+const MATERIALS := ["roof_tile","bamboo","blue_dye","acorn_ornament_kit","star_mushroom","resin","seashell","animal_collector_kit","woodwork_parts","iron_ingot","copper_ingot","clay","rope","flower_pot","cotton_cloth","wool_cloth","supply_box_kit", "wood", "stone", "fiber", "hardwood", "copper_ore", "sprinkler_kit","pipe_kit","tank_kit","pump_kit","sawmill_kit","kiln_kit","forester_kit","conveyor_kit","gold_sample","waterworks_kit","mine_drill_kit","mill_kit","plank","copper_joint","glass","crystal_sand","chime_herb","ochre_earth","veg_basket_rack_kit","relay_crate_stack_kit","carp_banner_kit","float_garland_kit","lantern_post_kit","flower_arch_kit","trio_keepsake_kit","water_share_plaque_kit","diversion_gate_kit","mine_lantern_kit","huazhai_keepsake_lantern","dragon_boat_model","tea_ware_kit","salt_basket_kit","water_tower_kit","keepsake_aru_kit","keepsake_milu_kit","keepsake_bobo_kit","keepsake_chacha_kit","keepsake_achao_kit","keepsake_mianmian_kit","keepsake_xinghe_kit","keepsake_lingpopo_kit","keepsake_xiaoli_kit","keepsake_luoluo_kit","keepsake_diandian_kit","keepsake_nuannuan_kit","keepsake_nuannuan_room_kit","keepsake_bobo_cart_kit","keepsake_aru_bird_kit","keepsake_achao_oar_kit","keepsake_xinghe_sign_kit","keepsake_lingpopo_memorial_kit"]
 # Expected placement layer and closed-state collision for each catalog entry.
 const PLACEMENT := {
 	World.GREENHOUSE_GLASS.XINGHE_ROOF: ["roofs", false],
@@ -55,6 +55,7 @@ const PLACEMENT := {
 	World.WALL_FIXTURES.BARK_FRAME: ["objects", false],
 	World.WALL_FIXTURES.HOME_SIGN: ["objects", false],
 	World.WALL_FIXTURES.TOOL_BOARD: ["objects", false],
+	World.WALL_FIXTURES.DOOR_PLAQUE: ["objects", false],
 	"bamboo_curtain": ["objects", false],
 	"paper_tea_lamp": ["objects", false],
 	"water_listening_chime": ["objects", false],
@@ -83,6 +84,28 @@ const PLACEMENT := {
 	"float_garland": ["objects", false], "lantern_post": ["objects", false], "flower_arch": ["objects", false], "trio_keepsake": ["objects", false],
 	"water_share_plaque": ["objects", false], "diversion_gate": ["objects", false],
 	"mine_lantern": ["objects", false],
+	"huazhai_keepsake_lantern": ["objects", false],
+	World.HUAZHAI.PLUM_LANTERN: ["objects", false],
+	World.HUAZHAI.WAVE_LANTERN: ["objects", false],
+	"dragon_boat_model": ["objects", false],
+	"river_sachet": ["objects", false], "river_woven_sachet": ["objects", false],
+	World.MOON_SUPPER.KEEPSAKE: ["objects", false],
+	World.WINTER_SOLSTICE.KEEPSAKE: ["objects", false],
+	World.JIBEI_WEIR.KEEPSAKE: ["objects", false],
+	World.DONGSHI_OYSTER.KEEPSAKE: ["objects", false],
+	World.WANGAN_STAR_NIGHT.REWARD: ["objects", false],
+	World.LANYANG_CANAL_DAY.REWARD: ["objects", false],
+	World.QIGU_BIRD_DAY.REWARD: ["objects", false],
+	World.XINGANG_TILE_DAY.REWARD: ["objects", false],
+	World.PINGLIN_WINTER_TEA.REWARD: ["objects", false],
+	World.PINGXI_WISH.LAMP: ["objects", false],
+	World.NANLIAO_KITE_ART.CHARM: ["objects", false],
+	World.MARKET_MERCH.FLOWER_BOX: ["objects", true],
+	World.MARKET_MERCH.WOVEN_MAT: ["objects", false],
+	World.FLOWER_PARADE.KEEPSAKE: ["objects", false],
+	World.TEA_EXHIBIT.KEEPSAKE: ["objects", false],
+	World.MINE_LANTERN.KEEPSAKE: ["objects", false],
+	World.SALT_MIRROR.KEEPSAKE: ["objects", false],
 	"tea_ware": ["objects", false],
 	"salt_basket": ["objects", false],
 	"keepsake_aru": ["objects", false], "keepsake_milu": ["objects", false], "keepsake_bobo": ["objects", false], "keepsake_chacha": ["objects", false],
@@ -143,7 +166,7 @@ func verify_entry(kind: String) -> void:
 		player.x=tile.x+0.5
 		player.y=tile.y+3.5
 	if kind in World.WALL_FIXTURES.KINDS:
-		var support:="window" if kind=="bamboo_curtain" else "wall"
+		var support:=World.WALL_FIXTURES.support_type(kind)
 		world.state.objects[World.key(tile+Vector2i.UP)]={"type":support,"owner":"builder","items":{}}
 		if kind==World.WALL_FIXTURES.TOOL_BOARD:
 			world.state.objects[World.key(tile+Vector2i.UP+Vector2i.RIGHT)]={"type":"wall","owner":"builder","items":{}}
@@ -261,6 +284,12 @@ func verify_entry(kind: String) -> void:
 	player.stories = {"aru": 4, "milu": 4, "bobo": 3}
 	for material in MATERIALS:
 		if kind!="rope_rack" or material!="rope":player.inventory[material] = 100
+	# The placement catalogue starts after each event's own earn/buy flow.
+	if World.BUILD[kind].has(kind) and int(player.inventory.get(kind,0))==0:
+		player.inventory[kind]=int(World.BUILD[kind][kind])
+	# The door-hung plaque spends the earned ordinary plaque (a different build key from its own item).
+	if World.BUILD[kind].has(World.XINGANG_TILE_DAY.REWARD) and int(player.inventory.get(World.XINGANG_TILE_DAY.REWARD,0))==0:
+		player.inventory[World.XINGANG_TILE_DAY.REWARD]=int(World.BUILD[kind][World.XINGANG_TILE_DAY.REWARD])
 	var key: String = World.key(tile)
 	var center := Vector2(tile) + Vector2(0.5, 0.5)
 	expect(world.can_stand(center), kind + " starts on walkable ground")
@@ -466,7 +495,7 @@ func verify_entry(kind: String) -> void:
 			if kind in World.LOGISTICS.PROCESSORS:expected[key].merge({("input_wheat" if kind=="mill" else "input_wood"):0,"auto_enabled":false})
 		expect(world.state[layer] == expected, "%s contents of %s" % [kind, layer])
 	var expected_inventory := before_inventory.duplicate(true)
-	for material in MATERIALS:
+	for material in before_inventory:
 		expected_inventory[material] -= World.BUILD[kind].get(material, 0)
 	expect(player.inventory == expected_inventory, kind + " consumes exactly its catalog materials")
 	var blocked: bool = PLACEMENT[kind][1]

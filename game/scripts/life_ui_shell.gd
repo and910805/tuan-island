@@ -3,6 +3,7 @@ extends RefCounted
 const Art=preload("res://scripts/life_ui_theme.gd")
 const Items=preload("res://scripts/inventory_item_art.gd")
 const World=preload("res://scripts/world.gd")
+const IslandType=preload("res://scripts/island_type.gd")
 const WeatherArt=preload("res://scripts/weather_art.gd")
 const Forecast=preload("res://scripts/weather_forecast.gd")
 const FORECAST_TIP_WIDTH:=360
@@ -97,6 +98,8 @@ static func shortcut_button(app,id:String,title:String,action:String,callback:Ca
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	caption.add_theme_font_size_override("font_size",16)
+	caption.add_theme_font_override("font",IslandType.heading())
+	caption.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	caption.add_theme_color_override("font_color",Color("303e2e"))
 	caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	shortcut.add_child(caption)
@@ -129,17 +132,18 @@ static func make_hud(app) -> void:
 	location.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	app.hud.add_child(location)
 	location.minimum_size_changed.connect(app._layout_preview.call_deferred)
-	var title:=text(app,"風鈴渡口",24)
+	var title:Label=app.heading_label("風鈴渡口",24)
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
 	title.name="RegionTitle"
 	title.add_theme_color_override("font_color",Color("fff4d6"))
 	title.add_theme_color_override("font_outline_color",Color("3c4c36"))
-	title.add_theme_constant_override("outline_size",6)
+	title.add_theme_constant_override("outline_size",3)
 	location.add_child(title)
 	var subtitle:=text(app,"慢慢來，島上的日子還很長",15)
 	app.region_subtitle=subtitle
 	subtitle.add_theme_color_override("font_color",Color("fff4d6"))
 	subtitle.add_theme_color_override("font_outline_color",Color("3c4c36"))
-	subtitle.add_theme_constant_override("outline_size",4)
+	subtitle.add_theme_constant_override("outline_size",2)
 	location.add_child(subtitle)
 	var tracker:=PanelContainer.new()
 	tracker.name="QuestNote"
@@ -180,20 +184,23 @@ static func make_hud(app) -> void:
 	heading.add_child(picture(icon("letter"),24))
 	var toggle:Button=app.button("渡口的一封信  ▼",func():
 		app.objective.visible=not app.objective.visible
-		if bool(tracker.get_meta("tea_compact",false)):compact_tracker(app,true)
+		if bool(tracker.get_meta("compact_note",false)):compact_tracker(app,true)
 		tracker.size.y=0
 	)
 	toggle.name="TrackerHeading"
 	toggle.flat=true
 	toggle.custom_minimum_size.y=28
 	toggle.add_theme_font_size_override("font_size",15)
+	toggle.add_theme_font_override("font",IslandType.heading())
 	heading.add_child(toggle)
 	app.objective=app.label("",15)
 	app.objective.custom_minimum_size.x=202
 	note.add_child(app.objective)
 	var open:Button=app.button("看看下一步  →",func():
 		var onboarding=preload("res://scripts/wangan_opening_ui.gd")
-		if app._in_cart_gallery():app._party_cart_menu()
+		if app.session.snapshot.get("region_id","home")==World.JIBEI_SHORE.REGION:app._map_menu()
+		elif app.session.snapshot.get("region_id","home") in [World.DONGSHI_HARBOR.REGION,World.XINSHE_MARKET.REGION,World.FUCHENG.REGION]:app._map_menu()
+		elif app._in_cart_gallery():app._party_cart_menu()
 		elif app._beach_shovel_active():app._beach_treasure_menu()
 		elif app._lost_chicks_active():app._lost_chicks_menu()
 		elif app._stroll_tracking():app._stroll_menu()
@@ -382,6 +389,7 @@ static func toolbar_width_for(toolbar:Control) -> int:
 static func guided_ids(step_id:String) -> Array:
 	match step_id:
 		"find","till":return ["hoe"]
+		"fund_seed":return ["hoe", "seed", "axe", "pick"]
 		"buy_seed","sow":return ["hoe","seed"]
 		"water","wait":return ["hoe","seed","water"]
 		"harvest","ship":return ["hoe","seed","water","harvest"]
@@ -432,31 +440,30 @@ static func guided_toolbar(app,step:Dictionary) -> bool:
 			changed=true
 	return changed
 
-## Fixed public tea room only: collapse the quest note to its clickable header
-## (expand it to reach the objective and the guide button) and restore the
-## outdoor state on exit. Runs after every refresh, so it never fights text writes.
+## Collapse the note to a clickable header in places where it would cover the view.
 static func compact_tracker(app,active:bool) -> void:
 	var tracker:=app.preview_tracker as Control
 	if not is_instance_valid(tracker) or not is_instance_valid(app.objective):return
 	sync_mine_note(app)
 	var next:=tracker.find_child("TrackerNext",true,false) as Button
 	var heading:=tracker.find_child("TrackerHeading",true,false) as Button
-	var was:=bool(tracker.get_meta("tea_compact",false))
+	var was:=bool(tracker.get_meta("compact_note",false))
 	if active:
 		if not was:
-			tracker.set_meta("tea_compact",true)
-			tracker.set_meta("tea_saved_objective",app.objective.visible)
-			tracker.set_meta("tea_saved_next",next.visible if next else true)
+			tracker.set_meta("compact_note",true)
+			tracker.set_meta("compact_saved_objective",app.objective.visible)
+			tracker.set_meta("compact_saved_next",next.visible if next else true)
 			app.objective.visible=false
-		if heading:heading.text="任務與指南  "+("▼" if app.objective.visible else "▸")
+		var harbor:bool=app.session.snapshot.get("region_id","home")==World.DONGSHI_HARBOR.REGION
+		if heading:heading.text=("漁港手記  " if harbor else "任務與指南  ")+("▼" if app.objective.visible else "▸")
 		if next and next.visible!=app.objective.visible:next.visible=app.objective.visible
 		tracker.custom_minimum_size.x=150
 		tracker.size.x=150
 		tracker.size.y=0
 	elif was:
-		tracker.set_meta("tea_compact",false)
-		app.objective.visible=bool(tracker.get_meta("tea_saved_objective",true))
-		if next:next.visible=bool(tracker.get_meta("tea_saved_next",true))
+		tracker.set_meta("compact_note",false)
+		app.objective.visible=bool(tracker.get_meta("compact_saved_objective",true))
+		if next:next.visible=bool(tracker.get_meta("compact_saved_next",true))
 		tracker.custom_minimum_size.x=226
 		tracker.size=Vector2(226,0)
 
@@ -607,8 +614,10 @@ static func refresh_hud(app,s:Dictionary,p:Dictionary) -> void:
 	var minutes:=int(s.get("time",0))%1440
 	var weather:Dictionary=WeatherArt.current(s)
 	var weather_text:String=WeatherArt.label(weather)
-	var season := World.WEATHER.season_label(float(s.get("time",0)))
-	app.status_label.text="%s · 第 %d 日 · %s\n%02d:%02d  ·  %d / %d 人"%[season,1+int(s.get("time",0))/1440,weather_text,minutes/60,minutes%60,int(s.get("room_population",s.players.size())),int(s.get("room_capacity",4))]
+	var time:=float(s.get("time",0))
+	var season:=World.WEATHER.season_label(time)
+	var season_day:=1+int(World.WEATHER.day_index(time))%World.WEATHER.DAYS_PER_SEASON
+	app.status_label.text="%s · 第 %d 日 · %s\n%02d:%02d  ·  %d / %d 人"%[season,season_day,weather_text,minutes/60,minutes%60,int(s.get("room_population",s.players.size())),int(s.get("room_capacity",4))]
 	var weather_icon:TextureRect=app.hud.find_child("WeatherIcon",true,false) as TextureRect
 	if weather_icon:
 		var wanted:String=WeatherArt.icon_id(weather)
@@ -691,6 +700,35 @@ static func refresh_hud(app,s:Dictionary,p:Dictionary) -> void:
 		if tracker_next:tracker_next.text="翻開花圃手帳  →"
 		app.objective.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		app.objective.text=str(flower_step.get("title","田尾合作花圃"))+"\n"+str(flower_step.get("detail","和花農聊聊，認識花圃。"))
+	if depth_region==World.JIBEI_SHORE.REGION:
+		var activity:Dictionary=s.get(World.JIBEI_WEIR.VIEW_KEY,{})
+		var stations:Array=activity.get("stations",[])
+		var completed:=stations.count("field")+stations.count("model")
+		var hint:="到集合處找阿滬報名。"
+		if activity.get("joined",false):
+			match activity.get("stage",""):
+				"survey":
+					var next_step:="漲潮或有雨，去模型桌。" if activity.get("model",false) else "沿岸找三個觀察點。"
+					hint="%d／3 處已記錄\n%s"%[completed,next_step]
+				"ready":hint="回集合處，和阿滬一起看潮。"
+				"watched":hint="帶小石滬景盤回家。" if activity.get("claimed",false) else "巡滬完成，到集合處找阿滬。"
+		if tracker_heading:tracker_heading.text="吉貝巡滬  ▼"
+		if tracker_next:tracker_next.text="查看岸邊地圖  →"
+		app.objective.text=hint
+	if depth_region==World.DONGSHI_HARBOR.REGION:
+		if tracker_next:tracker_next.text="查看漁港地圖  →"
+		app.objective.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		app.objective.text="沿棧橋看船，再去竹製蚵架和工作棚。"
+	if depth_region==World.XINSHE_MARKET.REGION:
+		if tracker_heading:tracker_heading.text="新社散步  ▼"
+		if tracker_next:tracker_next.text="查看山城地圖  →"
+		app.objective.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		app.objective.text="往北找香菇寮，沿主巷可逛到果攤和花攤。"
+	if depth_region==World.FUCHENG.REGION:
+		if tracker_heading:tracker_heading.text="五條港散步  ▼"
+		if tracker_next:tracker_next.text="查看小街地圖  →"
+		app.objective.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		app.objective.text="沿石板巷往東：導覽牌、紙藝攤、街角茶攤；小舞台在東邊南側。回程站牌在西端。"
 	if depth_region=="beimen":
 		# 北門鹽田：手記卡片顯示自己的下一步（只讀快照中的 salt_pan.own.guidance）。
 		var salt_step:Dictionary=preload("res://scripts/salt_pan_ui.gd").next_step(s)
@@ -700,6 +738,8 @@ static func refresh_hud(app,s:Dictionary,p:Dictionary) -> void:
 		app.objective.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		app.objective.text=str(salt_titles.get(str(salt_step.get("phase","")),"北門鹽風合作鹽田"))+"
 "+str(salt_step.get("text","和阿曬聊聊，認識合作鹽田。"))
+		if World.BEIMEN_TASTING_VENUE.worker_away(s) and salt_step.get("phase") in ["intro","report"]:
+			app.objective.text="鹽田留言簿\n阿曬在交換長桌。到合作社工寮前可繼續登記。"
 		# 第 40 章臺南北門回訪：鹽田章節完成、自己收過鹽，而且鹽籃批次有現在就能做的一步時，
 		# 追蹤卡改看批次進度（章節還在進行時保留章節的下一步）。
 		var basket_line:String=preload("res://scripts/salt_revisit_ui.gd").tracker_text(s,str(app.session.own_id))
@@ -722,7 +762,7 @@ static func refresh_hud(app,s:Dictionary,p:Dictionary) -> void:
 	for tool in [["TillerSlot", "tiller", "till_area"], ["SeederSlot", "seeder", "seed_area"], ["HarvesterSlot", "harvester", "harvest_area"]]:
 		var slot := app.preview_toolbar.find_child(tool[0],true,false) as Button
 		if slot == null:continue
-		var owned: bool = int(p.get("inventory",{}).get(tool[1],0)) > 0 or (tool[1]==World.PUBLIC_TILLER.ITEM and World.PUBLIC_TILLER.borrowed(p))
+		var owned: bool = World.PUBLIC_TILLER.can_use(p,tool[1])
 		needs_layout = needs_layout or slot.visible != owned
 		slot.visible = owned
 		slot.set_pressed_no_signal(app.selected == tool[2] and owned)

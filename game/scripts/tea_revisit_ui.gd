@@ -47,8 +47,8 @@ const MUTED:=Color("7a6f58")
 const WARN:=Color("9c4b32")
 const GOOD:=Color("3e664b")
 const ENTRY:="貓空與鶯歌回訪・茶罐大單"
-const REGIONS:={"potter":TR.JAR_REGION,"pack":TR.FILL_REGION}
-const BACK_TEXT:={"potter":"回到陶師的工作桌","pack":"回到包裝與寄運"}
+const REGIONS:={"potter":TR.JAR_REGION,"pack":TR.FILL_REGION,"host":TR.FILL_REGION}
+const BACK_TEXT:={"potter":"回到陶師的工作桌","pack":"回到包裝與寄運","host":"回去找茶茶"}
 const PLACE:={"yingge":"鶯歌合作陶坊","maokong":"貓空合作茶園"}
 const JAR_TEXT:="交一只"
 const FILL_TEXT:="裝一罐"
@@ -123,6 +123,9 @@ static func navigation(s:Dictionary,own_id:String) -> Dictionary:
 	if TR.completed(s):
 		if not TR.claim_block(s,bag).is_empty():return {}
 		return {"region":"yingge","cell":TR.POTTER,"action":"領茶陶組","tracker":"茶罐大單寄出了\n到鶯歌陶師那裡領茶陶組"}
+	if TR.waiting_for_return(s):
+		return {"region":"maokong","cell":World.TEA_CERAMICS.TEA_NPC,"action":"茶茶正在整理試寄紀錄。明天起可到鶯歌交罐。",
+			"tracker":"茶罐大單・茶茶正在籌備\n明天起可到鶯歌交罐"}
 	if TR.send_block(s).is_empty():
 		return {"region":"maokong","cell":TR.PACKER,"action":"寄出茶罐大單","tracker":"茶罐大單・6 罐都裝好了\n到貓空的包裝台寄出"}
 	var styles:=PackedStringArray()
@@ -148,6 +151,7 @@ static func tracking(s:Dictionary,own_id:String) -> bool:
 ## One line for the 茶陶合作手帳 page ("" before the comparison).
 static func journal_line(s:Dictionary) -> String:
 	if not TR.player_ready(s):return ""
+	if TR.waiting_for_return(s):return "○ 茶罐大單・茶茶正在籌備，明天起可到鶯歌交罐"
 	if TR.completed(s):
 		return "✓ 茶罐大單寄出了・茶陶組已領，可擺在家園" if TR.claimed_own(s) else "✓ 茶罐大單寄出了・到鶯歌陶師那裡領茶陶組"
 	return "○ 茶罐大單：回收空罐 %d／6・已裝 %d／6（鶯歌交罐、貓空裝茶寄出）"%[TR.jars_total(s),TR.filled_total(s)]
@@ -419,6 +423,8 @@ static func refresh(app,force:=false) -> void:
 	var bag:=_bag(person)
 	var ready:=TR.player_ready(s)
 	var done:=TR.completed(s)
+	var waiting:=TR.waiting_for_return(s)
+	var return_story:=TR.has_return_story(s)
 	var claimed:=TR.claimed_own(s)
 	var progress:=TR.progress(s)
 	var rows:=TR.rows(s,bag)
@@ -432,24 +438,29 @@ static func refresh(app,force:=false) -> void:
 	var weather:Dictionary=Weather.at(float(s.get("time",0.0)),TR.FILL_REGION)
 	var counts:={}
 	for item:String in ["tea_returned_jar","tea_worn_jar","tea_jar","tea_spent_jar"]:counts[item]=int(bag.get(item,0))
-	var signature:=JSON.stringify([ready,done,claimed,progress,rows,jars_r,fills_r,send_r,claim_r,season,str(weather.get("label","")),TR.today(s),TR.record(s).get("day",0),TR.record(s).get("done_day",0),counts,region_of(s)])
+	var signature:=JSON.stringify([ready,done,waiting,return_story,claimed,progress,rows,jars_r,fills_r,send_r,claim_r,season,str(weather.get("label","")),TR.today(s),TR.record(s).get("day",0),TR.record(s).get("done_day",0),counts,region_of(s)])
 	if not force and str(app.modal.get_meta("tr_signature",""))==signature:return
 	app.modal.set_meta("tr_signature",signature)
 	var focus_before:=_focus_owner(app)
 	var season_label:=str(Weather.SEASON_LABELS.get(season,""))
 	var day_line:="%s季的訂單・第 %d 日・貓空%s"%[season_label,TR.today(s),str(weather.get("label",""))]
 	if int(TR.record(s).get("day",0))>0 and not done:day_line="%s季的訂單（第 %d 日開始裝茶）・今天第 %d 日"%[season_label,int(TR.record(s).get("day",0)),TR.today(s)]
+	if waiting:day_line="大單籌備中・第 %d 日"%TR.today(s)
 	if done:day_line="%s季的訂單・第 %d 日寄出了"%[season_label,int(TR.record(s).get("done_day",0))]
 	_put(app,"TrDay",day_line)
 	# The rule's reason is reported speech (「茶茶說，…」); shown as 茶茶's own words without the
 	# doubled name.
-	_put(app,"TrReason","茶茶　「"+(DONE_LINE if done else TR.reason(s).trim_prefix("茶茶說，"))+"」")
-	_show(app,"TrHold",not ready)
-	_put(app,"TrHoldText",TR.NOT_READY if not ready else "")
-	for part in ["TrProgress","TrCards","TrClaimCard"]:_show(app,part,ready)
+	var spoken:=TR.reason(s).trim_prefix("茶茶說，")
+	if done:spoken=DONE_LINE
+	elif waiting:spoken="兩批茶都準時送到了。陶師看到陶罐又回來，一定很高興。"
+	elif return_story:spoken="你回來啦，陶師已留好回收罐的位置。"+spoken
+	_put(app,"TrReason","茶茶　「"+spoken+"」")
+	_show(app,"TrHold",not ready or waiting)
+	_put(app,"TrHoldText",TR.NOT_READY if not ready else (TR.RETURN_TOMORROW if waiting else ""),GOOD if waiting else WARN)
+	for part in ["TrProgress","TrCards","TrClaimCard"]:_show(app,part,ready and not waiting)
 	# Progress.
 	var jars:Dictionary=progress.jars
-	_put(app,"TrProgress","回收空罐 %d／6（回收陶罐 %d、磨損陶罐 %d）・已裝 %d／6"%[int(progress.jars_total),int(jars.tea_returned_jar),int(jars.tea_worn_jar),int(progress.filled_total)] if ready else "",GOOD if done else INK)
+	_put(app,"TrProgress","回收空罐 %d／6（回收陶罐 %d、磨損陶罐 %d）・已裝 %d／6"%[int(progress.jars_total),int(jars.tea_returned_jar),int(jars.tea_worn_jar),int(progress.filled_total)] if ready and not waiting else "",GOOD if done else INK)
 	# 鶯歌: jars.
 	_put(app,"TrYinggeName","鶯歌・陶師的工作桌（%d,%d）"%[TR.POTTER.x,TR.POTTER.y],INK)
 	for item:String in TR.JAR_ITEMS:

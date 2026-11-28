@@ -2,6 +2,9 @@ extends RefCounted
 
 const SERVICE := Vector2i(33,29)
 const BLOCKAGES := [Vector2i(33,22),Vector2i(33,25),Vector2i(33,32)]
+const MIDDLE_BLOCKAGE := Vector2i(33, 25)
+const MIDDLE_BANK_APPROACH := Vector2(32.5, 25.5)
+const BLOCKAGE_REACH := 3.2
 const REPAIR_COST := {"plank":6,"stone":8,"resin":2}
 const NURSERY_COST := {"sapling":1,"fiber":4,"wood":2}
 const NURSERY_TIME := 60.0
@@ -14,6 +17,22 @@ static func fresh() -> Dictionary:
 
 static func key(cell: Vector2i) -> String:
 	return "%d,%d" % [cell.x,cell.y]
+
+static func blockage_points(progress: Dictionary, position: Vector2) -> Dictionary:
+	var points := {}
+	var cleared: Dictionary = progress.get("cleared", {})
+	for cell: Vector2i in BLOCKAGES:
+		var location := key(cell)
+		var center := Vector2(cell) + Vector2(0.5, 0.5)
+		if cleared.has(location) or position.distance_to(center) >= BLOCKAGE_REACH:
+			continue
+		# The west bank is where players approach the middle blockage from the path.
+		# Keep the original action cell and reach, and rank the west approach against the dock.
+		var anchor := center
+		if cell == MIDDLE_BLOCKAGE and position.x < (center.x + MIDDLE_BANK_APPROACH.x) * 0.5 and absf(position.y - center.y) <= 0.5:
+			anchor = MIDDLE_BANK_APPROACH
+		points["ditch:" + location] = anchor
+	return points
 
 static func next_step(state: Dictionary) -> Dictionary:
 	var progress: Dictionary = state.get("lanyang_life",fresh())

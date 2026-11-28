@@ -300,6 +300,7 @@ static func open(app, controller) -> void:
 		ui.armed = ui.selected
 		ui.renaming = false
 		_refresh_folio(ui)
+		if _pad(ui):_grab.call_deferred(ui.get("delete_no"))
 	)
 	delete.name = "BlueprintDelete"
 	delete.icon = LifeShell.icon("remove")
@@ -330,7 +331,9 @@ static func open(app, controller) -> void:
 	var delete_no: Button = _small(app, "保留", func():
 		ui.armed = ""
 		_refresh_folio(ui)
+		if _pad(ui):_focus_best.call_deferred(ui)
 	)
+	ui.delete_no = delete_no
 	delete_no.name = "BlueprintDeleteNo"
 	delete_no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm_buttons.add_child(delete_no)
@@ -390,6 +393,8 @@ static func open(app, controller) -> void:
 	_refresh_folio(ui)
 	fit.call_deferred()
 	columns.call_deferred()
+	# Opening by pad: the generic first-control focus from _open_modal runs first; take over from it.
+	if _pad(ui):_focus_best.call_deferred(ui, true)
 	if app.has_method("_layout_preview"):app._layout_preview.call_deferred()
 
 static func _refresh_folio(ui: Dictionary) -> void:
@@ -546,7 +551,49 @@ static func _refresh_folio(ui: Dictionary) -> void:
 			primary.icon = _icon_once(primary, "blueprint")
 			primary.disabled = capture.disabled
 			primary.tooltip_text = capture.tooltip_text
+	_link_focus(ui)
 	if ui.has("fit"):(ui.fit as Callable).call_deferred()
+
+static func _pad(ui: Dictionary) -> bool:
+	return ui.app != null and ui.app.get("controller_navigation") == true
+
+static func _usable(control) -> bool:
+	return control is Control and is_instance_valid(control) and control.is_visible_in_tree() \
+		and control.focus_mode != Control.FOCUS_NONE and not (control is BaseButton and control.disabled)
+
+static func _grab(control) -> void:
+	if _usable(control):(control as Control).grab_focus()
+
+## First enabled pocket (gallery order), or the selected one when `selected_only`.
+static func _pocket_for(ui: Dictionary, selected_only: bool) -> Button:
+	for pocket in ui.pockets:
+		var button: Button = pocket
+		if not _usable(button):continue
+		if not selected_only or str(button.get_meta("key", "")) == str(ui.selected):return button
+	return null
+
+## Pad focus order for the folio: primary action, selected pocket, capture entry, any pocket.
+static func _focus_best(ui: Dictionary, on_open := false) -> void:
+	var folio: Control = ui.folio
+	if not is_instance_valid(folio) or not folio.is_inside_tree():return
+	var focus := folio.get_viewport().gui_get_focus_owner()
+	if not on_open and focus != null and focus != folio and folio.is_ancestor_of(focus) and _usable(focus):return
+	for candidate in [ui.primary, _pocket_for(ui, true), ui.capture, _pocket_for(ui, false)]:
+		if _usable(candidate):
+			(candidate as Control).grab_focus()
+			return
+
+## Explicit vertical neighbours so D-pad moves between the capture/primary buttons and the pockets.
+static func _link_focus(ui: Dictionary) -> void:
+	var primary: Control = ui.primary
+	var capture: Control = ui.capture
+	if not is_instance_valid(primary) or not is_instance_valid(capture) or not primary.is_inside_tree() or not capture.is_inside_tree():return
+	var selected_pocket := _pocket_for(ui, true)
+	var first_pocket := _pocket_for(ui, false)
+	var above: Control = selected_pocket if selected_pocket != null else capture
+	var below: Control = first_pocket if first_pocket != null else primary
+	if primary.focus_neighbor_top != primary.get_path_to(above):primary.focus_neighbor_top = primary.get_path_to(above)
+	if capture.focus_neighbor_bottom != capture.get_path_to(below):capture.focus_neighbor_bottom = capture.get_path_to(below)
 
 static func _select(ui: Dictionary, key: String) -> void:
 	if key.is_empty():return
@@ -597,6 +644,7 @@ static func _save_capture(ui: Dictionary) -> void:
 	ui.armed = ""
 	ui.renaming = false
 	_report(ui, "已收進藍圖冊。選好後按「放到地圖上」。", true)
+	if _pad(ui):_grab.call_deferred(ui.primary)
 
 static func _begin_rename(ui: Dictionary) -> void:
 	ui.renaming = true
@@ -626,6 +674,7 @@ static func _delete(ui: Dictionary) -> void:
 		ui.armed = ""
 		ui.selected = ""
 		_report(ui, "已刪除這一頁。", true)
+		if _pad(ui):_focus_best.call_deferred(ui)
 	else:
 		_report(ui, str(result.get("reason", "")) if str(result.get("reason", "")) != "" else "這一頁沒有刪除。", false)
 
@@ -900,7 +949,8 @@ static func layout_strip(strip: Control, bounds: Vector2) -> void:
 		var wanted := clampf(body.get_combined_minimum_size().y, 0.0, maxf(48.0, available - fixed))
 		if absf(scroll.custom_minimum_size.y - wanted) > 0.5:scroll.custom_minimum_size.y = wanted
 	strip.size = Vector2(width, minf(available, strip.get_combined_minimum_size().y))
-	strip.position = Vector2(floorf(bounds.x - width - STRIP_MARGIN), floorf(top))
+	# Larger text can make the buttons wider than `width`; keep the whole strip on screen.
+	strip.position = Vector2(floorf(bounds.x - maxf(width, strip.size.x) - STRIP_MARGIN), floorf(top))
 
 static func _refresh_strip(ui: Dictionary) -> void:
 	var strip: Control = ui.strip
@@ -951,12 +1001,14 @@ static func _refresh_strip(ui: Dictionary) -> void:
 	var show_retry := false
 	var show_cancel := false
 	var warning_text := ""
+	var pad: bool = ui.app.get("controller_navigation") == true
 
 	if phase == "capture":
 		_set_text(ui.title, "框選新藍圖")
 		_set_text(ui.info, "基本 8×8 格 · 手作三級 16×16 格")
 		state_text = "拖曳框選範圍"
 		hint_text = "在地面按住滑鼠拖曳，框住自己蓋的建物；放開後替它命名收進藍圖冊。Esc 或「取消」結束框選。"
+		if pad:hint_text = "十字鍵瞄準，X 定第一角、再按 X 定對角；B 取消。"
 		show_cancel = true
 	else:
 		var name_text := str(design.get("name", "藍圖"))
@@ -973,6 +1025,7 @@ static func _refresh_strip(ui: Dictionary) -> void:
 				if not locked:
 					state_text = "選擇落點"
 					hint_text = "移動滑鼠預覽位置，點地面鎖定並向島上估價。R 旋轉。"
+					if pad:hint_text = "左搖桿走動、十字鍵微調，X 鎖定落點並估價；RB 旋轉，B 取消。"
 				elif waiting:
 					state_text = "估價中…"
 					state_color = WAIT
@@ -989,6 +1042,7 @@ static func _refresh_strip(ui: Dictionary) -> void:
 				else:
 					state_text = "可以施工"
 					hint_text = "價格已更新，請重新檢查材料後再確認。" if bool(q.get("requote", false)) else ""
+					if pad:hint_text = (hint_text + " 再按兩次 A 確認。") if bool(q.get("requote", false)) else "A 選取「確認施工」，再按 A 施工；X 換位置，RB 旋轉。"
 					if bool(q.get("requote", false)):state_color = WAIT
 					show_quote = true
 					warning_text = "確認後立即施工並扣除材料。可在建造選單使用「復原」。" if bool(q.get("undoable",false)) else "確認後立即施工並扣除材料，不能用「復原」撤回。"
@@ -1054,6 +1108,8 @@ static func _refresh_strip(ui: Dictionary) -> void:
 	# Buttons are reused; only visibility, labels and enabled state change.
 	(ui.tools as Control).visible = show_tools
 	(ui.rotate as Button).disabled = not show_tools
+	_set_text(ui.rotate, "旋轉 RB" if pad else "旋轉  R")
+	_set_text(ui.reposition, "換位 LB" if pad else "換位置")
 	(ui.reposition as Button).disabled = not (show_tools and locked)
 	(ui.quote as Button).disabled = not (show_tools and locked and not waiting)
 	_set_text(ui.quote, "重新估價" if not q.is_empty() else "估價")

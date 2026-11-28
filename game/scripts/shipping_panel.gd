@@ -2,6 +2,7 @@ extends PanelContainer
 
 signal close_requested
 signal shipment_requested(payload: String)
+signal repair_route_requested
 
 const World = preload("res://scripts/world.gd")
 const Shipping = preload("res://scripts/shipping.gd")
@@ -23,6 +24,8 @@ var category := 0
 var reviewing := false
 var pending := false
 var pending_sequence := -1
+var repair_route: Button
+var board_repaired := false
 var balance: Label
 var grid: GridContainer
 var scroller: ScrollContainer
@@ -205,7 +208,15 @@ func setup(snapshot: Dictionary, own_id: String, base_theme: Theme) -> void:
 	notice = text_label("選物後按 X 或 Enter 前往數量，再核對出貨。", 15)
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.custom_minimum_size.y = 40
-	body.add_child(notice)
+	notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 10)
+	body.add_child(footer)
+	footer.add_child(notice)
+	repair_route = button("地圖找公告板", func(): repair_route_requested.emit())
+	repair_route.name = "ShippingRepairRoute"
+	repair_route.hide()
+	footer.add_child(repair_route)
 	refresh(snapshot, own_id)
 	select_category(0)
 	var starter_step:=World.CHAPTER_ONE.first_crop_step(snapshot,own_id)
@@ -214,6 +225,12 @@ func setup(snapshot: Dictionary, own_id: String, base_theme: Theme) -> void:
 		if slots.has(crop_id) and slots[crop_id].visible:
 			select_item(crop_id)
 			notice.text="第一次出貨｜按 ＋ 放入一份%s，再核對並確認出貨。"%World.NAMES.get(crop_id,"收成")
+	elif starter_step.get("id") == "fund_seed" and starter_step.get("source") == "ship" and ready_to_ship:
+		var item := str(starter_step.get("item", ""))
+		notice.text = "先出貨賺 %d 鈴幣，就能買種子。挑好物品後，核對並確認出貨。" % starter_step.shortfall
+		if slots.has(item) and slots[item].visible:
+			select_item(item)
+			notice.text = "按 ＋ 放入 %d 份%s，再核對出貨。這筆收入可買種子。" % [starter_step.quantity, World.NAMES.get(item, item)]
 	update_cart()
 	var first:Control=slots.get(selected_id,tabs[0])
 	first.grab_focus.call_deferred()
@@ -281,6 +298,8 @@ static func category_for(id: String) -> int:
 
 func refresh(snapshot: Dictionary, own_id: String) -> void:
 	var person: Dictionary = snapshot.get("players", {}).get(own_id, {})
+	board_repaired = bool(snapshot.get("board", false))
+	if board_repaired: repair_route.hide()
 	var next_inventory: Dictionary = person.get("inventory", {})
 	var changed := inventory != next_inventory
 	inventory = next_inventory.duplicate()
@@ -419,6 +438,7 @@ func confirm() -> void:
 		return
 	if not reviewing:
 		reviewing = true
+		repair_route.hide()
 		show_notice("請核對右側全部明細。再次按確認會立即出售；返回或清空都不扣物品。", true)
 		update_confirm()
 		return
@@ -436,10 +456,15 @@ func complete(result: Dictionary) -> void:
 	if result.get("ok", false): cart.clear()
 	update_cart()
 	select_category(category)
+	var first_repair := bool(result.get("ok", false)) and bool(result.get("first_repair_unlocked", false)) and not board_repaired
+	repair_route.visible = first_repair
 	if move_focus and confirm_button.disabled:
-		var next:Control=slots.get(selected_id,tabs[category])
+		var next:Control=repair_route if first_repair else slots.get(selected_id,tabs[category])
 		next.grab_focus()
-	show_notice(str(result.get("message", "出貨未完成，請重新核對。")), result.get("ok", false))
+	var message := str(result.get("message", "出貨未完成，請重新核對。"))
+	if first_repair:
+		message += "\n下一步到渡口公告板，看需要哪些修繕材料。"
+	show_notice(message, result.get("ok", false))
 
 func show_notice(message: String, success: bool) -> void:
 	notice.text = message

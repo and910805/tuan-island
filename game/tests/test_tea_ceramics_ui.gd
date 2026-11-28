@@ -23,6 +23,7 @@ func check(ok:bool,message:String)->void:
 func place(region:String,cell:Vector2i)->void:
 	var person:Dictionary=world.state.players[actor]
 	person.region=region
+	person.travel_book.visited[region]=true
 	person.x=cell.x+0.5
 	person.y=cell.y+1.5
 	app.session._send_snapshot(1)
@@ -244,6 +245,11 @@ func run()->void:
 	await press("TeaDiscuss")
 	check(record().comparison_complete,"Discussing both deliveries completes comparison")
 	await inspect_worksite("host-comparison")
+	await press("TeaMemory")
+	check(control("TeaMemoryNarration")!=null and str(control("TeaMemoryNarration").text).contains("茶茶"),"The host opens her collected memory")
+	await capture("host-memory")
+	await press("TeaMemoryBack")
+	check(app.modal.get_meta("tea_site","")=="host","The memory returns to the tea host")
 	control("TeaJournal").grab_focus()
 	await key_event(KEY_TAB)
 	var tab_focus:=root.gui_get_focus_owner()
@@ -257,6 +263,12 @@ func run()->void:
 		for wrap in ["jar","fiber"]:
 			var status:=control("TeaTrial_"+wrap) as Label
 			check(visible(status) and status.get_line_count()==1 and status.size.x>=status.get_minimum_size().x,"Comparison status stays readable on one line at "+str(size))
+	await worksite("yingge",Tea.POTTER,"tea:potter")
+	await press("TeaMemory")
+	check(control("TeaMemoryNarration")!=null and str(control("TeaMemoryNarration").text).contains("陶師"),"The potter opens her collected memory")
+	await capture("potter-memory")
+	await press("TeaMemoryBack")
+	check(app.modal.get_meta("tea_site","")=="potter","The memory returns to the pottery desk")
 	await worksite("yingge",Tea.KILN,"tea:kiln")
 	await settle()
 	check((control("TeaFire") as Button).disabled and "還缺 1" in (control("TeaFireReason") as Label).text,"One clay explains why new firing is unavailable")

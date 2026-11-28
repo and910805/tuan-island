@@ -15,7 +15,22 @@ const Cart = preload("res://scripts/party_cart.gd")
 const TeaHouse = preload("res://scripts/tea_house_interior.gd")
 const Pottery = preload("res://scripts/pottery_workshop_interior.gd")
 const MineLayout = preload("res://scripts/mine_layout.gd")
-const ALL := [HOME,LANYANG,JINGUASHI,"toucheng","ruifang","jiufen","mine_1","mine_2","mine_3","mine_4","mine_5","maokong","yingge",TIANWEI,BEIMEN,Springs.REGION,Bamboo.REGION,StarGarden.REGION,"mine_6","mine_7","mine_8","mine_9","mine_10","mine_11","mine_12","mine_13","mine_14","mine_15",Cart.REGION]
+const Jibei = preload("res://scripts/jibei_shore.gd")
+const Dadaocheng = preload("res://scripts/dadaocheng_street.gd")
+const Dongshi = preload("res://scripts/dongshi_harbor.gd")
+const Madou = preload("res://scripts/madou_orchard.gd")
+const Qigu = preload("res://scripts/qigu_wetland.gd")
+const Meinong = preload("res://scripts/meinong_farm.gd")
+const Nanliao = preload("res://scripts/nanliao_harbor.gd")
+const Pingxi = preload("res://scripts/pingxi_street.gd")
+const Xinshe = preload("res://scripts/xinshe_market.gd")
+const Xingang = preload("res://scripts/xingang_pottery.gd")
+const Pinglin = preload("res://scripts/pinglin_tea_street.gd")
+const Chishang = preload("res://scripts/chishang_valley.gd")
+const Sanyi = preload("res://scripts/sanyi_workshop.gd")
+const Fucheng = preload("res://scripts/fucheng_blessing_street.gd")
+const JIBEI := Jibei.REGION
+const ALL := [HOME,LANYANG,JINGUASHI,"toucheng","ruifang","jiufen","mine_1","mine_2","mine_3","mine_4","mine_5","maokong","yingge",TIANWEI,BEIMEN,Springs.REGION,Bamboo.REGION,StarGarden.REGION,"mine_6","mine_7","mine_8","mine_9","mine_10","mine_11","mine_12","mine_13","mine_14","mine_15",Cart.REGION,JIBEI,Dadaocheng.REGION,Dongshi.REGION,Xinshe.REGION,Pingxi.REGION,Nanliao.REGION,Transit.XINPU_REGION,Transit.YUANLI_REGION,Meinong.REGION,Madou.REGION,Qigu.REGION,Xingang.REGION,Pinglin.REGION,Transit.DONGGANG_REGION,Transit.HAIKOU_REGION,Transit.MAGONG_REGION,Transit.LUKANG_REGION,Transit.CHISHANG_REGION,Transit.SANYI_REGION,Transit.FUCHENG_REGION]
 ## T067 deep floors carry no pre-existing tile edits; older saves load empty layers.
 const DEEP_MINES := ["mine_6","mine_7","mine_8","mine_9","mine_10","mine_11","mine_12","mine_13","mine_14","mine_15"]
 const ANGLING_RESERVES := [Springs.REGION,Bamboo.REGION,StarGarden.REGION]
@@ -56,6 +71,26 @@ static func arrival_notice(region:String)->String:
 
 static func land(p: Vector2i, region: String = LANYANG) -> bool:
 	if region==Cart.REGION:return Cart.BOUNDS.has_point(p)
+	if region==JIBEI:return Jibei.land(p)
+	if region==Dadaocheng.REGION:return Dadaocheng.land(p)
+	if region==Dongshi.REGION:return Dongshi.land(p)
+	if region==Xinshe.REGION:return Xinshe.land(p)
+	if region==Pingxi.REGION:return Pingxi.land(p)
+	if region==Nanliao.REGION:return Nanliao.land(p)
+	if region==Transit.XINPU_REGION:return Transit.XINPU_BOUNDS.has_point(p)
+	if region==Transit.YUANLI_REGION:return yuanli_land(p)
+	if region==Transit.DONGGANG_REGION:return Transit.DONGGANG_BOUNDS.has_point(p)
+	if region==Transit.HAIKOU_REGION:return haikou_land(p)
+	if region==Transit.MAGONG_REGION:return magong_land(p)
+	if region==Transit.LUKANG_REGION:return lukang_land(p)
+	if region==Transit.CHISHANG_REGION:return Chishang.land(p)
+	if region==Transit.SANYI_REGION:return Sanyi.land(p)
+	if region==Transit.FUCHENG_REGION:return Fucheng.land(p)
+	if region==Meinong.REGION:return Meinong.land(p)
+	if region==Madou.REGION:return Madou.land(p)
+	if region==Qigu.REGION:return Qigu.land(p)
+	if region==Xingang.REGION:return Xingang.land(p)
+	if region==Pinglin.REGION:return Pinglin.land(p)
 	if region==StarGarden.REGION:return StarGarden.LAND.has_point(p) and not StarGarden.POOL.has_point(p)
 	if region==Bamboo.REGION:return Bamboo.LAND.has_point(p) and not Bamboo.water(p)
 	if region==Springs.REGION:return Springs.INN_ROOM.has_point(p) or (Springs.LAND.has_point(p) and Springs.spot(p).is_empty())
@@ -73,8 +108,71 @@ static func land(p: Vector2i, region: String = LANYANG) -> bool:
 		return p.x >= 6 and p.x <= 53 and p.y >= 9 + int(maxi(p.x-34,0)/3.0) and p.y <= 43 - int(maxi(p.x-30,0)/4.0)
 	return p.x >= 5 and p.x <= 72 and p.y >= 6 and p.y <= 52
 
+# 苑裡：工寮（WORKSHOP）北、東、南三面是實牆，只有西側整排開口可進出；織架格與周邊都在牆內可站。
+static func yuanli_wall(p:Vector2i)->bool:
+	var shop:Rect2i=preload("res://scripts/yuanli_weaving_day.gd").WORKSHOP
+	if not shop.has_point(p):return false
+	return p.y==shop.position.y or p.y==shop.end.y-1 or p.x==shop.end.x-1
+
+static func yuanli_land(p:Vector2i)->bool:
+	return Transit.YUANLI_BOUNDS.has_point(p) and not yuanli_wall(p)
+
+# 海口：西側海面（SEA）不可走，海堤可走；工坊棚北、東、南三面是實牆，西側整排開口可進出。
+static func haikou_wall(p:Vector2i)->bool:
+	var shop:Rect2i=Transit.Haikou.WORKSHOP
+	if not shop.has_point(p):return false
+	return p.y==shop.position.y or p.y==shop.end.y-1 or p.x==shop.end.x-1
+
+# 馬公港邊：南側港灣不可走，只有交通船碼頭與觀景突堤例外；北側街屋是實心；回程船（BOAT）只畫不可走。
+static func magong_land(p:Vector2i)->bool:
+	var rules=Transit.Magong
+	if not rules.BOUNDS.has_point(p) or rules.BOAT.has_point(p):return false
+	for building:Rect2i in rules.BUILDINGS:
+		if building.has_point(p):return false
+	if rules.BAY.has_point(p):
+		for pier:Rect2i in rules.PIERS:
+			if pier.has_point(p):return true
+		return false
+	return true
+
+# 鹿港老街：範圍內扣掉街屋與實心擺設（桌、攤、鑼、看板）才可走；接駁站牌格可走。整個區域受保護。
+static func lukang_land(p:Vector2i)->bool:
+	var rules=Transit.Lukang
+	if not rules.BOUNDS.has_point(p):return false
+	for building:Rect2i in rules.BUILDINGS:
+		if building.has_point(p):return false
+	return p not in rules.PROPS
+
+static func haikou_land(p:Vector2i)->bool:
+	return Transit.HAIKOU_BOUNDS.has_point(p) and not Transit.Haikou.SEA.has_point(p) and not haikou_wall(p)
+
+# 東港：美術圖南緣（y>33）是港水，不能走；第 28 列步道與各站點中心都在 y<=33，永遠可站。
+static func donggang_water(p:Vector2i)->bool:
+	return Transit.DONGGANG_BOUNDS.has_point(p) and p.y>33
+
 static func water(p: Vector2i, region: String = LANYANG) -> bool:
 	if region==Cart.REGION:return not land(p,region)
+	if region==JIBEI:return Jibei.water(p)
+	if region==Dadaocheng.REGION:return Dadaocheng.water(p)
+	if region==Dongshi.REGION:return Dongshi.water(p)
+	if region==Xinshe.REGION:return false
+	if region==Pingxi.REGION:return Pingxi.water(p)
+	if region==Nanliao.REGION:return Nanliao.water(p)
+	if region==Transit.XINPU_REGION:return false
+	if region==Transit.YUANLI_REGION:return false
+	if region==Transit.DONGGANG_REGION:return donggang_water(p)
+	if region==Transit.HAIKOU_REGION:return false
+	if region==Transit.MAGONG_REGION:return false
+	if region==Transit.LUKANG_REGION:return false
+	if region==Transit.CHISHANG_REGION:return Chishang.tile(p)=="water"
+	if region==Transit.SANYI_REGION:return false
+	# 五條港的舊港道只畫不釣：不算水域（不可走由 Fucheng.land 擋住）。
+	if region==Transit.FUCHENG_REGION:return false
+	if region==Meinong.REGION:return Meinong.water(p)
+	if region==Madou.REGION:return Madou.water(p)
+	if region==Qigu.REGION:return Qigu.water(p)
+	if region==Xingang.REGION:return Xingang.water(p)
+	if region==Pinglin.REGION:return Pinglin.water(p)
 	if region in ANGLING_RESERVES:return not land(p,region)
 	if region == TIANWEI:return false
 	if region == BEIMEN:return SaltPan.water(p)
@@ -101,6 +199,26 @@ static func transit_walkway(p:Vector2i,region:String)->bool:
 
 static func protected(p: Vector2i, region: String = LANYANG) -> bool:
 	if region==Cart.REGION:return true
+	if region==JIBEI:return Jibei.protected(p)
+	if region==Dadaocheng.REGION:return Dadaocheng.protected(p)
+	if region==Dongshi.REGION:return Dongshi.protected(p)
+	if region==Xinshe.REGION:return true
+	if region==Pingxi.REGION:return Pingxi.protected(p)
+	if region==Nanliao.REGION:return Nanliao.protected(p)
+	if region==Transit.XINPU_REGION:return true
+	if region==Transit.YUANLI_REGION:return true
+	if region==Transit.DONGGANG_REGION:return true
+	if region==Transit.HAIKOU_REGION:return true
+	if region==Transit.MAGONG_REGION:return true
+	if region==Transit.LUKANG_REGION:return true
+	if region==Transit.CHISHANG_REGION:return true
+	if region==Transit.SANYI_REGION:return true
+	if region==Transit.FUCHENG_REGION:return true
+	if region==Meinong.REGION:return Meinong.protected(p)
+	if region==Madou.REGION:return Madou.protected(p)
+	if region==Qigu.REGION:return Qigu.protected(p)
+	if region==Xingang.REGION:return Xingang.protected(p)
+	if region==Pinglin.REGION:return Pinglin.protected(p)
 	if region==Springs.REGION:return not Springs.BENCH_CLEARING.has_point(p)
 	if region==Bamboo.REGION:return not Bamboo.TEA_BEDS.has_point(p)
 	if region in ANGLING_RESERVES:return true
@@ -116,7 +234,7 @@ static func protected(p: Vector2i, region: String = LANYANG) -> bool:
 	return p.x in [33,34] or (p.y == 20 and p.x in [11,12])
 
 static func resource(p: Vector2i, region: String = LANYANG) -> String:
-	if region==Cart.REGION:return ""
+	if region in [Cart.REGION,JIBEI,Dadaocheng.REGION,Dongshi.REGION,Xinshe.REGION,Pingxi.REGION,Nanliao.REGION,Transit.XINPU_REGION,Transit.YUANLI_REGION,Transit.DONGGANG_REGION,Transit.HAIKOU_REGION,Transit.MAGONG_REGION,Transit.LUKANG_REGION,Transit.CHISHANG_REGION,Transit.SANYI_REGION,Transit.FUCHENG_REGION,Meinong.REGION,Madou.REGION,Qigu.REGION,Xingang.REGION,Pinglin.REGION]:return ""
 	if rice_paddy(p,region):return ""
 	if region in ANGLING_RESERVES:return ""
 	if region == TIANWEI or region == BEIMEN:return ""
@@ -150,3 +268,24 @@ static func flower_blocked(p:Vector2i,region:String)->bool:
 static func salt_blocked(p:Vector2i,region:String)->bool:
 	if region != BEIMEN:return false
 	return not land(p,region) or SaltPan.blocked(p)
+
+# 吉貝退潮海岸的碰撞：海面、港口站牌、公告板與模型台不能走入；其他區域一律 false。
+static func jibei_blocked(p:Vector2i,region:String)->bool:
+	if region != JIBEI:return false
+	return Jibei.blocked(p)
+
+# 臺東・池上縱谷的碰撞：範圍外與 Chishang.blocked 的實心格不能走入；其他區域一律 false。
+# World.blocked 需另外呼叫（regions.gd 不在 World 的碰撞鏈上）。
+static func chishang_blocked(p:Vector2i,region:String)->bool:
+	if region != Transit.CHISHANG_REGION:return false
+	return not Chishang.land(p) or Chishang.blocked(p)
+
+# 苗栗・三義木雕街的碰撞：範圍外、店屋（含木紋工坊）、三個地標與草地上的擺設都不能走入；其他區域一律 false。
+static func sanyi_blocked(p:Vector2i,region:String)->bool:
+	if region != Transit.SANYI_REGION:return false
+	return Sanyi.blocked(p)
+
+# 臺南・五條港小街的碰撞：範圍外、紅磚店屋、舊港道、四個地標與草地上的擺設都不能走入；其他區域一律 false。
+static func fucheng_blocked(p:Vector2i,region:String)->bool:
+	if region != Transit.FUCHENG_REGION:return false
+	return Fucheng.blocked(p)

@@ -18,7 +18,8 @@ extends SceneTree
 ## cell (cell from MARKET.cell_for on a probe save loaded like the server's);
 ## beta also owns an empty whitewood register near the shared plaza.
 ## exact bags alpha {radish 10, soup 1, bluebell 2, egg 1, carrot 1, wood 5,
-## radish_seed 2}, beta {radish 4, carrot 2, wood 2}; islander "delta" at home
+## radish_seed 2, one each of the three market-only goods}, beta {radish 4,
+## carrot 2, wood 2}; islander "delta" at home
 ## out of reach of the stall, islander "epsilon" in star_garden (wrong region).
 ## No player.market is ever preset. Second short run (case 9): separate save with
 ## picnic=false and islander "zeta" beside the stall cell holding {radish 2}.
@@ -96,7 +97,7 @@ const TIME_SCALE:=30.0
 const HALF:=Vector2(0.5,0.5)
 const GARDEN_REGION:="star_garden"
 const EPSILON_AT:=Vector2(30.5,29.5)
-const ALPHA_BAG:={"radish":10,"soup":1,"bluebell":2,"egg":1,"carrot":1,"wood":5,"radish_seed":2}
+const ALPHA_BAG:={"radish":10,"soup":1,"bluebell":2,"egg":1,"carrot":1,"wood":5,"radish_seed":2,"market_bouquet":1,"market_flower_box":1,"market_woven_mat":1}
 const BETA_BAG:={"radish":4,"carrot":2,"wood":2}
 const REGISTER:=Vector2i(37,32)
 const DELTA_BAG:={"radish":2}
@@ -234,7 +235,7 @@ func plan()->bool:
 	lock_stand=stand_near(lw,lock_stall)
 	return expect(lock_stall in MARKET.CANDIDATES and lock_stand!=Vector2.ZERO,"picnic-less stand %s beside candidate cell %s"%[str(lock_stand),str(lock_stall)])
 
-func seed_world(path:String,picnic:bool,people:Dictionary)->bool:
+func seed_world(path:String,picnic:bool,people:Dictionary,shop_street:=false)->bool:
 	var w:=World.new()
 	w.save_path=path
 	w.state["picnic"]=picnic
@@ -253,6 +254,25 @@ func seed_world(path:String,picnic:bool,people:Dictionary)->bool:
 			w.state.objects[World.key(REGISTER+Vector2i(part,0))]={
 				"type":World.INDUSTRY.COAST_REGISTER,"owner":BETA,"items":{},"register_part":part,
 			}
+	if shop_street:
+		w.state.board=true
+		var builder:Dictionary=w.state.players[ALPHA]
+		var original_bag:Dictionary=builder.inventory.duplicate(true)
+		builder.inventory.merge({"wood":80,"stone":80,"market_flower_box":2},true)
+		builder.stories.milu=2
+		var placements:Dictionary={}
+		for tile:Vector2i in World.SHOP_STREET.paving_cells():
+			placements[tile]="path"
+		for stop:Dictionary in World.SHOP_STREET.STOPS.values():
+			placements[stop.cell]=stop.kind
+		for tile:Vector2i in placements:
+			builder.x=tile.x+0.5
+			builder.y=tile.y+1.5
+			var built:Dictionary=w.act(ALPHA,"seed-street-"+World.key(tile),"build",tile,placements[tile])
+			if not expect(built.ok,"Street fixture placement: "+str(built.message)):return false
+		builder.inventory=original_bag
+		builder.x=stand_a.x
+		builder.y=stand_a.y
 	w.active_tokens.clear()
 	if not w.save():return false
 	var parsed=JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -412,7 +432,7 @@ static func open_msg(day:int,stalls:int)->String:
 	return "攤位開張了！今天的主題是「%s」，預計有 %d 位客人來逛，換日時結算。"%[MARKET.CATEGORY_NAMES[MARKET.theme_of(day)],MARKET.visitors_for(stalls)]
 
 static func unsellable_msg(item:String)->String:
-	return "%s不能擺上市集攤位；攤位只收農漁產、料理和花。"%label_of(item)
+	return "%s不能擺上市集攤位；攤位只收農漁產、料理、花和市集專賣的花束與家具。"%label_of(item)
 
 static func short_msg(item:String)->String:
 	return "背包裡的%s不夠，先去收成或料理再來上架。"%label_of(item)
@@ -738,7 +758,7 @@ func scenario()->bool:
 	if not plan():return false
 	save_path=folder.path_join("world.json")
 	var seeded:=seed_world(save_path,true,{ALPHA:{"name":"alpha","at":stand_a,"inv":ALPHA_BAG},BETA:{"name":"beta","at":stand_b,"inv":BETA_BAG},
-		DELTA:{"name":"delta","at":far_spot,"inv":DELTA_BAG},EPSILON:{"name":"epsilon","at":EPSILON_AT,"inv":EPSILON_BAG,"region":GARDEN_REGION}})
+		DELTA:{"name":"delta","at":far_spot,"inv":DELTA_BAG},EPSILON:{"name":"epsilon","at":EPSILON_AT,"inv":EPSILON_BAG,"region":GARDEN_REGION}},true)
 	if not expect(seeded,"SEEDED FIXTURE (picnic, time, positions, bags; no market) written to TEMP and accepted by SaveSchema.validate"):return false
 	var port:=start_server()
 	expect(port>0,"server Session hosts on 127.0.0.1 with the websocket transport")
@@ -890,6 +910,10 @@ func scenario()->bool:
 	var r:=await act(alpha,"market_open",S)
 	expect(r.ok and r.message==open_msg(START_DAY,1),"case 4 alpha opens first (%s)"%r.message)
 	await settle([alpha,beta])
+	var street:Dictionary=alpha.session.snapshot.get(World.SHOP_STREET.VIEW_KEY,{})
+	expect(street.get("complete",false) and street.get("open",false) and street.get("stocked",[])==["produce","dish","flower"],
+		"case 4 the road and three live sections are present after actual market_open")
+	expect(beta.session.snapshot.get(World.SHOP_STREET.VIEW_KEY,{})==street,"case 4 a second real WebSocket client receives the same street")
 	expect_row(alpha,want_row(START_DAY,ALPHA_STOCK,true,true,1,0,0,{}),"case 4 alpha after opening")
 	expect_row(beta,want_row(START_DAY,BETA_STOCK,false,false,1,0,0,{}),"case 4 beta sees one stall open")
 	# One stall open: both snapshots draw the same 2 guests (island-wide data only).
@@ -1011,6 +1035,9 @@ func scenario()->bool:
 	expect_row(beta,want_row(START_DAY+1,{},false,false,0,coins_b,coins_b,report_b),"case 6 beta after settlement (sold out)")
 	expect(canon(beta.bag())==bag_b6 and beta.coins()==coins_b0,"case 6 settlement puts nothing in beta's bag or purse (till only)")
 	expect_guests(beta,0,"case 6 beta after the midnight settlement")
+	var closed_street:Dictionary=beta.session.snapshot.get(World.SHOP_STREET.VIEW_KEY,{})
+	expect(closed_street.get("complete",false) and not closed_street.get("open",true),
+		"case 6 the shared street keeps its paving and ends its market day at settlement")
 	var rb:Dictionary=beta.market().get("report",{}) if beta.market().get("report",{}) is Dictionary else {}
 	expect_card(beta,want_card(START_DAY+1,status_closed(0),coins_b,coins_b,rb),"case 6 beta after settlement (from her received report)")
 	alpha=await join("alpha",ALPHA,port)
@@ -1162,6 +1189,19 @@ func scenario()->bool:
 	expect(alpha.coins()==coins_a0+coins_a and int(alpha.market().get("till",-1))==0,"case 8 alpha's purse and till untouched by beta's collect")
 	await refuse(beta,"market_collect",S,"",MSG_EMPTY_TILL,"case 8 beta's second collect",[alpha,gamma])
 	private_check(alpha,[beta,gamma],"case 8 alpha")
+	var merch_keys:=World.MARKET_MERCH.BASE_PRICES.keys()
+	var merchandise_stock:=ALPHA_LEFT.duplicate()
+	for item:String in merch_keys:
+		r=await act(alpha,"market_stock",S,item+":1")
+		expect(r.ok,"case 8 seller stocks crafted merchandise over WebSocket: "+item)
+		merchandise_stock[item]=1
+	await settle([alpha,beta,gamma])
+	expect_shelf(alpha,merchandise_stock,"case 8 seller's merchandise shelf")
+	visible_goods.append_array(merch_keys)
+	visible_goods.sort()
+	for observer:Client in [beta,gamma]:
+		expect(observer.session.snapshot.get("market_plaza",{}).get("goods",[])==visible_goods,"case 8 "+observer.label+" sees the same public merchandise")
+		expect_shelf_private(observer,merchandise_stock,{"radish":1} if observer==beta else {},"case 8 merchandise counts remain private")
 	await leave(gamma)
 	gamma=null
 	await leave(alpha)

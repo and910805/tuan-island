@@ -165,7 +165,7 @@ func plot_checks()->void:
 			seen[next]=true
 			queue.append(next)
 	for cell in Chapter.STARTER_PLOT:check(seen.has(cell),"Plot cell %s reachable on foot from SPAWN"%str(cell))
-	check(Chapter.FIRST_CROP_STEPS==["find","till","buy_seed","sow","water","wait","harvest","ship"],"Step ids include the seed shop detour")
+	check(Chapter.FIRST_CROP_STEPS==["find","till","fund_seed","buy_seed","sow","water","wait","harvest","ship"],"Step ids include earning and purchasing seed")
 	check(Opening.OPENING_LINE=="小栗在渡口旁留了一塊地給你。先種一株蘿蔔，收成後帶到出貨箱。","Opening line is the design book's line verbatim")
 
 # ------------------------------------------------------------ full sequence --
@@ -320,6 +320,24 @@ func old_saves()->void:
 	var restock:=step_of(no_seeds,t)
 	check(restock.get("id","")=="buy_seed" and restock.get("cell")==World.Village.resident_cell(no_seeds,"xiaoli"),
 		"Soil but no seeds points to Xiaoli's shop")
+	var seed_price: int = World.CROPS.radish.seed_price
+	no_seeds.players[t].coins = seed_price - 3
+	no_seeds.players[t].inventory = {}
+	var gather := step_of(no_seeds, t)
+	check(gather.get("id") == "fund_seed" and gather.get("source") == "gather" and gather.get("shortfall") == 3,
+		"Without sellable stock, the guide gives an exact shortfall and a gathering path")
+	no_seeds.players[t].inventory = {"wood": 1, "fiber": 1}
+	var mixed := step_of(no_seeds, t)
+	check(mixed.get("source") == "ship" and not mixed.has("item"), "Combined stock worth the shortfall can be shipped")
+	no_seeds.players[t].inventory.wood = 2
+	var single := step_of(no_seeds, t)
+	check(single.get("source") == "ship" and single.get("item") == "wood" and single.get("quantity") == 2,
+		"If one item can cover the shortfall, suggest only the quantity needed")
+	for cell: Vector2i in World.SHIPPING.CANDIDATES:
+		no_seeds.ground[World.key(cell)] = {"type": "floor"}
+	check(step_of(no_seeds, t).get("source") == "blocked", "A blocked shipping bin asks for a clear position")
+	no_seeds.players[t].coins = seed_price
+	check(step_of(no_seeds, t).get("id") == "buy_seed", "At the exact seed price, return to the shop even when the shipping bin is blocked")
 	check(base==world.state,"Old-save probes never touched the world state")
 
 func seasonal_start() -> void:

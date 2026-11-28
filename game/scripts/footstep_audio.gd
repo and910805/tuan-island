@@ -1,6 +1,7 @@
 extends RefCounted
 
 const World=preload("res://scripts/world.gd")
+const Dongshi=preload("res://scripts/dongshi_harbor.gd")
 const STRIDE:=0.90
 const SURFACES:=["grass","soil","wood","stone","sand"]
 
@@ -54,4 +55,5 @@ static func surface(snapshot:Dictionary,region:String,person:Dictionary,position
 	elif region==World.WARM_SPRINGS.REGION and World.WARM_SPRINGS.in_inn(person):return "wood"
 	elif region in World.MINES.IDS or region in [World.REGIONS.JINGUASHI,World.PARTY_CART.REGION]:return "stone"
 	elif region==World.SALT_PAN.REGION:return "sand"
+	elif region==Dongshi.REGION:return "wood" if Dongshi.pier(tile) else "sand"
 	return "grass"

@@ -57,6 +57,27 @@ func _initialize()->void:
 	legacy.erase("salt_pan")
 	legacy.regions.erase("beimen")
 	legacy.regions.erase(World.REGIONS.Cart.REGION)
+	legacy.regions.erase(World.REGIONS.JIBEI)
+	legacy.regions.erase(World.DADAOCHENG_STREET.REGION)
+	legacy.regions.erase("dongshi")
+	legacy.regions.erase(World.XINSHE_MARKET.REGION)
+	legacy.regions.erase(World.PINGXI_STREET.REGION)
+	legacy.regions.erase(World.NANLIAO_HARBOR.REGION)
+	legacy.regions.erase(World.XINPU_DAY.REGION)
+	legacy.regions.erase(World.YUANLI_DAY.REGION)
+	legacy.regions.erase(World.YUANLI_DAY.REGION)
+	legacy.regions.erase(World.DONGGANG_SHIPWRIGHT.REGION)
+	legacy.regions.erase(World.MEINONG_FARM.REGION)
+	legacy.regions.erase(World.MADOU.REGION)
+	legacy.regions.erase(World.QIGU.REGION)
+	legacy.regions.erase(World.XINGANG.REGION)
+	legacy.regions.erase(World.PINGLIN.REGION)
+	legacy.regions.erase("haikou")
+	legacy.regions.erase("magong")
+	legacy.regions.erase("lukang")
+	legacy.regions.erase(Transit.CHISHANG_REGION)
+	legacy.regions.erase(Transit.SANYI_REGION)
+	legacy.regions.erase(Transit.FUCHENG_REGION)
 	for region in World.REGIONS.ANGLING_RESERVES:legacy.regions.erase(region)
 	for region in Transit.LOCAL:legacy.regions.erase(region)
 	for person in legacy.players.values():person.erase("travel_book")
@@ -66,6 +87,20 @@ func _initialize()->void:
 		print("TRANSIT_TESTS checks=%d failures=%d"%[checks,failures])
 		quit(1)
 		return
+	expect(legacy.regions.get(World.REGIONS.JIBEI)==World.REGIONS.fresh(),"A pre-Jibei room gains an untouched coast layer on load")
+	expect(legacy.regions.get(Transit.CHISHANG_REGION)==World.REGIONS.fresh(),"An older room gains an untouched Chishang valley")
+	expect(legacy.regions.get(Transit.SANYI_REGION)==World.REGIONS.fresh(),"An older room gains an untouched Sanyi street")
+	expect(legacy.regions.get(Transit.FUCHENG_REGION)==World.REGIONS.fresh(),"An older room gains an untouched Fucheng street")
+	expect(legacy.regions.get(World.DADAOCHENG_STREET.REGION)==World.REGIONS.fresh(),"An older room gains an untouched Dadaocheng district")
+	expect(legacy.regions.get("dongshi")==World.REGIONS.fresh(),"An older room gains an untouched Dongshi harbor")
+	expect(legacy.regions.get(World.XINPU_DAY.REGION)==World.REGIONS.fresh(),"An older room gains an untouched Xinpu drying yard")
+	expect(legacy.regions.get(World.YUANLI_DAY.REGION)==World.REGIONS.fresh(),"An older room gains an untouched Yuanli weaving village")
+	expect(legacy.regions.get(World.DONGGANG_SHIPWRIGHT.REGION)==World.REGIONS.fresh(),"An older room gains an untouched Donggang harbor")
+	expect(legacy.regions.get(World.PINGXI_STREET.REGION)==World.REGIONS.fresh(),"An older room gains an untouched Pingxi street")
+	expect(legacy.regions.get(World.NANLIAO_HARBOR.REGION)==World.REGIONS.fresh(),"An older room gains an untouched Nanliao harbor")
+	expect(legacy.regions.get(World.MEINONG_FARM.REGION)==World.REGIONS.fresh(),"An older room gains an untouched Meinong farm layer")
+	expect(legacy.regions.get(World.MADOU.REGION)==World.REGIONS.fresh(),"An older room gains an untouched Madou orchard layer")
+	expect(legacy.regions.get(World.QIGU.REGION)==World.REGIONS.fresh(),"An older room gains an untouched Qigu wetland layer")
 	expect(legacy.players.alpha.travel_book.legacy_pass and legacy.players.alpha.travel_book.visited.size()==1,"Legacy access preserves real visit history")
 	expect(not world.act("alpha","skip","travel",gate,"jinguashi").ok and not world.act("alpha","skip2","transit",gate,"jinguashi").ok,"Fresh character cannot skip northern route")
 	expect(Transit.intermediate("jinguashi","toucheng")==["jiufen","ruifang"],"Return itinerary lists intermediate stations in travel order")
@@ -105,6 +140,34 @@ func _initialize()->void:
 	var loaded:=World.new()
 	loaded.save_path=save_path
 	expect(loaded.load_world(save_path) and loaded.player_region("alpha")=="ruifang" and loaded.state.players.alpha.travel_book.visited.size()==5,"Reload preserves station and complete visited list")
+	var dock:=World.DONGGANG_SHIPWRIGHT
+	var visitor:Dictionary=loaded.state.players.alpha
+	visitor.region=dock.REGION
+	visitor.travel_book.visited[dock.REGION]=true
+	visitor.x=float(dock.BOUNDS.end.x)-0.5
+	visitor.y=29.5
+	for step in 28:loaded.move_player("alpha",Vector2.RIGHT,1.0/60.0)
+	expect(float(visitor.x)<float(dock.BOUNDS.end.x) and loaded.can_stand(Vector2(visitor.x,visitor.y)),"Movement stops before the painted harbor edge")
+	var edge_position:float=visitor.x
+	loaded.move_player("alpha",Vector2.LEFT,1.0/60.0)
+	expect(float(visitor.x)<edge_position,"Players can turn away from the harbor edge")
+	var dock_save_path:=save_path.get_base_dir().path_join("dock-"+save_path.get_file())
+	loaded.save_path=dock_save_path
+	loaded.switch_region("home")
+	visitor.x=float(dock.BOUNDS.end.x)+0.5
+	var inventory_before:Dictionary=visitor.inventory.duplicate(true)
+	expect(loaded.save(),"Write an isolated old harbor position")
+	var raw_before:=FileAccess.get_file_as_string(dock_save_path)
+	var dock_reload:=World.new()
+	var recovered:=dock_reload.load_world(dock_save_path)
+	expect(recovered,"An earlier harbor position beyond bounds can load")
+	if recovered:
+		var repaired:Dictionary=dock_reload.state.players.alpha
+		expect(Vector2(repaired.x,repaired.y)==dock.ARRIVAL and repaired.region==dock.REGION,"The old position recovers at the harbor stop")
+		expect(repaired.inventory==inventory_before and repaired.travel_book.visited.has(dock.REGION),"The recovery preserves inventory and travel history")
+		expect(FileAccess.get_file_as_string(dock_save_path)==raw_before,"Reading the migrated position does not rewrite the original file")
+	for suffix in ["",".bak",".tmp"]:
+		if FileAccess.file_exists(dock_save_path+suffix):DirAccess.remove_absolute(dock_save_path+suffix)
 	for suffix in ["",".bak",".tmp"]:DirAccess.remove_absolute(path+suffix)
 	print("TRANSIT_TESTS checks=%d failures=%d"%[checks,failures])
 	quit(int(failures>0))

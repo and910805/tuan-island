@@ -14,6 +14,7 @@ const SeaFairUI=preload("res://scripts/sea_breeze_fair_ui.gd")
 const Items=preload("res://scripts/inventory_item_art.gd")
 const Shell=preload("res://scripts/life_ui_shell.gd")
 const Pixel=preload("res://scripts/inventory_pixel_theme.gd")
+const Merch=preload("res://scripts/market_merchandise.gd")
 const Decor=preload("res://scripts/market_decor.gd")
 const DecorArt=preload("res://scripts/market_decor_art.gd")
 const DECOR_COLORS:={"natural":Color("d9c9a0"),"indigo":Color("3f5f9a"),"leaf":Color("6f9a4a"),"chestnut":Color("9c583c")}
@@ -179,7 +180,12 @@ static func category_name(category:String)->String:
 	return str(Market.CATEGORY_NAMES.get(category,category)) if not category.is_empty() else "—"
 
 static func item_name(item:String)->String:
-	return str(World.NAMES.get(item,item))
+	return str(World.NAMES.get(item,Merch.NAMES.get(item,item)))
+
+static func price_caption(info:Dictionary)->String:
+	var amount:=int(info.get("price",0))
+	if not info.get("market_only",false):return "每份 %d"%amount
+	return "%s · %d 鈴幣"%[category_name(str(info.get("category",""))),amount]
 
 static func theme_tag(app,parent:Node,themed:bool)->void:
 	var tag:=text(app,parent,"主題" if themed else "",13,THEME_TAG)
@@ -299,13 +305,14 @@ static func shelf(app,box:VBoxContainer,stock:Dictionary,prices:Dictionary,stock
 		var info:Dictionary=prices.get(item,{})
 		row.name="MarketShelfRow_"+item
 		row.add_child(Shell.picture(Items.icon(item),32))
-		product_labels(app,row,item,"MarketShelfDetail_"+item,"×%d · 每份 %d"%[count,int(info.get("price",0))])
+		product_labels(app,row,item,"MarketShelfDetail_"+item,"×%d · %s"%[count,price_caption(info)])
 		theme_tag(app,row,bool(info.get("themed",false)))
 		var one:="%s:1"%item
 		var all:="%s:%d"%[item,count]
 		action(app,row,"MarketTake_%s_1"%item,"拿回 1",func():send(app,"market_take",one),take_reason.is_empty(),take_reason)
-		action(app,row,"MarketTake_%s_all"%item,"全部拿回",func():send(app,"market_take",all),take_reason.is_empty(),take_reason)
-	var note:=wrapped(app,box,"營業中：午夜結算前仍可補貨或拿回。" if is_open_today else "主題商品先賣；售價＝出貨價×1.1，主題×1.3。",13,MUTED)
+		if count>1 or not Market.merchandise(item):
+			action(app,row,"MarketTake_%s_all"%item,"全部拿回",func():send(app,"market_take",all),take_reason.is_empty(),take_reason)
+	var note:=wrapped(app,box,"營業中：午夜結算前仍可補貨或拿回。" if is_open_today else "主題商品優先售出。花束與手作家具為市集專賣。",13,MUTED)
 	note.name="MarketShelfNote"
 
 ## 攤位裝飾：收合的選擇器（MarketDecorToggle）。選擇經 send("market_decor","cloth|indigo")，
@@ -376,7 +383,7 @@ static func stockable(app,box:VBoxContainer,stock:Dictionary,prices:Dictionary,s
 	var reason:=""
 	if room<=0:reason="攤上已放滿 %d 件，先拿回一些再上架。"%Market.MAX_STOCK
 	elif stock.size()>=Market.MAX_KINDS:reason="攤上已有 %d 種商品，只能補已上架的品項。"%Market.MAX_KINDS
-	var hint:=wrapped(app,box,reason if not reason.is_empty() else "背包裡能在市集賣的東西（顯示今天的單價）。",13,WARN if not reason.is_empty() else MUTED)
+	var hint:=wrapped(app,box,reason if not reason.is_empty() else "從背包選商品，單價依今日主題顯示。",13,WARN if not reason.is_empty() else MUTED)
 	hint.name="MarketStockReason"
 	var scroll:=ScrollContainer.new();scroll.name="MarketStockScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -393,7 +400,7 @@ static func stockable(app,box:VBoxContainer,stock:Dictionary,prices:Dictionary,s
 		else:plain.append(str(item))
 	var ordered:Array=themed+plain
 	if ordered.is_empty():
-		text(app,list,"背包裡沒有能上架的收成、料理或花。",14,MUTED).name="MarketStockEmpty"
+		text(app,list,"背包裡沒有能上架的收成、料理、花、花束或市集家具。",14,MUTED).name="MarketStockEmpty"
 		return
 	for item:String in ordered:
 		var held:=int(bag.get(item,0))
@@ -401,7 +408,7 @@ static func stockable(app,box:VBoxContainer,stock:Dictionary,prices:Dictionary,s
 		var row:=HBoxContainer.new();row.name="MarketStockRow_"+item;row.add_theme_constant_override("separation",6)
 		row.custom_minimum_size.y=ROW_HEIGHT;list.add_child(row)
 		row.add_child(Shell.picture(Items.icon(item),32))
-		product_labels(app,row,item,"MarketStockDetail_"+item,"持有 %d · 每份 %d"%[held,int(info.get("price",0))])
+		product_labels(app,row,item,"MarketStockDetail_"+item,"持有 %d · %s"%[held,price_caption(info)])
 		theme_tag(app,row,bool(info.get("themed",false)))
 		var row_reason:=reason
 		if row_reason.begins_with("攤上已有") and stock.has(item):row_reason=""
@@ -409,7 +416,8 @@ static func stockable(app,box:VBoxContainer,stock:Dictionary,prices:Dictionary,s
 		var one:="%s:1"%item
 		var many:="%s:%d"%[item,maxi(fits,1)]
 		action(app,row,"MarketStock_%s_1"%item,"上架 1",func():send(app,"market_stock",one),row_reason.is_empty(),row_reason)
-		action(app,row,"MarketStock_%s_5"%item,"上架 %d"%(fits if fits>=2 else 5),func():send(app,"market_stock",many),row_reason.is_empty() and fits>=2,row_reason if not row_reason.is_empty() else "數量不足 2 件，用「上架 1」。")
+		if held>1 or not Market.merchandise(item):
+			action(app,row,"MarketStock_%s_5"%item,"上架 %d"%(fits if fits>=2 else 5),func():send(app,"market_stock",many),row_reason.is_empty() and fits>=2,row_reason if not row_reason.is_empty() else "數量不足 2 件，用「上架 1」。")
 
 static func footer(app,body:VBoxContainer,own:Dictionary,stock_count:int,is_open_today:bool)->void:
 	var bar:=HBoxContainer.new();bar.name="MarketFooter";bar.add_theme_constant_override("separation",14);body.add_child(bar)

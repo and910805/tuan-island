@@ -20,6 +20,9 @@ const GUIDE := {
 	"shell_bottle_scallop":{"kind":"table_display","text":SHELL_BOTTLE_USE},
 	"shell_bottle_conch":{"kind":"table_display","text":SHELL_BOTTLE_USE},
 	"shell_bottle_tide":{"kind":"table_display","text":SHELL_BOTTLE_USE},
+	"market_bouquet":{"kind":"market_goods","text":"在工作台用風鈴花、橙花和纖維各 1 紮成。做好收進背包，帶到渡口市集擺上攤位出售；不能放進出貨箱。"},
+	"market_flower_box":{"kind":"place","build":"market_flower_box","tab":"家具","text":"製作後放進背包，到家園工坊「家具」放置，占一格、會擋路；拆除退回 1 個。也可帶到渡口市集擺上攤位出售。"},
+	"market_woven_mat":{"kind":"place","build":"market_woven_mat","tab":"家具","text":"製作後放進背包，到家園工坊「家具」放置，占一格、可走過；拆除退回 1 個。也可帶到渡口市集擺上攤位出售。"},
 	"woodwork_parts":{"kind":"part","used_in_build":["loom","assembly_table","seed_maker","large_sprinkler","mill"],"feeds":[],"text":"用木板與硬木組裝的接榫，可組裝織布機、裝配桌、種子機、大型灑水器及麵粉磨坊。"},
 	"egg_basket":{"kind":"animal_facility","text":"帶著收集籃到渡口找糯米雞，在照料面板裝設。籃子可放六顆雞蛋，裝滿後先領取再餵食。"},
 	"supply_box_kit":{"kind":"place","build":"supply_box","tab":"生活","text":"探索六級或完成波波的休息站事件解鎖。到建造目錄「生活」放置，清空後可拆回背包。"},
@@ -610,7 +613,7 @@ func copper(app) -> void:
 	modal.set_meta("life_modal_layout", "automation_copper")
 	var details := Tasks.card(body)
 	Tasks.add_icon(details, ItemArt.icon("copper_ore"), 64)
-	Tasks.line(app, details, "這批練習礦料由外地送來。用工作台製作的強化鎬整理礦料，再加工成銅接頭。", 16)
+	Tasks.line(app, details, "這批礦料由外地送來供島民練習。渡口野餐後可在這裡借公用鎬。採到的銅礦可在工作台加工成銅接頭。", 16)
 	var state: Label = app.label("", 20)
 	details.add_child(state)
 	var mine: Button = app.button("採掘銅礦", func(): app.session.perform("mine_copper", World.COPPER_CELL))
@@ -624,7 +627,7 @@ func copper(app) -> void:
 		var borrowed:bool=person.get("borrowed_mine_pick",false)
 		var has_pick:=owns_tool or borrowed
 		borrow.visible=bool(snapshot.get("picnic",false)) and not has_pick
-		state.text = "需要強化鎬" if not has_pick else ("等待補貨 · 約剩 %d 秒" % remaining if remaining > 0 else "可以整理礦料")
+		state.text = ("可借公用鎬" if borrow.visible else "需要強化鎬") if not has_pick else ("等待補貨 · 約剩 %d 秒" % remaining if remaining > 0 else "可以整理礦料")
 		if borrowed and not owns_tool:state.text+=" · 使用公用鎬"
 		mine.disabled = not has_pick or remaining > 0
 	refresh(app)

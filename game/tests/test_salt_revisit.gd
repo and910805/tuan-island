@@ -62,6 +62,7 @@ func expect(value:bool,message:String) -> bool:
 func _initialize() -> void:
 	check_static()
 	check_site()
+	check_return_visit()
 	var w:=World.new()
 	var path:=temp_path("main")
 	w.save_path=path
@@ -256,6 +257,22 @@ func earned_world() -> World:
 	if not arrive(w,ALPHA) or not repair_gates(w,ALPHA) or not flood_public(w,[ALPHA]) or not rake(w,ALPHA,0):return null
 	return w
 
+func check_return_visit() -> void:
+	var w:=earned_world()
+	if not expect(w!=null,"return visit: earned hand harvest"):return
+	var day:=int(Weather.day_index(w.state.time))
+	beimen(w,ALPHA,AT_WORKER)
+	refuse(w,ALPHA,SR.STOCK_ACTION,SR.WORKER,"",SR.RETURN_TOMORROW,"same-day delivery waits for 阿曬")
+	var path:=temp_path("return-visit")
+	w.save_path=path
+	if not expect(w.save(),"save while waiting to revisit"):return
+	var loaded:=World.new()
+	if not expect(loaded.load_world(path),"reload while waiting to revisit"):return
+	expect(SR.waiting_for_return(loaded.state,ALPHA) and int(Salt.own_record(loaded.state,ALPHA).first_rake_day)==day,"reload restores the personal harvest day")
+	set_day(loaded,day+1)
+	expect(not SR.waiting_for_return(loaded.state,ALPHA),"wait ends at the next day")
+	ok(loaded,ALPHA,SR.STOCK_ACTION,SR.WORKER,"","next day: deliver the first earned salt")
+
 func stock(w:World,token:String,label:String) -> Dictionary:
 	beimen(w,token,AT_WORKER)
 	return ok(w,token,SR.STOCK_ACTION,SR.WORKER,"",label)
@@ -393,6 +410,8 @@ func main_flow(w:World,path:String) -> bool:
 	# Both flood a public pan; alpha rakes now, beta's salt waits in the pan.
 	if not expect(flood_public(w,[ALPHA,BETA]),"alpha and beta flood the two public pans; World.step until salt"):return false
 	if not expect(rake(w,ALPHA,0),"alpha rakes her first salt by hand (3 sea_salt, raked 1)"):return false
+	# The legacy fixture preserves the original day-one weather and exact migration assertions.
+	w.state.salt_pan.players[ALPHA].erase("first_rake_day")
 	expect(SR.player_ready(w.state,ALPHA) and not SR.player_ready(w.state,BETA),"alpha ready, beta not")
 	beimen(w,BETA,AT_WORKER)
 	refuse(w,BETA,SR.STOCK_ACTION,SR.WORKER,"",SR.NOT_READY,"beta not ready (stock)")
@@ -446,6 +465,7 @@ func main_flow(w:World,path:String) -> bool:
 	refuse(w,ALPHA,SR.STOCK_ACTION,SR.WORKER,"",SR.NO_SALT%[3,2],"two salt is not a lot")
 	# Beta catches up (late path): rakes the salt still waiting in her pan, then packs.
 	if not expect(rake(w,BETA,1),"beta rakes her first salt (catch-up)"):return false
+	w.state.salt_pan.players[BETA].erase("first_rake_day")
 	pl(w,BETA).inventory.erase("fiber")
 	beimen(w,BETA,AT_CHEST)
 	refuse(w,BETA,SR.PACK_ACTION,SR.CHEST,"kitchen",SR.NO_FIBER%[2,0],"beta has no fiber")
@@ -777,6 +797,7 @@ func check_seasons() -> void:
 		var season:String=order[i]
 		var w:=earned_world()
 		if not expect(w!=null,"%s: earned fixture (letter, trip, gates, hand rake through World.act)"%season):continue
+		w.state.salt_pan.players[ALPHA].erase("first_rake_day")
 		set_day(w,int(SEASON_DAYS[season]))
 		var need:Dictionary=SR.order_for(season)
 		expect(SR.order_season(w.state)==season and same(SR.order(w.state),need) and SR.reason(w.state)==SR.reason_for(season) and not SR.rainy_today(w.state),"%s: premise day %d (dry) uses the %s order"%[season,SR.today(w.state),season])

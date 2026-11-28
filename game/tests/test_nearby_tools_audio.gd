@@ -397,13 +397,14 @@ func check_capture(headless:bool)->void:
 	var records:=burst_records()
 	var actors:Array=["p1","p2","p3","p4","own","p5","p6","p7"]
 	var starts:=0
-	var elapsed:=0.0
-	while elapsed<0.6:
+	var started_at:=Time.get_ticks_msec()
+	for _sample in 20:
 		starts+=int(fire(sound,actors,records))
 		await create_timer(0.03).timeout
-		elapsed+=0.03
+	var elapsed_seconds:=float(Time.get_ticks_msec()-started_at)/1000.0
 	var burst:=await collect(capture,0.1)
-	expect(starts>=1 and starts<=int(ceil(0.6/0.22))+1,"Burst starts at most one sound per voice cycle, got %d"%starts)
+	expect(starts>=1 and starts<=ceili(elapsed_seconds/0.22)+1,
+		"Burst starts at most one sound per voice cycle, got %d in %.2f seconds"%[starts,elapsed_seconds])
 	expect(burst.clipped==0 and burst.peak<CLIP_LIMIT,"Burst of seven actors does not clip, peak %f"%burst.peak)
 	# Music, wind, an active machine, the local cue, a footstep and a remote burst.
 	capture.clear_buffer()

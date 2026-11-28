@@ -14,6 +14,15 @@ func visible(control:Control)->bool:
 		if parent is ScrollContainer and not parent.get_global_rect().encloses(control.get_global_rect()):return false
 		parent=parent.get_parent()
 	return true
+func with_plaque_update(app,verify:Callable)->void:
+	var memory:Dictionary=app.session.snapshot.history_memory
+	var original:Variant=memory.get("plaque")
+	memory.plaque=true
+	UI.refresh(app)
+	verify.call()
+	if original==null:memory.erase("plaque")
+	else:memory.plaque=original
+
 func run()->void:
 	var app=preload("res://main.tscn").instantiate();app.village_art_preview=true;root.add_child(app)
 	app.set_process(false);app.session.set_physics_process(false);app.menu.hide();app.hud.show()
@@ -65,14 +74,23 @@ func run()->void:
 					next.pressed.emit()
 					next.pressed.emit()
 					check(line.text==first,"Replay restarts the first beat")
-				if toggle!=null and full!=null:
+				if toggle!=null and full!=null and next!=null and line!=null:
 					toggle.button_pressed=true
 					check(full.visible and full.find_children("*","LinkButton",true,false).size()==1,"Full text and linked source expand on request")
+					next.pressed.emit()
+					var story_line:=line.text
+					with_plaque_update(app,func():
+						check(app.modal.find_child("HistorySourceScene",true,false)==feature,"A shared plaque update keeps the illustrated source scene open")
+						check(full.is_visible_in_tree() and line.text==story_line,"The source beat and expanded notes survive the update"))
 					toggle.button_pressed=false
 			if stage=="replay":
 				var replay=app.modal.find_child("MemoryReplay",true,false)
 				var return_button:Control=replay.get_parent().get_child(replay.get_index()+1)
 				for control in replay.find_children("*","Button",true,false):check(not control.get_global_rect().intersects(return_button.get_global_rect()),"Replay controls do not overlap return button")
+				replay.gates[0].pressed.emit()
+				with_plaque_update(app,func():
+					check(app.modal.find_child("MemoryReplay",true,false)==replay,"A shared plaque update never replaces the local replay")
+					check(replay.is_inside_tree() and replay.levels==[1,0],"The replay preserves the player's local gate settings"))
 			if stage in ["play","remote"]:
 				var scene=app.modal.find_child("MemoryScene",true,false)
 				check(scene!=null and visible(scene),"Interactive scene visible")
