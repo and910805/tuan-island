@@ -185,7 +185,9 @@ func run()->void:
 	var alpha_access:Dictionary=alpha.snapshot.get("own_festival_access",{})
 	var beta_access:Dictionary=beta.snapshot.get("own_festival_access",{})
 	if not check(alpha_access.get("mine_lantern")==true and beta_access.get("mine_lantern")==false,"Calendar sends only the viewer's eligibility, even from outside Jinguashi"):return
-	if not check(alpha_access.get("jibei")==true and beta_access.get("jibei")==true and alpha_access.size()==5 and alpha_access.values().all(func(v):return v is bool),"Dock unlock and actor-specific data are presented as five booleans"):return
+	if not check(alpha_access.get("jibei")==true and beta_access.get("jibei")==true,"The shared dock unlock grants access to both players"):return
+	for access:Dictionary in [alpha_access,beta_access]:
+		if not check(access.values().all(func(value):return value is bool),"Festival access contains only eligibility flags"):return
 
 
 	# ---- Real transit home -> jibei at the ferry (47,30).

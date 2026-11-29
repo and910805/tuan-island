@@ -56,7 +56,8 @@ const PROGRESS:="CookingProgress"
 const RECIPE_PREFIX:="CookingRecipe_"
 const CANCEL_PREFIX:="CookingCancel_"
 # Explicit fixture stock, not normal-play balances.
-const STOCK:={"bread":40,"strawberry_jam":40,"minnow":40,"sea_salt":40,"radish":40,"wheat":40,"fiber":40,"lettuce":40,"tomato":40,"potato":40,"carp":40,"carrot":40,"pumpkin":40,"flour":40,"sugar":40,"chime_herb":40,"egg":40,"strawberry":40,"cucumber":40,"sugar_beet":40,"snow_trout":40,"cabbage":40,"star_mushroom":40,"sweet_potato":40,"rice":40,"eggplant":40,"mist_tea":40,"watermelon":40,"sweet_corn":40,"milk":40,"tea_leaf":40,"seaweed":40,"ginger":40,"sardine":40}
+const STOCK:={"bread":40,"strawberry_jam":40,"minnow":40,"sea_salt":40,"radish":40,"wheat":40,"fiber":40,"lettuce":40,"tomato":40,"potato":40,"carp":40,"carrot":40,"pumpkin":40,"flour":40,"sugar":40,"chime_herb":40,"egg":40,"strawberry":40,"cucumber":40,"sugar_beet":40,"snow_trout":40,"cabbage":40,"star_mushroom":40,"sweet_potato":40,"rice":40,"eggplant":40,"mist_tea":40,"watermelon":40,"sweet_corn":40,"milk":40,"tea_leaf":40,"seaweed":40,"ginger":40,"sardine":40,
+	World.XINSHE_MUSHROOM_WORKSHOP.DRIED:1}
 
 var checks:=0
 var failures:=0
@@ -601,11 +602,22 @@ func run() -> void:
 	app._interact()
 	await settle()
 	expect(ui()!=null and ctl(RECIPE_PREFIX+World.RESIDENT_GOALS.SEAFOOD_RICE)==null,"Unlearned seafood rice stays out of the stove list")
+	for dish: String in [World.MEINONG_DISH, World.XINSHE_MUSHROOM_WORKSHOP.DISH]:
+		if not await select(dish, "regional recipe before learning"):continue
+		var enqueue := ctl(ENQUEUE) as BaseButton
+		var unlock: Dictionary = World.KITCHEN_STOVE.gate("stove", dish)
+		expect(shown(enqueue) and enqueue.disabled and enqueue.text.contains(str(unlock.button)),
+			"%s shows the learning requirement even when its ingredients are stocked" % dish)
 	app._close_modal()
 	# Sailing and reporting are exercised in the separate 阿潮 journey.
 	var tester:Dictionary=w.state.players[T]
 	tester.bonds={"achao":{"points":14,"talk_day":-1,"gift_day":-1}}
 	tester[World.RESIDENT_GOALS.RECORD_KEY]={"achao":{"3":""}}
+	# The two festivals have their own journey tests. Seed the learned states to exercise the stove UI.
+	tester[World.MEINONG_RECIPE_FLAG]=true
+	var mushroom_recipe: Dictionary = World.XINSHE_MUSHROOM_WORKSHOP.fresh()
+	mushroom_recipe.merge({"accepted":true,"collected":1,"learned":true},true)
+	tester[World.XINSHE_MUSHROOM_WORKSHOP.KEY]=mushroom_recipe
 	session._send_snapshot(1)
 	if await flow_open():
 		await flow_empty_error()
