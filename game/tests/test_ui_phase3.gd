@@ -121,7 +121,8 @@ func check_catalogs(world: World) -> void:
 	main.session._send_snapshot(1)
 	press(KEY_B)
 	for kind in World.BUILD:
-		var category := "基礎" if kind in Panels.FOUNDATIONS else "家具" if kind in Panels.FURNITURE else "生活"
+		var decorative: bool = kind in Panels.FURNITURE or World.Collections.FESTIVAL_STORIES.has(kind) or kind == World.WALL_FIXTURES.DOOR_PLAQUE
+		var category := "基礎" if kind in Panels.FOUNDATIONS else ("家具" if decorative else "生活")
 		find_button(main.modal, category).pressed.emit()
 		var item := card_button(main.modal, World.BUILD[kind].name, true)
 		expect(item != null, "build category %s offers %s" % [category, kind])

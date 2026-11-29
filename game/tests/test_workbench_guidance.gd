@@ -77,7 +77,7 @@ func check_guide_against_data() -> void:
 		var guide: Dictionary = AutomationUI.GUIDE.get(id, {})
 		var kind: String = guide.get("kind", "")
 		var text: String = AutomationUI.recipe_use(id, Keys.new())
-		expect(kind in ["place", "alternate_place", "collection", "part", "key_tool", "tool", "salt_facility", "animal_facility", "table_display"], "%s has a known kind" % id)
+		expect(kind in ["place", "alternate_place", "collection", "part", "key_tool", "tool", "salt_facility", "animal_facility", "table_display", "market_goods"], "%s has a known kind" % id)
 		expect(AutomationUI.PORTABLE_TOOLS.has(id) == (kind == "tool"), "%s is portable equipment exactly when kind is tool" % id)
 		if kind != "tool":
 			for word in FALSE_EQUIPMENT:
@@ -97,7 +97,7 @@ func check_guide_against_data() -> void:
 			if kind in ["place","alternate_place"]:
 				expect(cost == {id: 1}, "%s kit places 1:1 as %s" % [id, build])
 				expect(World.BUILD[build].name == World.CRAFT[id].name, "%s build name matches recipe" % id)
-				expect(id in LifePanels.BUILD_MATERIALS, "%s count is shown in the build folio" % id)
+				expect(BuildFolio.materials(build, LifePanels.BUILD_MATERIALS, {id:1}).has(id), "%s count is shown in the build folio" % id)
 			else:
 				expect(text.contains(World.BUILD[build].name), "%s guidance names %s" % [id, World.BUILD[build].name])
 				for item in cost:
@@ -114,6 +114,9 @@ func check_guide_against_data() -> void:
 			consumers.append(id)
 		if kind == "salt_facility":
 			expect(id in World.SALT_PAN.KIT_IDS and text.contains("鹽田") and not text.contains("建造目錄"), "%s names its regional installation" % id)
+		if kind == "market_goods":
+			expect(id in World.MARKET_MERCH.BASE_PRICES and not World.BUILD.has(id), "%s sells as a market good rather than furniture" % id)
+			expect(text.contains("渡口市集") and text.contains("出貨箱"), "%s distinguishes market sales from shipping" % id)
 		if kind == "tool":
 			var keys: Array = guide.get("keys", [])
 			expect(not keys.is_empty() and keys[0] == AutomationUI.PORTABLE_TOOLS[id][0], "%s equips via its own tool action" % id)

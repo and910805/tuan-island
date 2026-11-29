@@ -101,7 +101,8 @@ function Get-VerifiedUpdate([byte[]]$Body, [string]$KeyPath, [version]$Installed
 }
 
 function Copy-TrustedHttps(
-    [uri]$Address, [IO.Stream]$Destination, [long]$Limit, [string[]]$Hosts, [int]$Seconds
+    [uri]$Address, [IO.Stream]$Destination, [long]$Limit, [string[]]$Hosts, [int]$Seconds,
+    [scriptblock]$Progress = $null
 ) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     for ($redirect = 0; $redirect -le 4; $redirect++) {
@@ -133,6 +134,11 @@ function Copy-TrustedHttps(
                         throw 'Update download exceeded its limits.'
                     }
                     $Destination.Write($buffer, 0, $count)
+                    # The callback may throw OperationCanceledException; finally blocks clean up.
+                    if ($Progress) { $null = & $Progress ([long]$Destination.Position) $Limit $false }
+                }
+                if ($Progress -and $Destination.Position -eq $Limit) {
+                    $null = & $Progress ([long]$Destination.Position) $Limit $true
                 }
                 return
             } finally { $stream.Dispose() }
@@ -141,7 +147,7 @@ function Copy-TrustedHttps(
     throw 'Too many update redirects.'
 }
 
-function Receive-VerifiedInstaller($Installer) {
+function Receive-VerifiedInstaller($Installer, [scriptblock]$Progress = $null) {
     $cache = Join-Path $env:LOCALAPPDATA ('TuanIsland\setup-updates\' + $Installer.sha256.ToLowerInvariant())
     $null = [IO.Directory]::CreateDirectory($cache)
     $target = Join-Path $cache 'TuanIslandSetup.exe'
@@ -150,9 +156,10 @@ function Receive-VerifiedInstaller($Installer) {
     try {
         $file = [IO.File]::Open($temporary, 'CreateNew', 'Write', 'None')
         try {
+            if ($Progress) { $null = & $Progress ([long]0) $Installer.bytes $false }
             Copy-TrustedHttps $Installer.url $file $Installer.bytes @(
                 'github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'
-            ) 180
+            ) 180 $Progress
         } finally { $file.Dispose() }
         if (-not (Test-InstallerFile $temporary $Installer)) { throw 'Installer checksum mismatch.' }
         if (-not (Test-InstallerFile $target $Installer)) {
@@ -176,6 +183,74 @@ function Test-InstallerFile([string]$Path, $Installer) {
     } finally {
         $source.Dispose()
         $sha.Dispose()
+    }
+}
+
+# Returns only the verified installer path. Throws OperationCanceledException if the
+# user cancels. The dialog is created lazily, so a cache hit never shows one.
+function Receive-InstallerWithProgress($Installer) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $state = @{ Form = $null; Label = $null; Bar = $null; Cancel = $null; Cancelled = $false
+                Clock = [Diagnostics.Stopwatch]::StartNew(); Last = -1000 }
+    $callback = {
+        param([long]$Received, [long]$Total, [bool]$Final)
+        if ($null -eq $state.Form) {
+            $form = [Windows.Forms.Form]::new()
+            $form.Text = '糰糰島安裝程式'
+            $form.ClientSize = [Drawing.Size]::new(380, 120)
+            $form.FormBorderStyle = 'FixedDialog'
+            $form.ControlBox = $false
+            $form.MaximizeBox = $false
+            $form.MinimizeBox = $false
+            $form.StartPosition = 'CenterScreen'
+            $form.TopMost = $true
+            $label = [Windows.Forms.Label]::new()
+            $label.AutoSize = $false
+            $label.SetBounds(16, 14, 348, 22)
+            $label.Text = '正在連線至 GitHub…'
+            $bar = [Windows.Forms.ProgressBar]::new()
+            $bar.SetBounds(16, 42, 348, 22)
+            $bar.Minimum = 0
+            $bar.Maximum = 100
+            $cancel = [Windows.Forms.Button]::new()
+            $cancel.Text = '取消'
+            $cancel.SetBounds(284, 80, 80, 28)
+            $cancel.Tag = $state
+            $cancel.Add_Click({
+                param($sender, $eventArgs)
+                $sender.Tag['Cancelled'] = $true
+                $sender.Enabled = $false
+            })
+            $form.CancelButton = $cancel
+            $form.Controls.AddRange(@($label, $bar, $cancel))
+            $state.Form = $form
+            $state.Label = $label
+            $state.Bar = $bar
+            $state.Cancel = $cancel
+            $form.Show()
+            [Windows.Forms.Application]::DoEvents()
+        }
+        $now = $state.Clock.ElapsedMilliseconds
+        if ($Final -or ($now - $state.Last) -ge 100) {
+            $state.Last = $now
+            if ($Total -gt 0 -and $Received -gt 0) {
+                $percent = [int][Math]::Min(100, [Math]::Floor($Received * 100 / $Total))
+                $state.Bar.Value = $percent
+                $state.Label.Text = "正在下載新版安裝程式… $percent%"
+            }
+            [Windows.Forms.Application]::DoEvents()
+        }
+        if ($state.Cancelled) { throw [OperationCanceledException]::new('Update download cancelled.') }
+        if ($Final) {
+            $state.Label.Text = '下載完成，正在驗證…'
+            $state.Cancel.Enabled = $false
+            $state.Form.Refresh()
+        }
+    }.GetNewClosure()
+    try {
+        return (Receive-VerifiedInstaller $Installer $callback)
+    } finally {
+        if ($null -ne $state.Form) { $state.Form.Close(); $state.Form.Dispose() }
     }
 }
 
@@ -214,11 +289,14 @@ try {
     if ($null -eq $update.Installer) {
         Start-Process $update.Page
     } else {
-        $target = Receive-VerifiedInstaller $update.Installer
+        $target = Receive-InstallerWithProgress $update.Installer
         if (-not (Test-InstallerFile $target $update.Installer)) { throw 'Installer checksum mismatch.' }
         Start-Process -FilePath $target
     }
     exit 42
+} catch [OperationCanceledException] {
+    # User cancelled: return to the original installer without a failure alert.
+    exit 0
 } catch {
     [void][Windows.Forms.MessageBox]::Show(
         '無法開啟已驗證的新版。可稍後重試，或繼續使用手上的安裝檔。',

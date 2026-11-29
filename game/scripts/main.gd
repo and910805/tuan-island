@@ -985,7 +985,13 @@ func _controller_connection_changed(device:int,connected:bool) -> void:
 				controller_protected=true
 				session.perform("controller_hold",Vector2i.ZERO)
 			session.input_direction(remaining)
-			_notice("手把已斷線，角色留在原地。可用手把或鍵盤滑鼠繼續。" if controller_protected else "手把已斷線。可重新連接手把，或用鍵盤滑鼠繼續。",false)
+			if was_active and remaining.is_zero_approx() and not voyage_active and _solo_pause_eligible():
+				# Solo island: never leave the character unattended after the only active pad vanishes.
+				if is_instance_valid(modal) and modal.is_inside_tree():session.local_paused=true
+				else:_pause_menu()
+				_notice("手把已斷線，單機島已暫停。可重新連接手把，或用鍵盤滑鼠繼續。",false)
+			else:
+				_notice("手把已斷線，角色留在原地。可用手把或鍵盤滑鼠繼續。" if controller_protected else "手把已斷線。可重新連接手把，或用鍵盤滑鼠繼續。",false)
 	elif not playing:
 		controller_navigation=true
 		_focus_title.call_deferred()
@@ -1913,8 +1919,13 @@ func _world_pointer_allowed(point:Vector2) -> bool:
 	return true
 
 func _host(lan:bool,mode:="life") -> void:
-	var port:=int(port_input.text)
-	if port<1024 or port>65535:_notice("連接埠請填 1024 到 65535。",false);return
+	# Ordinary solo play only needs a private loopback connection. Let the OS
+	# choose its port so a friend's room cannot prevent opening a local save.
+	var requested_port:=port_input.text if lan else arg_value("port","")
+	var port:=int(requested_port)
+	if (lan or not requested_port.is_empty()) and (port<1024 or port>65535):
+		_notice("連接埠請填 1024 到 65535。",false)
+		return
 	if lan and key_input.text.length()<4:_notice("朋友房間請先填至少四個字的密碼。",false);return
 	local_mode=not lan
 	blueprint_join_scope=""
@@ -6862,8 +6873,11 @@ func _dog_menu() -> void:
 func _fox_menu() -> void:
 	LifeAlmanac.fox_menu(self)
 
+func _solo_pause_eligible() -> bool:
+	return local_mode and session.world!=null and session.peers.size()==1 and session.peers.has(1)
+
 func _pause_menu() -> void:
-	session.local_paused=local_mode and session.world!=null and session.peers.size()==1 and session.peers.has(1)
+	session.local_paused=_solo_pause_eligible()
 	if session.local_paused:session.input_direction(Vector2.ZERO)
 	if village_art_preview:LifeShell.pause(self);return
 	var col:=_open_modal("島上生活選單")

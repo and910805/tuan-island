@@ -1,5 +1,6 @@
 extends SceneTree
 const World=preload("res://scripts/world.gd")
+const Historical=preload("res://tests/legacy_region_fixture.gd")
 const Bobo=World.BOBO_WORKSHOP
 var checks:=0
 var failures:=0
@@ -45,15 +46,9 @@ func _initialize()->void:
 	expect(w.act("alpha","display","build",Vector2i(21,21),"ore_display").ok and w.act("alpha","final","quest",Bobo.NPC_CELL,"bobo:3").ok,"Own display and potato complete fourth story")
 	expect(w.act("alpha","cancel-start","bobo_sort_start",Bobo.CELL).ok and w.act("alpha","cancel","bobo_sort_cancel",Bobo.CELL).ok and w.state.players.alpha.inventory.gold_ore==3,"Cancellation refunds all inputs")
 	w.state.version=7;w.state.erase("public_kitchen")
-	# Historical fixture predates the v25 flower chapter.
 	w.state.erase("flower_nursery")
-	w.state.regions.erase("tianwei")
 	w.state.erase("salt_pan")
-	w.state.regions.erase("beimen")
-	for region in World.REGIONS.ANGLING_RESERVES:w.state.regions.erase(region)
-	for region in World.TRANSIT.LOCAL:w.state.regions.erase(region)
-	# Historical fixture predates the party-cart gallery region too (same as the other v7 tests).
-	w.state.regions.erase(World.PARTY_CART.REGION)
+	Historical.retain_regions(w.state,Historical.VERSION_6_TO_8)
 	w.state.erase("bobo_workshop")
 	for actor in w.state.players:w.state.players[actor].stories.erase("bobo")
 	w.state.regions.jinguashi.objects.erase("21,21")

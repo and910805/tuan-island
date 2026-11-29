@@ -1,6 +1,7 @@
 extends SceneTree
 
 const World = preload("res://scripts/world.gd")
+const Historical = preload("res://tests/legacy_region_fixture.gd")
 const Village = preload("res://scripts/village.gd")
 const Stall := Vector2i(43, 29)
 var world := World.new()
@@ -78,14 +79,9 @@ func _initialize() -> void:
 		and restored.state.players.bob.stories.xiaoli == 1, "reload preserves both stages")
 	var old: Dictionary = world.state.duplicate(true)
 	old.version = 7;old.erase("public_kitchen")
-	# Historical fixture predates the v25 flower chapter.
 	old.erase("flower_nursery")
-	old.regions.erase("tianwei")
 	old.erase("salt_pan")
-	old.regions.erase("beimen")
-	for region in World.REGIONS.ANGLING_RESERVES:old.regions.erase(region)
-	for region in World.TRANSIT.LOCAL:old.regions.erase(region)
-	old.regions.erase(World.PARTY_CART.REGION) # v7 predates the cart gallery
+	Historical.retain_regions(old,Historical.VERSION_6_TO_8)
 	old.erase("bobo_workshop")
 	old.players.alice.stories = {"aru": 2, "milu": 3}
 	write_fixture(path, old)

@@ -1,5 +1,6 @@
 extends SceneTree
 const World=preload("res://scripts/world.gd")
+const Historical=preload("res://tests/legacy_region_fixture.gd")
 const Mines=World.MINES
 const Actor="miner"
 var checks:=0
@@ -95,17 +96,10 @@ func _initialize()->void:
 	expect(reload.state.players[Actor].inventory.gold_ore==4,"Return keeps personal inventory")
 	var legacy:=reload.state.duplicate(true)
 	legacy.version=5;legacy.erase("public_kitchen")
-	# Historical fixture predates the v25 flower chapter.
 	legacy.erase("flower_nursery")
-	legacy.regions.erase("tianwei")
 	legacy.erase("salt_pan")
-	legacy.regions.erase("beimen")
-	for region in World.REGIONS.ANGLING_RESERVES:legacy.regions.erase(region)
-	for region in World.TRANSIT.TEA_STOPS:legacy.regions.erase(region)
-	for region in World.TRANSIT.LOCAL:legacy.regions.erase(region)
-	legacy.regions.erase(World.PARTY_CART.REGION)
+	Historical.retain_regions(legacy,Historical.VERSION_5)
 	legacy.erase("mine_depths")
-	for region in Mines.IDS:legacy.regions.erase(region)
 	legacy.players[Actor].erase("mine_energy")
 	expect(schema.validate(legacy,World.CROPS,World.BUILD,World.RECIPES,World.SIZE,World.TREE_TIME) and legacy.version==preload("res://scripts/save_schema.gd").VERSION and legacy.mine_depths==Mines.fresh() and legacy.players[Actor].inventory.gold_ore==4 and legacy.regions.size()==World.REGIONS.ALL.size()-1,"Version five migrates to all current regions and keeps existing inventory")
 	var simulated_regions:Array=World.REGIONS.ALL.filter(func(region):return region!=World.PARTY_CART.REGION)

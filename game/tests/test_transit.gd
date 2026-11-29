@@ -1,5 +1,6 @@
 extends SceneTree
 const World=preload("res://scripts/world.gd")
+const Historical=preload("res://tests/legacy_region_fixture.gd")
 const Transit=World.TRANSIT
 var checks:=0
 var failures:=0
@@ -51,35 +52,10 @@ func _initialize()->void:
 	world.state.picnic=true
 	var legacy:=world.state.duplicate(true)
 	legacy.version=8;legacy.erase("public_kitchen")
-	# Historical fixture predates the v25 flower chapter.
 	legacy.erase("flower_nursery")
-	legacy.regions.erase("tianwei")
 	legacy.erase("salt_pan")
-	legacy.regions.erase("beimen")
-	legacy.regions.erase(World.REGIONS.Cart.REGION)
-	legacy.regions.erase(World.REGIONS.JIBEI)
-	legacy.regions.erase(World.DADAOCHENG_STREET.REGION)
-	legacy.regions.erase("dongshi")
-	legacy.regions.erase(World.XINSHE_MARKET.REGION)
-	legacy.regions.erase(World.PINGXI_STREET.REGION)
-	legacy.regions.erase(World.NANLIAO_HARBOR.REGION)
-	legacy.regions.erase(World.XINPU_DAY.REGION)
-	legacy.regions.erase(World.YUANLI_DAY.REGION)
-	legacy.regions.erase(World.YUANLI_DAY.REGION)
-	legacy.regions.erase(World.DONGGANG_SHIPWRIGHT.REGION)
-	legacy.regions.erase(World.MEINONG_FARM.REGION)
-	legacy.regions.erase(World.MADOU.REGION)
-	legacy.regions.erase(World.QIGU.REGION)
-	legacy.regions.erase(World.XINGANG.REGION)
-	legacy.regions.erase(World.PINGLIN.REGION)
-	legacy.regions.erase("haikou")
-	legacy.regions.erase("magong")
-	legacy.regions.erase("lukang")
-	legacy.regions.erase(Transit.CHISHANG_REGION)
-	legacy.regions.erase(Transit.SANYI_REGION)
-	legacy.regions.erase(Transit.FUCHENG_REGION)
-	for region in World.REGIONS.ANGLING_RESERVES:legacy.regions.erase(region)
-	for region in Transit.LOCAL:legacy.regions.erase(region)
+	# Keep the optional tea stops to exercise the compatible early layout.
+	Historical.retain_regions(legacy,Historical.VERSION_6_TO_8+Transit.TEA_STOPS)
 	for person in legacy.players.values():person.erase("travel_book")
 	var migrated:=preload("res://scripts/save_schema.gd").validate(legacy,World.CROPS,World.BUILD,World.RECIPES,World.SIZE,World.TREE_TIME)
 	expect(migrated,"Valid v8 migrates")

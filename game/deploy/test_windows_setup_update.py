@@ -77,6 +77,33 @@ class WindowsSetupUpdateTest(unittest.TestCase):
             try { $null = Read-Fixture $bad '0.50.28-dev' } catch { $rejected = $true }
             if (-not $rejected) { throw "accepted invalid fixture $bad" }
         }
+
+        function Copy-TrustedHttps($Address, $Destination, $Limit, $Hosts, $Seconds, $Progress) {
+            [byte[]]$content = [Text.Encoding]::ASCII.GetBytes('abc')
+            $Destination.Write($content, 0, 1)
+            if ($Progress) { $null = & $Progress $Destination.Position $Limit $false }
+            $Destination.Write($content, 1, 2)
+            if ($Progress) { $null = & $Progress $Destination.Position $Limit $true }
+        }
+        $env:LOCALAPPDATA = Join-Path $root 'cancelled-update'
+        $cancelled = $false
+        try {
+            $null = Receive-VerifiedInstaller $update.Installer {
+                param($position)
+                if ($position -gt 0) { throw [OperationCanceledException]::new() }
+            }
+        } catch [OperationCanceledException] { $cancelled = $true }
+        if (-not $cancelled -or @(Get-ChildItem $env:LOCALAPPDATA -Recurse -File).Count -ne 0) {
+            throw 'Cancelling must propagate and remove all partially downloaded files.'
+        }
+        $env:LOCALAPPDATA = Join-Path $root 'completed-update'
+        $seen = [Collections.Generic.List[long]]::new()
+        $download = Receive-VerifiedInstaller $update.Installer { param($position) $seen.Add($position) }
+        if (-not (Test-InstallerFile $download $update.Installer) -or ($seen -join ',') -ne '0,1,3') {
+            throw 'The progress callback must trace the download that was verified.'
+        }
+        $cached = Receive-VerifiedInstaller $update.Installer { throw 'A verified cache hit must not download again.' }
+        if ($cached -ne $download) { throw 'Expected the same verified cache path.' }
         """
             check = folder / "check.ps1"
             check.write_text(script, encoding="utf-8-sig")

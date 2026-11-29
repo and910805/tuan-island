@@ -142,7 +142,8 @@ func run()->void:
 	world.add_player("other-worker","其他島民")
 	var person:Dictionary=world.state.players[token]
 	person.region="lanyang"
-	person.y=25.5
+	# Approach from the north so the nearby irrigation blockage remains a distinct target.
+	person.y=float(CELL.y)-0.5
 	for dimensions in [Vector2i(1024,640),Vector2i(1280,800),Vector2i(1920,1080)]:
 		root.size=dimensions
 		person.x=31.5

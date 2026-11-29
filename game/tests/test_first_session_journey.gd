@@ -50,7 +50,8 @@ func after_chapter() -> void:
 			for hit in range(2):act("pick",rock)
 		travel("ferry",Tea.MAOKONG)
 	travel("transfer",Tea.YINGGE)
-	act("tea_potter_story",Tea.POTTER)
+	expect(own().potter_story,"The advice recorded on the first visit is still available before repair")
+	if failed:return
 	act("tea_clay",Tea.CLAY)
 	if failed:return
 	# Start the repair and verify exactly what it consumed and scheduled.

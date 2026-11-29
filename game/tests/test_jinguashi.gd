@@ -1,5 +1,6 @@
 extends SceneTree
 const World = preload("res://scripts/world.gd")
+const Historical = preload("res://tests/legacy_region_fixture.gd")
 const Mine = World.JINGUASHI
 const Regions = World.REGIONS
 var checks := 0
@@ -88,18 +89,10 @@ func _initialize() -> void:
 	near(reopened,"alpha",back)
 	expect(reopened.act("alpha","leave","transit",back,Regions.HOME).ok and reopened.player_region("alpha") == Regions.HOME and reopened.state.players.alpha.inventory.copper_ore == Mine.YIELD*2,"Free return carries copper to home")
 	reopened.state.version = 4;reopened.state.erase("public_kitchen")
-	# Historical fixture predates the v25 flower chapter.
 	reopened.state.erase("flower_nursery")
-	reopened.state.regions.erase("tianwei")
 	reopened.state.erase("salt_pan")
-	reopened.state.regions.erase("beimen")
-	for region in World.REGIONS.ANGLING_RESERVES:reopened.state.regions.erase(region)
-	for region in World.TRANSIT.TEA_STOPS:reopened.state.regions.erase(region)
-	for region in World.TRANSIT.LOCAL:reopened.state.regions.erase(region)
-	reopened.state.regions.erase(World.PARTY_CART.REGION)
-	reopened.state.regions.erase(Regions.JINGUASHI)
+	Historical.retain_regions(reopened.state,Historical.VERSION_2_TO_4)
 	reopened.state.erase("jinguashi")
-	for region in World.MINES.IDS:reopened.state.regions.erase(region)
 	reopened.state.erase("mine_depths")
 	reopened.state.players.beta.region = Regions.LANYANG
 	reopened.state.players.beta.x = 12.5

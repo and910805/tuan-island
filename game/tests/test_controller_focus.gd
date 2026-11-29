@@ -399,11 +399,19 @@ func check_title_start() -> void:
 		app.queue_free()
 		return
 	root.size=Vector2i(1024,640)
-	app.port_input.text=str(randi_range(49152,65000))
+	var friend_room_port:=PacketPeerUDP.new()
+	if friend_room_port.bind(0,"127.0.0.1")!=OK:
+		expect(false,"Reserve a real loopback port before entering the solo island")
+		app.queue_free()
+		return
+	app.port_input.text=str(friend_room_port.get_local_port())
 	app._controller_connection_changed(0,true)
 	await settle()
 	expect(focus_owner()!=null and focus_owner().name=="TitleSolo","Starting focus is the solo button")
 	await tap(JOY_BUTTON_DPAD_DOWN)
+	expect(focus_owner()!=null and focus_owner().name=="TitleAdventure","D-pad reaches the adventure island next")
+	await tap(JOY_BUTTON_DPAD_DOWN)
+	expect(focus_owner() is Button and focus_owner().text=="封測島嶼","D-pad reaches the playtest island before the friends room")
 	await tap(JOY_BUTTON_DPAD_DOWN)
 	expect(focus_owner()!=null and focus_owner().name=="TitleFriends","D-pad reaches the friends panel without a mouse")
 	await tap(JOY_BUTTON_A)
@@ -412,11 +420,12 @@ func check_title_start() -> void:
 	expect(not app.address_input.is_visible_in_tree(),"A folds the friends panel again")
 	await tap(JOY_BUTTON_DPAD_UP)
 	await tap(JOY_BUTTON_DPAD_UP)
+	await tap(JOY_BUTTON_DPAD_UP)
 	expect(focus_owner()!=null and focus_owner().name=="TitleSolo","D-pad returns to the solo button")
 	root.gui_release_focus()
 	await tap(JOY_BUTTON_A)
 	await settle(10)
-	expect(app.playing and app.local_mode and app.session.world!=null,"One A from an unfocused title starts the real local session")
+	expect(app.playing and app.local_mode and app.session.world!=null,"One A opens solo even when the friend-room port is occupied")
 	if app.playing:
 		await check_local_pause(app)
 		expect(app.session.shutdown(),"Test island saves and closes normally")
@@ -424,6 +433,7 @@ func check_title_start() -> void:
 		await settle()
 		expect(focus_owner()!=null and focus_owner().name=="TitleSolo","Returning to title restores the solo focus")
 	app.queue_free()
+	friend_room_port.close()
 	await settle()
 	for file in [path,path+".bak",path+".tmp"]:
 		if FileAccess.file_exists(file):DirAccess.remove_absolute(file)
@@ -449,3 +459,38 @@ func check_local_pause(app) -> void:
 	expect(not app.session.local_paused and float(world.state.time)>shared_time,"The shared-room menu continues ticking")
 	await tap(JOY_BUTTON_B)
 	app.local_mode=true
+	app.controller_device=0
+	app.controller_sticks[0]=Vector2.RIGHT
+	app.controller_sticks[1]=Vector2.LEFT
+	app._controller_connection_changed(0,false)
+	expect(not app.session.local_paused and app.modal==null and app.movement_direction()==Vector2.LEFT,"A live second controller can take over without pausing")
+	app._controller_connection_changed(1,false)
+	# Solo controller loss: auto-pause through the normal menu, then resume on close.
+	expect(app.modal==null and not app.session.local_paused,"Solo disconnect test starts unpaused")
+	app.controller_device=0
+	app.controller_sticks[0]=Vector2.RIGHT
+	app._controller_connection_changed(0,false)
+	await settle()
+	expect(app.session.local_paused and app.modal!=null and app.toast.text.contains("單機島已暫停"),"Losing the only active controller opens the normal solo pause")
+	var lost_at:=float(world.state.time)
+	await create_timer(0.25).timeout
+	expect(float(world.state.time)==lost_at,"Solo world stays frozen after controller loss")
+	var escape:=InputEventKey.new()
+	escape.keycode=KEY_ESCAPE
+	escape.pressed=true
+	root.push_input(escape)
+	escape=escape.duplicate()
+	escape.pressed=false
+	root.push_input(escape)
+	await create_timer(0.25).timeout
+	expect(not app.session.local_paused and float(world.state.time)>lost_at,"Closing the auto pause resumes the solo world")
+	app._settings_menu()
+	var kept_modal=app.modal
+	app.controller_device=0
+	app._controller_connection_changed(0,false)
+	var kept_at:=float(world.state.time)
+	await create_timer(0.25).timeout
+	expect(app.modal==kept_modal and app.session.local_paused and float(world.state.time)==kept_at,"An open modal is kept and freezes the solo world on controller loss")
+	await tap(JOY_BUTTON_B)
+	await create_timer(0.25).timeout
+	expect(not app.session.local_paused and float(world.state.time)>kept_at,"Closing the kept modal resumes the solo world")

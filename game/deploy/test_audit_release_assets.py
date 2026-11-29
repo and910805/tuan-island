@@ -1,13 +1,30 @@
+from configparser import ConfigParser
 import hashlib
+import json
 from pathlib import Path
 import struct
 import tempfile
 import unittest
 
-from audit_release_assets import GAME, NOTICES, audit
+from audit_release_assets import GAME, NOTICES, SOFT_CUES, audit, is_forbidden
+from build_update_manifest import version_parts
 
 
 class AssetIntegrityTest(unittest.TestCase):
+    def test_windows_export_version_matches_release_metadata(self):
+        release = json.loads((GAME / "release.json").read_text(encoding="utf-8"))
+        parts = (*version_parts(release["version"]), release["build"])
+        expected = '"' + ".".join(map(str, parts)) + '"'
+        presets = ConfigParser(interpolation=None)
+        presets.read(GAME / "export_presets.cfg", encoding="utf-8")
+        windows = presets["preset.0.options"]
+        self.assertEqual(windows["application/file_version"], expected)
+        self.assertEqual(windows["application/product_version"], expected)
+
+    def test_only_the_generated_footstep_source_is_packaged(self):
+        self.assertTrue(is_forbidden("assets/audio/footsteps/grass_1.wav.import"))
+        self.assertFalse(is_forbidden(SOFT_CUES))
+
     def test_changes_to_asset_content_are_detected(self):
         asset = "assets/fixture/payload.png"
         original = b"synthetic asset payload"

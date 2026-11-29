@@ -189,7 +189,10 @@ class BuildSlot extends Button:
 		return panel
 
 static func category(kind: String, foundations: Array, furniture: Array) -> int:
-	return 1 if kind in foundations else (2 if kind in furniture or kind in [World.DONGSHI_OYSTER.KEEPSAKE,World.PINGXI_WISH.LAMP,World.NANLIAO_KITE_ART.CHARM,World.NANLIAO_TIDE.REWARD,World.WANGAN_STAR_NIGHT.REWARD,World.LANYANG_CANAL_DAY.REWARD,World.QIGU_BIRD_DAY.REWARD,World.XINGANG_TILE_DAY.REWARD,World.WALL_FIXTURES.DOOR_PLAQUE,World.PINGLIN_WINTER_TEA.REWARD] else 3)
+	if kind in foundations:return 1
+	if kind in furniture or World.Collections.FESTIVAL_STORIES.has(kind) or kind == World.WALL_FIXTURES.DOOR_PLAQUE:
+		return 2
+	return 3
 
 static func style_id_for_page(page: int) -> String:
 	var offset:=page-TABS.size()

@@ -10,6 +10,7 @@ import struct
 GAME = Path(__file__).resolve().parents[1]
 NOTICES = ("assets/fonts/OFL.txt", "native/world_lock/LICENSE.txt")
 ASSET_EXTENSIONS = {".png", ".svg", ".jpg", ".jpeg", ".webp", ".ttf", ".otf", ".ogg", ".wav", ".mp3"}
+SOFT_CUES = "assets/audio/soft-cues.res"
 
 
 def read_fields(stream, layout):
@@ -57,6 +58,7 @@ def is_forbidden(path):
     return (
         parts[0] in {"work", "tests", "docs"}
         or path.startswith("assets/") and "source" in parts[2:-1]
+        or path.startswith("assets/audio/footsteps/")
         or "editor_settings" in parts[-1]
     )
 
@@ -72,6 +74,8 @@ def related_source(path):
         records.append(base / "README.md")
     if path == "assets/fonts/NotoSansTC-VF.ttf":
         return [NOTICES[0]]
+    if path == SOFT_CUES:
+        return ["scripts/soft_audio.gd", "assets/audio/source/bake_soft_cues.gd"]
     if path.startswith("assets/music/") and source.suffix == ".ogg":
         recipe = (base / "compose.py").read_text(encoding="utf-8")
         cave_floor = source.stem.removeprefix("mine_") if source.stem.startswith("mine_") else ""
@@ -98,7 +102,7 @@ def audit(binary):
                 continue
             resource = name.removesuffix(".import")
             extension = PurePosixPath(resource).suffix.lower()
-            if extension not in ASSET_EXTENSIONS:
+            if extension not in ASSET_EXTENSIONS and name != SOFT_CUES:
                 continue
             payloads = [name]
             if name.endswith(".import"):

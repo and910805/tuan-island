@@ -492,7 +492,11 @@ func private_check(c:Client,others:Array,label:String)->void:
 		expect(people is Dictionary and people.has(o.session.own_id),"%s: %s's snapshot lists %s publicly"%[label,c.label,o.label])
 	var dump:=JSON.stringify(c.session.snapshot)
 	expect(dump.count("\"own_market\"")==1 and dump.count("\"till\"")==1,"%s: %s's snapshot carries exactly one own_market and one till (its own)"%[label,c.label])
-	expect(not dump.contains("\"open_day\""),"%s: %s's snapshot carries no raw player.market record field (open_day)"%[label,c.label])
+	var calendar_open_days:=0
+	for key in [World.WANGAN_REPAIR_DAY.VIEW_KEY, World.WANGAN_REPAIR_DAY.PUBLIC_KEY]:
+		var calendar:Variant=c.session.snapshot.get(key,{})
+		if calendar is Dictionary and calendar.has("open_day"):calendar_open_days+=1
+	expect(dump.count("\"open_day\"")==calendar_open_days,"%s: %s receives opening dates only in the repair day calendar projections"%[label,c.label])
 	var leaked:=false
 	for o:Client in others+[c]:
 		if dump.contains(o.token):leaked=true

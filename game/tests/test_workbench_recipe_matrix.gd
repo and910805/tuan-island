@@ -53,7 +53,9 @@ func run() -> void:
 	var ids: Array = World.CRAFT.keys()
 	ids.sort()
 	var gathering_tools:=World.MINING_PICKS+World.FORESTRY_AXES+World.FARM_HOES+World.WATERING_CANS+World.SEED_POUCHES+World.HARVEST_SICKLES+World.FishingTracking.ROD_TIERS
-	expect(ids.size() == 50 and not ids.has("mill_kit") and gathering_tools.all(func(id):return ids.has(id)) and ids.has("small_ceramic_tea_set") and ids.has(World.INDUSTRY.TABLE_VASE) and World.INDUSTRY.SHELL_BOTTLES.all(func(id):return ids.has(id)),"the workbench includes all tool tiers, tabletop tea set, vase and three shell bottles")
+	var market_goods: Array = World.MARKET_MERCH.CRAFT.keys()
+	expect(ids.size() == 50 + market_goods.size() and not ids.has("mill_kit") and gathering_tools.all(func(id):return ids.has(id)) and ids.has("small_ceramic_tea_set") and ids.has(World.INDUSTRY.TABLE_VASE) and World.INDUSTRY.SHELL_BOTTLES.all(func(id):return ids.has(id)),"the workbench includes all tool tiers, tabletop tea set, vase and three shell bottles")
+	expect(market_goods.all(func(id):return ids.has(id)),"the workbench includes all ferry market goods")
 	for recipe_id in ids:
 		var recipe: Dictionary = World.CRAFT[recipe_id]
 		var w := ready_world(true)

@@ -9,7 +9,8 @@ const ProcessingUI=preload("res://scripts/processing_queue_ui.gd")
 ## Player-facing "what is this for" guidance for every World.CRAFT recipe.
 ## kind: place (standard 1:1 kit), alternate_place (fallback kit), collection (consumed by
 ## World.BUILD[build] as decoration), part (ingredient of other CRAFT recipes),
-## key_tool (enables or upgrades a world action), tool (portable equipment, see PORTABLE_TOOLS).
+## key_tool (enables or upgrades a world action), tool (portable equipment, see PORTABLE_TOOLS),
+## market_goods (made for sale at Windbell Ferry Market).
 ## tab is the BuildFolio tab that lists `build`. Tool text takes binding labels for
 ## `keys` so rebinding stays accurate. test_workbench_guidance.gd checks every
 ## field against the real recipe, build and device data.
@@ -20,9 +21,9 @@ const GUIDE := {
 	"shell_bottle_scallop":{"kind":"table_display","text":SHELL_BOTTLE_USE},
 	"shell_bottle_conch":{"kind":"table_display","text":SHELL_BOTTLE_USE},
 	"shell_bottle_tide":{"kind":"table_display","text":SHELL_BOTTLE_USE},
-	"market_bouquet":{"kind":"market_goods","text":"在工作台用風鈴花、橙花和纖維各 1 紮成。做好收進背包，帶到渡口市集擺上攤位出售；不能放進出貨箱。"},
-	"market_flower_box":{"kind":"place","build":"market_flower_box","tab":"家具","text":"製作後放進背包，到家園工坊「家具」放置，占一格、會擋路；拆除退回 1 個。也可帶到渡口市集擺上攤位出售。"},
-	"market_woven_mat":{"kind":"place","build":"market_woven_mat","tab":"家具","text":"製作後放進背包，到家園工坊「家具」放置，占一格、可走過；拆除退回 1 個。也可帶到渡口市集擺上攤位出售。"},
+	World.MARKET_MERCH.BOUQUET:{"kind":"market_goods","text":"帶到渡口市集擺攤販售。花束不能放進出貨箱。"},
+	World.MARKET_MERCH.FLOWER_BOX:{"kind":"place","build":World.MARKET_MERCH.FLOWER_BOX,"tab":"家具","text":"到家園工坊「家具」放置，占一格、會擋路。拆除退回 1 個，也可到渡口市集販售。"},
+	World.MARKET_MERCH.WOVEN_MAT:{"kind":"place","build":World.MARKET_MERCH.WOVEN_MAT,"tab":"家具","text":"到家園工坊「家具」放置，占一格、可走過。拆除退回 1 個，也可到渡口市集販售。"},
 	"woodwork_parts":{"kind":"part","used_in_build":["loom","assembly_table","seed_maker","large_sprinkler","mill"],"feeds":[],"text":"用木板與硬木組裝的接榫，可組裝織布機、裝配桌、種子機、大型灑水器及麵粉磨坊。"},
 	"egg_basket":{"kind":"animal_facility","text":"帶著收集籃到渡口找糯米雞，在照料面板裝設。籃子可放六顆雞蛋，裝滿後先領取再餵食。"},
 	"supply_box_kit":{"kind":"place","build":"supply_box","tab":"生活","text":"探索六級或完成波波的休息站事件解鎖。到建造目錄「生活」放置，清空後可拆回背包。"},
@@ -636,8 +637,12 @@ static func reveal_recipe(scroll: ScrollContainer, entry: Button) -> void:
 	var tree := scroll.get_tree()
 	await tree.process_frame
 	await tree.process_frame
-	if is_instance_valid(scroll) and is_instance_valid(entry) and entry.is_visible_in_tree():
-		entry.grab_focus()
+	if not is_instance_valid(scroll) or not is_instance_valid(entry) or not entry.is_visible_in_tree():return
+	entry.grab_focus()
+	# follow_focus scrolls when the button gains focus. Wait for that layout
+	# before checking visibility again, or the same scroll can be applied twice.
+	await tree.process_frame
+	if is_instance_valid(scroll) and is_instance_valid(entry) and entry.has_focus():
 		scroll.ensure_control_visible(entry)
 
 ## Correlated craft submit for the bench. Pending clears only on
