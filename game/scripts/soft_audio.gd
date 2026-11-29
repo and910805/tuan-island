@@ -7,6 +7,7 @@ const CART_ROLL_SECONDS:=0.44
 const FISHING_CUES:=["fish_cast","fish_bite","fish_catch","fish_release","fish_cancel"]
 const FishingFeedback=preload("res://scripts/fishing_feedback.gd")
 const Footsteps=preload("res://scripts/footstep_audio.gd")
+const CueBank=preload("res://scripts/soft_audio_cue_bank.gd")
 const HAND_CUES:=["hoe_soil","seed_drop","water_pour","wood_hit","stone_hit","crop_pick","build_set","build_lift","door_latch","coins_collect"]
 const PORTER_CUES:=["porter_greet","porter_steps","porter_crate","porter_gift"]
 const JOURNAL_PAGE:="journal_page"
@@ -82,7 +83,8 @@ func _ready() -> void:
 	nearby=AudioStreamPlayer.new()
 	add_child(nearby)
 	cart_roll=AudioStreamPlayer.new()
-	cart_roll.stream=make_cue("cart_roll")
+	var cues:=load_startup_cues()
+	cart_roll.stream=cues["cart_roll"]
 	add_child(cart_roll)
 	footstep_voice=AudioStreamPlayer.new()
 	add_child(footstep_voice)
@@ -98,18 +100,34 @@ func _ready() -> void:
 	music=Music.new()
 	add_child(music)
 	music.set_volume(music_volume)
-	for kind in ["action","reward","notice","memorial_bell","ceramic_chime","shell_chime","water_chime","warm_lantern","dragon_drum","dragon_paddle",JOURNAL_PAGE,HARVEST_PLAQUE,LIGHTHOUSE_HORN,KILN_SHUTTER,XINPU_WIND]+FISHING_CUES+WORLD_CUES+HAND_CUES:sounds[kind]=make_cue(kind)
-	for kind:String in HAIKOU_CUES:sounds[kind]=make_cue(kind)
-	for kind:String in MAGONG_CUES:sounds[kind]=make_cue(kind)
-	for kind:String in LUKANG_CUES:sounds[kind]=make_cue(kind)
-	for kind: String in WANGAN_REPAIR_CUES:
-		sounds[kind] = make_cue(kind)
+	for kind in startup_cue_keys():
+		if kind!="cart_roll":sounds[kind]=cues[kind]
 	dragon_drum.stream=sounds.dragon_drum
-	sounds[MEADOW_WARNING]=make_cue(MEADOW_WARNING)
-	sounds[PORTER_ROCK_WARNING]=make_cue(PORTER_ROCK_WARNING)
 	meadow_warning.stream=sounds[MEADOW_WARNING]
-	for surface:String in Footsteps.SURFACES:sounds["step_"+surface]=make_cue("step_"+surface)
 	set_process(false)
+
+## Baked cues when res://assets/audio/soft-cues.res is valid; otherwise the original synthesis.
+static func load_startup_cues() -> Dictionary:
+	var baked:=CueBank.load_cues(startup_cue_keys(),RATE)
+	if not baked.is_empty():return baked
+	if OS.is_debug_build():push_warning("SoftAudio: %s missing or invalid; synthesizing cues at startup."%CueBank.PATH)
+	return synthesize_startup_cues()
+
+static func synthesize_startup_cues() -> Dictionary:
+	var cues:Dictionary={}
+	for kind in startup_cue_keys():cues[kind]=make_cue(kind)
+	return cues
+
+static func startup_cue_keys() -> PackedStringArray:
+	var keys:=PackedStringArray([
+		"action","reward","notice","memorial_bell","ceramic_chime","shell_chime","water_chime",
+		"warm_lantern","dragon_drum","dragon_paddle",JOURNAL_PAGE,HARVEST_PLAQUE,LIGHTHOUSE_HORN,
+		KILN_SHUTTER,XINPU_WIND,MEADOW_WARNING,PORTER_ROCK_WARNING,"cart_roll"
+	])
+	keys.append_array(FISHING_CUES+WORLD_CUES+HAND_CUES)
+	keys.append_array(HAIKOU_CUES.keys()+MAGONG_CUES.keys()+LUKANG_CUES.keys()+WANGAN_REPAIR_CUES.keys())
+	for surface:String in Footsteps.SURFACES:keys.append("step_"+surface)
+	return keys
 
 func cue_gain(kind:String) -> float:
 	if kind in ["ceramic_chime","shell_chime","water_chime"]:return master_volume*ambience_volume

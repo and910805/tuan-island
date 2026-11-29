@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 from urllib.parse import unquote, urlsplit
 from zipfile import BadZipFile, ZipFile
 
@@ -41,7 +42,35 @@ def packaged_version(release_metadata):
     return f"{version.removesuffix('-dev')}.{int(build)}-dev"
 
 
-def build_manifest(archive, release_metadata, minimum, download_url, archive_url):
+INSTALLER_REPOSITORY = "/and910805/tuan-island/releases/download"
+INSTALLER_MAX_BYTES = 512 * 1024 * 1024
+
+
+def installer_metadata(installer, installer_url, release_metadata):
+    version = release_metadata["version"]
+    build = release_metadata.get("build")
+    version_parts(version)
+    if not version.endswith("-dev") or type(build) not in (int, float) or not 1 <= build <= 999999 or int(build) != build:
+        raise ValueError("Installer metadata is only supported for development builds with a whole build number")
+    tag = f"v{version}-r{int(build)}"
+    name = f"TuanIslandSetup-{version}-r{int(build)}.exe"
+    if installer_url != f"https://github.com{INSTALLER_REPOSITORY}/{tag}/{name}":
+        raise ValueError("Installer URL must be the exact GitHub release asset for this development build")
+    if installer.name != name:
+        raise ValueError("Installer file must use the exact release asset name")
+    with installer.open("rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or not 1 <= info.st_size <= INSTALLER_MAX_BYTES:
+            raise ValueError("Installer must be a regular file between 1 byte and 512 MiB")
+        sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+        if os.fstat(stream.fileno()).st_size != info.st_size:
+            raise ValueError("Installer changed while it was being hashed")
+    return {"url": installer_url, "bytes": info.st_size, "sha256": sha256}
+
+
+def build_manifest(archive, release_metadata, minimum, download_url, archive_url, installer=None, installer_url=None):
+    if (installer is None) != (installer_url is None):
+        raise ValueError("--installer and --installer-url must be provided together")
     latest = packaged_version(release_metadata)
     if version_parts(minimum) > version_parts(latest):
         raise ValueError("The minimum version cannot be higher than the packaged release")
@@ -69,7 +98,7 @@ def build_manifest(archive, release_metadata, minimum, download_url, archive_url
     with archive.open("rb") as stream:
         size = os.fstat(stream.fileno()).st_size
         sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
-    return {
+    manifest = {
         "latest_version": latest,
         "minimum_version": minimum,
         "download_url": download_url,
@@ -78,6 +107,9 @@ def build_manifest(archive, release_metadata, minimum, download_url, archive_url
         "windows_archive_sha256": sha256,
         "windows_binary_sha256": binaries,
     }
+    if installer is not None:
+        manifest["windows_installer"] = installer_metadata(installer, installer_url, release_metadata)
+    return manifest
 
 
 def sign_manifest(payload, signing_key_path):
@@ -104,10 +136,19 @@ def main():
     parser.add_argument("--archive-url", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--signing-key", type=Path, help="Private release key in PEM format")
+    parser.add_argument("--installer", type=Path, help="Windows installer EXE (requires --installer-url and --signing-key)")
+    parser.add_argument("--installer-url", help="HTTPS GitHub release URL for the installer")
     args = parser.parse_args()
+    if (args.installer is None) != (args.installer_url is None):
+        parser.error("--installer and --installer-url must be provided together")
+    if args.installer is not None and not args.signing_key:
+        parser.error("Installer metadata requires --signing-key")
     try:
         metadata = json.loads(args.release.read_text(encoding="utf-8"))
-        manifest = build_manifest(args.archive, metadata, args.minimum_version, args.download_url, args.archive_url)
+        manifest = build_manifest(
+            args.archive, metadata, args.minimum_version, args.download_url, args.archive_url,
+            args.installer, args.installer_url,
+        )
         if args.signing_key:
             payload = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             manifest = sign_manifest(payload, args.signing_key)

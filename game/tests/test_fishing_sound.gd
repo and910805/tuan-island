@@ -36,7 +36,9 @@ func run()->void:
 	expect(water_peak>1000 and cast_pcm.decode_s16(roundi(0.32*Audio.RATE)*2)==0,"Rod swish gives way to a splash at the animated landing")
 	var reel:PackedByteArray=sound.sounds.fish_catch.data
 	expect(reel.size()/2.0/Audio.RATE>0.80,"Reel includes water, tension and the catch chime")
-	var cue_voices:=sound.get_children().filter(func(child:Node):return child is AudioStreamPlayer and child not in [sound.ambience,sound.nearby,sound.machine,sound.cart_roll,sound.footstep_voice,sound.meadow_warning])
+	var dedicated_voices:=[sound.ambience,sound.nearby,sound.machine,sound.cart_roll,sound.footstep_voice,
+		sound.meadow_warning,sound.haikou_voice,sound.dragon_drum]
+	var cue_voices:=sound.get_children().filter(func(child:Node):return child is AudioStreamPlayer and child not in dedicated_voices)
 	expect(hashes.size()==Audio.FISHING_CUES.size() and cue_voices==[sound.player],"Distinct fishing cues share one SFX voice")
 	var snapshot:Dictionary={"region_id":"home","time":10.0,"players":{"local":{"fish_caught":0},"other":{"fish_caught":0}}}
 	var local:Dictionary=snapshot.players.local

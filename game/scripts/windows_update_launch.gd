@@ -2,7 +2,9 @@ extends RefCounted
 
 const Stage=preload("res://scripts/windows_update_stage.gd")
 const Checker=preload("res://scripts/version_update_checker.gd")
-const STARTUP_TIMEOUT:=12.0
+## A cold release may need time for its first graphics and resource setup.
+## Keep the original version active until the new title screen acknowledges.
+const STARTUP_TIMEOUT:=45.0
 const ACTIVE_RELEASE:="active-release.json"
 
 static func ready_directory(folder:String,root:String)->bool:

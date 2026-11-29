@@ -17,6 +17,9 @@ func expect(ok:bool,message:String)->void:
 func run()->void:
 	var sound:=Audio.new()
 	root.add_child(sound)
+	var baked:=Audio.CueBank.load_cues(Audio.startup_cue_keys(),Audio.RATE)
+	expect(baked.size()==Audio.startup_cue_keys().size(),"The shipped sound bank includes every startup cue")
+	expect(sound.cart_roll.stream==baked.get("cart_roll") and sound.sounds.get("action")==baked.get("action"),"Startup uses the baked streams")
 	var cues:=Audio.HAND_CUES.duplicate()
 	cues.append_array(Audio.PORTER_CUES)
 	cues.append(Audio.JOURNAL_PAGE)

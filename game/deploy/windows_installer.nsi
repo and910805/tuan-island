@@ -22,6 +22,18 @@ InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "TradChinese"
 
+Function .onInit
+  IfSilent done
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File /oname=windows_setup_update.ps1 "${__FILEDIR__}\windows_setup_update.ps1"
+  File /oname=update-release-public.pem "${__FILEDIR__}\..\update-release-public.pem"
+  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "$PLUGINSDIR\windows_setup_update.ps1" -CurrentVersion "${APP_VERSION}" -PublicKey "$PLUGINSDIR\update-release-public.pem"' $0
+  StrCmp $0 "42" 0 done
+  Quit
+done:
+FunctionEnd
+
 Section "Game"
   SetShellVarContext current
   SetOutPath "$INSTDIR"

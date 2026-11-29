@@ -147,13 +147,21 @@ python work/access/network_identity_docker_restart_050.py --directory --relocate
 
 ## Windows 安裝包
 
+如有修改 `SoftAudio` 的合成規則或啟動時使用的音效，匯出前請用相同引擎版本重新生成音效庫。產生程式會重新讀取音效庫並逐項比較波形及播放格式。
+
+```powershell
+& $godot --headless --path game --script res://assets/audio/source/bake_soft_cues.gd
+```
+
 以 Godot 的 `Windows Desktop` 發行設定匯出 `TuanIsland.exe`。在同一目錄保留匯出時產生的 `island_world_lock.dll`。用 NSIS 3.11 編譯安裝包時，指定匯出目錄、Godot 授權檔所在目錄，以及 `game/release.json` 裡的版本。
 
 ```powershell
-& $makensis /INPUTCHARSET UTF8 "/DINPUT_DIR=$exportDir" "/DENGINE_DIR=$engineDir" "/DOUTPUT_FILE=$installerPath" "/DAPP_VERSION=$version" game/deploy/windows_installer.nsi
+& $makensis /INPUTCHARSET UTF8 "/DINPUT_DIR=$exportDir" "/DENGINE_DIR=$engineDir" "/DOUTPUT_FILE=$installerPath" "/DAPP_VERSION=$version" (Resolve-Path game/deploy/windows_installer.nsi)
 ```
 
 以上目錄及輸出檔請使用絕對路徑。安裝預設放在目前使用者的 `%LOCALAPPDATA%\TuanIsland`，並建立開始功能表捷徑和 Windows 的解除安裝項目。解除安裝移除安裝包內的遊戲檔案及捷徑，保留遊戲存檔與下載的更新版本。
+
+安裝包開啟時會以內建公鑰驗證 GitHub 更新清單，將清單版本與此安裝包的 `APP_VERSION` 比較。開發版請傳入 `0.50-dev r28` 這類包含 build 的字串。同版、較舊版、無網路或驗簽失敗時，進入內附的安裝流程。發現新版時，玩家可選擇下載並啟動新版安裝程式，或繼續使用手上的安裝檔。舊格式清單沒有新版安裝檔的雜湊，會提供 GitHub 發行頁。NSIS 靜默安裝保持使用指定的本機安裝檔。
 
 ## Windows 版本清單
 
@@ -166,6 +174,8 @@ r21及更早公開包沒有配置這個公鑰與來源，需先手動安裝一�
 ```powershell
 python game/deploy/build_update_manifest.py --archive <Windows-ZIP> --release game/release.json --minimum-version <最低支援版本> --download-url <HTTPS下載頁> --archive-url <HTTPS壓縮檔網址> --signing-key <私鑰PEM路徑> --output update-manifest.json
 ```
+
+要讓舊安裝檔直接下載新版，在上述指令加上 `--installer <Windows-EXE>` 和 `--installer-url <GitHub 安裝檔直接網址>`。檔名須為 `TuanIslandSetup-<version>-r<build>.exe`，網址須是本專案相同版本的 GitHub Release 資產。先上傳並核對安裝檔，再發布簽章清單。安裝入口只在下載的大小和 SHA-256 與清單一致時啟動新版，玩家仍會看到安裝程式。
 
 使用 `work/package_game.py` 打包時，設定 `TUAN_UPDATE_MINIMUM_VERSION`、`TUAN_UPDATE_DOWNLOAD_URL`、`TUAN_UPDATE_ARCHIVE_URL` 及 `TUAN_UPDATE_SIGNING_KEY` 可一併產生簽章清單。簽署環境需要 Python 的 `cryptography`。私鑰存放在發行專案之外。Windows 匯出前，把對應的公鑰存成 `game/update-release-public.pem`，並設定 `application/config/update_manifest_url` 指向正式 HTTPS 清單。遊戲驗證清單後才顯示版本及下載頁。玩家從下載頁取得 ZIP 後，可在更新提示選「驗證下載的 ZIP」，核對簽章清單中的大小和 SHA-256。
 
