@@ -1023,6 +1023,7 @@ func open_page(label:String)->void:
 	if is_instance_valid(app.modal):app._close_modal()
 	await settle()
 	await stand(NEAR0,EAST)
+	check(focus()==Art.POINT,"The world prompt selects the cart from the loading approach (%s %s)"%[label,tag])
 	await interact(label)
 	check(UI.is_open(app) and layout_name()=="ore_route","Interact at the empty cart opens the page (%s %s): %s"%[label,tag,layout_name()])
 
@@ -1052,6 +1053,12 @@ func page_first()->void:
 ## Second delivery entirely through the page button, up to the daily limit.
 func page_daily()->void:
 	var purse:=coins()
+	var venue:=World.MINE_LANTERN_VENUE
+	var board_approach:=Vector2(venue.CELLS.board)+Vector2(0.5,1.5)
+	await stand(board_approach,EAST)
+	check(w.can_stand(board_approach) and focus()==venue.PREFIX+"board","The newly unlocked lantern board keeps a distinct approach (%s)"%tag)
+	await interact("lantern board after first delivery")
+	check(layout_name()=="mine_lantern_night","The board still opens the lantern event (%s)"%tag)
 	await open_page("second")
 	page_state("idle again",0,1,1,"")
 	await press("OrAction")

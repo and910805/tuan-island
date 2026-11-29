@@ -92,6 +92,12 @@ func run()->void:
 	assert(app.session.snapshot.gather_drops.is_empty())
 	assert(app.view.tool_feedback.pickups.values().any(func(event):return event.get("collected",false)))
 	await capture("stone-pickup")
+	var cue_deadline:=Time.get_ticks_msec()+500
+	while app.sound.cue_kind!="gather_pickup" and Time.get_ticks_msec()<cue_deadline:
+		await process_frame
+	assert(app.sound.cue_kind=="gather_pickup" and app.sound.player.stream==app.sound.sounds.gather_pickup)
+	assert(app.sound.sounds.gather_pickup.data!=app.sound.sounds.reward.data)
+	print("GATHER_PICKUP_AUDIO_PASS dedicated_material_sound=true")
 	await create_timer(0.35).timeout
 	assert(int(person.inventory.stone)==before+5)
 	assert(reloaded.load_world(path) and reloaded.region_snapshot("home").gather_drops.is_empty())

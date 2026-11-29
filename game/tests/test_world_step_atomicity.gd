@@ -130,12 +130,12 @@ func run() -> void:
 	expect(act(w,"deposit",chest_cell,"wood").ok,"deposit wood in the chest")
 	# The deposit "uses" the chest and closes its undo record; a later wall
 	# becomes the actor's live last construction.
-	var wall_ok:=false
+	var wall_cell:=Vector2i(-1,-1)
 	for c in [Vector2i(34,36),Vector2i(35,36),Vector2i(34,35),Vector2i(35,37),Vector2i(36,37),Vector2i(40,36)]:
 		if c!=chest_cell and act(w,"build",c,"wall").ok:
-			wall_ok=true
+			wall_cell=c
 			break
-	expect(wall_ok,"build a wall (live undo entry)")
+	expect(wall_cell.x>=0,"build a wall (live undo entry)")
 	var entry:Dictionary=w.state.construction.last.get(A,{})
 	expect(entry.get("status","")=="live","undo entry is live")
 	seed_static_geometry(w.state,Vector2i(35,34))
@@ -238,6 +238,9 @@ func run() -> void:
 
 	# --- 6. save-failure rollback still works
 	expect(act(w,"water",CROP).ok,"water again")
+	var removed:=act(w,"remove",wall_cell)
+	expect(removed.ok and w.state.construction.last[A].status=="live","Remove the wall to create a second live undo entry: "+str(removed.message))
+	utc_now+=3600.0*24.0
 	w.state.salt_pan.pans[2]=due_pan(w) # FIXTURE: the tick has a salt change to save
 	var s3:Dictionary=w.state.duplicate(true)
 	w.save_path=dir.path_join("missing").path_join("x").path_join("world.json")
@@ -245,9 +248,11 @@ func run() -> void:
 	probe("save_fail.returned",r)
 	probe("save_fail.step_error",w.get("step_error"))
 	expect(r==false and w.state==s3 and w._region==Regions.HOME,"save failure rolls back the tick")
+	expect(w.state.construction.last[A].status=="live" and not w.state.construction.last[A].watch.is_empty(),"Failed save restores the live undo header and dependencies")
 	expect(w.get("step_error")=="save_failed","save failure is distinguishable from a salt rejection")
 	w.save_path=path
 	expect(w.step(30.0,true) and w.state.salt_pan.pans[2].s=="salt","tick works again after the save path is fixed")
+	expect(w.state.construction.last[A].status=="expired","Successful retry expires the restored undo entry")
 	expect(World.new().load_world(path),"final save reloads")
 	finish()
 

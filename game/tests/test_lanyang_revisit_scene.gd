@@ -453,6 +453,8 @@ func home_flow()->void:
 	if not w.state.players.has(OTHER):w.add_player(OTHER,"鄰居阿岸")  # PRESET
 	write_network()
 	await stand(VIEW_SPOT)
+	var arrival:=app.hud.get_node_or_null("TravelArrival") as Control
+	check(arrival!=null and arrival.is_visible_in_tree(),"Return receipt is visible while the gates are inspected (%s)"%tag)
 	var gates:Image=await shot("home_gates")
 	save_crop(gates,TANK,"home_gates_crop")
 	for c:Vector2i in [G_A,G_B,G_C]:

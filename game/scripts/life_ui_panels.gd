@@ -496,7 +496,7 @@ func catalog_shell(app, parent: VBoxContainer, labels: Array, tab_icons: Array =
 	if outer != null:
 		var fit := func():
 			if not is_instance_valid(scroll):return
-			var reserve := float(bar.size.y) + 28.0
+			var reserve := (float(bar.size.y) if bar.visible else 0.0) + 28.0
 			for child in parent.get_children():
 				if child != bar and child != body and child is Control and child.visible:
 					# A just-shown child may not be sorted yet; trust its minimum then.
@@ -602,11 +602,35 @@ func seed_menu(app) -> void:
 	var seed_action:="seed_area" if app.selected=="seed_area" else "seed"
 	var content := begin(app, "選擇種子")
 	var catalog := catalog_shell(app, content, ["種子與樹苗"])
+	catalog.bar.hide()
+	catalog.icon.custom_minimum_size = Vector2(64, 64)
 	app.modal.set_meta("shop_catalog", true)
-	for kind in World.CROPS.keys() + ["sapling"]:
+	app.modal.set_meta("seed_catalog", true)
+	var counts := {}
+	for kind: String in World.CROPS.keys() + ["sapling"]:
 		var id: String = kind if kind == "sapling" else kind + "_seed"
-		add_entry(app, catalog, 0, kind, World.NAMES[id], item_icon(id))
+		var slot := add_entry(app, catalog, 0, kind, World.NAMES[id], item_icon(id))
+		slot.name = "SeedSlot_" + kind
+		var count: Label = app.label("", 15)
+		count.name = "SeedStock"
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		count.add_theme_color_override("font_color", Color("fff5d5"))
+		count.add_theme_color_override("font_outline_color", Color("4c3828"))
+		count.add_theme_constant_override("outline_size", 4)
+		slot.add_child(count)
+		count.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		count.offset_left = -64
+		count.offset_right = -9
+		count.offset_top = 51
+		count.offset_bottom = 78
+		counts[id] = count
 	var choose: Button = app.button("選擇種子", func():
+		var id: String = "sapling" if catalog.selected == "sapling" else catalog.selected + "_seed"
+		var person: Dictionary = app.session.snapshot.get("players", {}).get(app.session.own_id, {})
+		if int(person.get("inventory", {}).get(id, 0)) <= 0:
+			refresh(app)
+			return
 		if catalog.selected == "sapling":
 			app._select_tool("plant_tree")
 		else:
@@ -616,21 +640,51 @@ func seed_menu(app) -> void:
 	)
 	choose.name="SeedConfirm"
 	catalog.details.add_child(choose)
+	catalog.details.move_child(choose, 2)
+	var footer: Label = app.modal_feedback
 	updates.append(func(person):
+		if is_instance_valid(footer):
+			footer.text = "A 選取 · X 移到確認 · B 返回" if app.controller_navigation else "Esc 回到島上"
 		var tree: bool = catalog.selected == "sapling"
 		var id: String = "sapling" if tree else catalog.selected + "_seed"
-		var held: int = person.get("inventory", {}).get(id, 0)
+		var inventory: Dictionary = person.get("inventory", {})
+		var held: int = inventory.get(id, 0)
+		for item: String in counts:
+			var amount := int(inventory.get(item, 0))
+			var badge: Label = counts[item]
+			badge.text = "999+" if amount > 999 else str(amount)
+			badge.modulate = Color("d6c7b6") if amount == 0 else Color.WHITE
 		var timing := "種在空地，三分鐘長成，不需澆水。" if tree else "先鋤地、播種與澆水，約 %d 秒成熟。" % World.CROPS[catalog.selected].time
 		if not tree:
 			timing += "\n"+crop_season_hint(catalog.selected)
 		catalog.title.text = World.NAMES[id]
 		catalog.icon.texture = item_icon(id)
 		catalog.description.text = "持有 %d\n%s" % [held, timing]
-		choose.text = "選擇樹苗  %s"%app.binding_label("plant_tree") if tree else "選擇種子"
+		var selected_slot: Button = catalog.entries[0][catalog.selected]
+		choose.focus_neighbor_left = choose.get_path_to(selected_slot)
+		if held <= 0 and choose.has_focus():
+			selected_slot.grab_focus()
+		choose.disabled = held <= 0
+		if choose.disabled:
+			choose.text = "背包沒有樹苗" if tree else "背包沒有這種種子"
+		else:
+			choose.text = "選擇樹苗  %s"%app.binding_label("plant_tree") if tree else "選擇種子"
 	)
 	var tutorial:=World.CHAPTER_ONE.first_crop_step(app.session.snapshot,app.session.own_id)
 	var initial:String=tutorial.get("seed",app.crop) if tutorial.get("id")=="sow" else app.crop
 	select_entry(app, catalog, 0, initial)
+	if app.controller_navigation:
+		var selected_slot: Button = catalog.entries[0][initial]
+		selected_slot.grab_focus.call_deferred()
+
+func focus_seed_confirm(app) -> bool:
+	if not is_instance_valid(app.modal) or not app.modal.has_meta("seed_catalog"):return false
+	var choose := app.modal.find_child("SeedConfirm",true,false) as Button
+	if choose!=null and choose.is_visible_in_tree() and not choose.disabled:
+		choose.grab_focus()
+		var scroll := app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+		if scroll!=null:scroll.ensure_control_visible(choose)
+	return true
 
 func cook(app, cell: Vector2i) -> void:
 	# The queue workbench owns its own refresh (main._state_changed), so drop

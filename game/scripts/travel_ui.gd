@@ -579,6 +579,27 @@ static func covers_arrival_notice(app,message:String)->bool:
 	var ribbon:=app.hud.get_node_or_null("TravelArrival") as Control
 	return is_instance_valid(ribbon) and ribbon.is_visible_in_tree() and not ribbon.is_queued_for_deletion() and ribbon.get_meta("arrival_notice","")==message
 
+static func layout_arrival(app,bounds:Vector2)->void:
+	var ribbon:=app.hud.get_node_or_null("TravelArrival") as Control
+	if ribbon==null or ribbon.is_queued_for_deletion():return
+	var left:=24.0
+	var right:=bounds.x-24.0
+	var top:=140.0
+	if app.village_art_preview:
+		var location:=app.hud.get_node_or_null("LocationBadge") as Control
+		var calendar:=app.preview_top as Control
+		var left_edge:=location.get_rect().end.x+12.0 if location and location.visible else left
+		var right_edge:=calendar.position.x-12.0 if calendar and calendar.visible else right
+		top=18.0
+		if right_edge-left_edge>=300.0:
+			left=left_edge
+			right=right_edge
+		else:
+			if location and location.visible:top=maxf(top,location.get_rect().end.y+10.0)
+			if calendar and calendar.visible:top=maxf(top,calendar.get_rect().end.y+10.0)
+	ribbon.size=Vector2(minf(480.0,right-left),80.0)
+	ribbon.position=Vector2(floorf((left+right-ribbon.size.x)*0.5),top)
+
 static func arrived(app,origin:String,destination:String)->void:
 	if (origin not in Transit.ROUTE and origin!="lanyang") or (destination not in Transit.ROUTE and destination!="lanyang"):return
 	var previous=app.hud.get_node_or_null("TravelArrival")
@@ -592,7 +613,11 @@ static func arrived(app,origin:String,destination:String)->void:
 	var mode:=str(app.get_meta("travel_mode","接駁"))
 	var sprite:=Shell.picture(arrival_art(mode),80);sprite.custom_minimum_size=Vector2.ZERO;sprite.size=Vector2(80,60);sprite.position=Vector2(16,0);art_space.add_child(sprite)
 	sprite.name="ArrivalArt"
-	var title:Label=app.label("%s → %s"%[Shell.region_display_name(origin),Shell.region_display_name(destination)],16);title.custom_minimum_size.x=300;title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;title.size_flags_vertical=Control.SIZE_SHRINK_CENTER;row.add_child(title)
+	var title:Label=app.label("%s → %s"%[Shell.region_display_name(origin),Shell.region_display_name(destination)],16)
+	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	row.add_child(title)
 	var skip:Button=app.button("略過",func():ribbon.queue_free());skip.custom_minimum_size=Vector2(48,32);skip.size_flags_vertical=Control.SIZE_SHRINK_CENTER;skip.add_theme_font_size_override("font_size",13);row.add_child(skip)
 	skip.tooltip_text="Esc／手把 B"
 	app.hud.add_child(ribbon)
@@ -601,7 +626,7 @@ static func arrived(app,origin:String,destination:String)->void:
 		app.toast_time=0.0
 		app.toast.hide()
 	var bounds:Vector2=app.get_viewport().get_visible_rect().size
-	ribbon.size=Vector2(minf(520,bounds.x-48),80);ribbon.position=Vector2((bounds.x-ribbon.size.x)/2,140)
+	layout_arrival(app,bounds)
 	var lifetime:=ribbon.create_tween()
 	if app.sound and not app.sound.reduced_motion:
 		sprite.position.x=-20

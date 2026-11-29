@@ -1159,13 +1159,13 @@ static func forest_mushroom_tree(snapshot: Dictionary, at: Vector2) -> Vector2i:
 			limit=distance
 	return nearest
 
-func island_news_project_mask() -> int:
+func island_news_project_mask(projects:int=-1) -> int:
 	var mine:Dictionary=state.get("mine_depths",{})
 	var local:=int(MINES.hoist_ready(mine)) \
 		| (int(int(mine.get("unlocked",1))>=MINES.MAX_DEPTH)<<1) \
 		| (int(state.get(WARM_SPRINGS.BATH_KEY,false))<<2) \
 		| (int(TEA_REVISIT.house_open(state))<<3)
-	return island_project_mask() | (local<<ISLAND_NOTES.PROJECTS.size())
+	return (island_project_mask() if projects<0 else projects) | (local<<ISLAND_NOTES.PROJECTS.size())
 
 ## Chapter 21 public road project: derived from current ground, never saved. {"ready":false} until unlocked.
 func road_project_view() -> Dictionary:
@@ -1367,6 +1367,25 @@ func _step_checkpoint() -> Dictionary:
 	# when recording a transfer. A synchronous tick can retain the old arrays
 	# while deep-copying the objects, inventories and other mutable state.
 	var source:=state.duplicate()
+	# The tick can append or evict journal rows. It never edits an existing row.
+	var ledger:Variant=source.get(TRANSACTION_LEDGER.STATE_KEY)
+	var checkpoint_ledger:Dictionary={}
+	if ledger is Dictionary and ledger.get("entries") is Array and ledger.get("rejected") is Array:
+		checkpoint_ledger=ledger.duplicate()
+		checkpoint_ledger.entries=ledger.entries.duplicate()
+		checkpoint_ledger.rejected=ledger.rejected.duplicate()
+		source[TRANSACTION_LEDGER.STATE_KEY]=null
+	# The undo observer edits entry headers and replaces record and watch on close.
+	# Their existing contents only need to be retained for a failed tick.
+	var history:Variant=source.get("construction")
+	var checkpoint_history:Dictionary={}
+	if history is Dictionary and history.get("last") is Dictionary:
+		checkpoint_history=history.duplicate()
+		var last:Dictionary=history.last.duplicate()
+		for token in last:
+			if last[token] is Dictionary:last[token]=last[token].duplicate()
+		checkpoint_history.last=last
+		source.construction=null
 	# Action receipts are only updated by act() and blueprint commits, outside
 	# this synchronous tick. Keep them out of the rollback copy's deep traversal.
 	source.players=state.players.duplicate()
@@ -1404,6 +1423,8 @@ func _step_checkpoint() -> Dictionary:
 			for field:String in held:layer[field]={}
 	source.regions=regions
 	var checkpoint:=source.duplicate(true)
+	if not checkpoint_ledger.is_empty():checkpoint[TRANSACTION_LEDGER.STATE_KEY]=checkpoint_ledger
+	if not checkpoint_history.is_empty():checkpoint.construction=checkpoint_history
 	for region:String in shared_layers:
 		var target:Dictionary=checkpoint if region==REGIONS.HOME else checkpoint.regions[region]
 		for field:String in shared_layers[region]:target[field]=shared_layers[region][field]

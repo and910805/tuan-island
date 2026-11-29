@@ -11,6 +11,25 @@ from build_update_manifest import installer_metadata
 
 @unittest.skipUnless(os.name == "nt", "Windows PowerShell 5.1 required")
 class WindowsSetupUpdateTest(unittest.TestCase):
+    def test_setup_can_continue_when_github_cannot_be_reached(self):
+        script = """
+        [Net.WebRequest]::DefaultWebProxy = [Net.WebProxy]::new('http://127.0.0.1:1')
+        & $env:SETUP_UPDATE_SCRIPT -CurrentVersion '0.50-dev r28' -PublicKey $env:SETUP_UPDATE_KEY
+        if ($LASTEXITCODE -ne 0) { throw 'Normal setup must continue after a connection failure.' }
+        & $env:SETUP_UPDATE_SCRIPT -CurrentVersion '0.50-dev r28' -PublicKey $env:SETUP_UPDATE_KEY -CheckOnly 2>$null
+        if ($LASTEXITCODE -ne 1) { throw 'CheckOnly did not report the simulated connection failure.' }
+        exit 0
+        """
+        helper = Path(__file__).with_name("windows_setup_update.ps1").resolve()
+        run = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned",
+             "-EncodedCommand", base64.b64encode(script.encode("utf-16-le")).decode("ascii")],
+            capture_output=True, text=True, timeout=25,
+            env=os.environ | {"SETUP_UPDATE_SCRIPT": str(helper),
+                              "SETUP_UPDATE_KEY": str(helper.parent.parent / "update-release-public.pem")},
+        )
+        self.assertEqual(run.returncode, 0, run.stderr or run.stdout)
+
     def test_installer_requires_a_newer_authenticated_release(self):
         from cryptography.hazmat.primitives import hashes, serialization
         from cryptography.hazmat.primitives.asymmetric import padding, rsa

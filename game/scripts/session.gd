@@ -2401,7 +2401,8 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 	data.festival_story=_shared("festival_story",func():return world.festival_story_view())
 	data.ferry_story_recap=World.ISLAND_STORY_RECAP.build(data,world.state.players[route_actor].get("ferry_recap_seen",World.ISLAND_STORY_RECAP.NO_MARKER))
 	var resident:Dictionary=world.state.players[route_actor]
-	data.island_news={"completed":int(_shared("island_news_mask",func():return world.island_news_project_mask())),"seen":int(resident.get("news_seen",0)),
+	var projects:=int(data.festival_story.projects)
+	data.island_news={"completed":int(_shared("island_news_mask",world.island_news_project_mask.bind(projects))),"seen":int(resident.get("news_seen",0)),
 		"notes_unread":World.ISLAND_NOTES.unread(world.state,resident),"note_revision":int(_shared("island_note_revision",func():return World.ISLAND_NOTES.revision(world.state))),
 		"returning":returning_peers.get(id,false)}
 	data.erase("island_note_revision")

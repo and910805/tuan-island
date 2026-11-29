@@ -17,6 +17,7 @@ extends RefCounted
 ## 純函式：region_of / person_of / near / away_text / action_reason / action_caption / count_text /
 ##  chip_text。
 const Route=preload("res://scripts/ore_route.gd")
+const LanternVenue=preload("res://scripts/mine_lantern_venue.gd")
 const StoryCart=preload("res://scripts/bobo_empty_cart.gd")
 const Art=preload("res://scripts/ore_route_art.gd")
 const Pixel=preload("res://scripts/inventory_pixel_theme.gd")
@@ -80,6 +81,11 @@ static func cart_name(s:Dictionary) -> String:
 
 ## Route.preferred_interaction for whichever cart is at the cart point.
 static func preferred_interaction(s:Dictionary,position:Vector2,closest:String,points:Dictionary) -> String:
+	if closest==LanternVenue.PREFIX+"board":
+		var board:Vector2=points[closest]
+		var cart:=Vector2(cart_point_cell(s))+Vector2(0.5,0.5)
+		var cart_distance:=position.distance_squared_to(cart)
+		if cart_distance<=Route.REACH*Route.REACH and cart_distance<=position.distance_squared_to(board):return POINT
 	if not story_active(s):return Route.preferred_interaction(s,position,closest,points)
 	if not closest.begins_with("mine:"):return closest
 	var center:=Vector2(cart_point_cell(s))+Vector2(0.5,0.5)

@@ -38,6 +38,21 @@
 
 世界服務設定 `GAME_PUBLIC_ADDRESS=wss://你的網域/island`，身分服務 URL 設成 `https://你的網域`。`/island` 只接受 WebSocket 升級，並保留查詢參數供快照壓縮使用。身分服務以主機程序綁定 loopback 時，Uvicorn 使用 `--trusted-proxy 127.0.0.1`。若身分服務進容器，依實際網路設定信任 Caddy 的確切來源 IP，並讓身分服務的上游埠維持私有。[Caddy 反向代理文件](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 
+### 搬遷既有密碼房
+
+密碼房使用 `GAME_ROOM_KEY`，長度至少 12 字元。將房間密碼放在主機私有的 `island.env`，並讓這份設定檔只包含密碼房所需的項目。容器沿用 `GAME_SAVE_PATH=/data/world.json` 與 `PORT=8080`，把遊戲埠發布到主機的 loopback，讓 Caddy 代理 `/island`。每個世界使用獨立持久卷。
+
+```sh
+docker build -t tuan-island:0.50-dev .
+docker volume create tuan-island-data
+docker run -d --name tuan-island --restart unless-stopped \
+  --env-file island.env -p 127.0.0.1:8080:8080 \
+  --mount source=tuan-island-data,target=/data \
+  tuan-island:0.50-dev
+```
+
+由主機上的 Caddy 使用包內的 `Caddyfile`。SAN 憑證和 DNS 生效後，玩家在「加入朋友的小島」填完整的 `wss://你的網域/island`，獨立的連接埠欄保留預設值，房間密碼由島主私下提供。先用 `python3 check_endpoints.py --world wss://你的網域/island` 確認握手，再驗證錯誤密碼遭拒、兩名原島民能進島，以及正常重啟後能繼續使用原存檔。
+
 ## 騰訊雲切換與驗收
 
 先在騰訊雲為身分與世界服務配置持久儲存及 TLS 網域。每個世界只啟動一個寫入實例。用隔離世界驗證登入、邀請入會、撤銷、WSS 重連、重啟恢復與檔案權限。

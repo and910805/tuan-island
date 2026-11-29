@@ -25,6 +25,15 @@ func click(control:Control)->void:
 	var center:=control.get_global_transform_with_canvas()*(control.size*0.5)
 	await click_at(center)
 
+func tap_pad(index:JoyButton)->void:
+	for down in [true,false]:
+		var button:=InputEventJoypadButton.new()
+		button.button_index=index
+		button.pressed=down
+		root.push_input(button)
+	await process_frame
+	await process_frame
+
 func click_at(center:Vector2)->void:
 	var motion:=InputEventMouseMotion.new()
 	motion.position=center;motion.global_position=center
@@ -92,6 +101,9 @@ func run()->void:
 	await go("home")
 	var home_y:=note.position.y
 	await shot("00-home.png")
+	await tap_pad(JOY_BUTTON_LEFT_STICK)
+	check("home: shortcuts do not show the mine notebook",is_instance_valid(app.modal) and app.modal.find_child("ShortcutMineNote",true,false)==null)
+	await tap_pad(JOY_BUTTON_B)
 
 	# 進礦：預設收起。
 	await go("mine_2")
@@ -104,8 +116,7 @@ func run()->void:
 	var rest:Vector2i=World.MINES.REST
 	person.x=rest.x+0.5;person.y=rest.y+1.5
 	await go("mine_2")
-	app._interact()
-	await process_frame
+	await tap_pad(JOY_BUTTON_A)
 	var loan:=app.modal.find_child("MineBorrowPick",true,false) as Button if is_instance_valid(app.modal) else null
 	check("mine: rest station offers the public pick",loan!=null and not loan.disabled)
 	if loan!=null:
@@ -115,9 +126,17 @@ func run()->void:
 		await process_frame
 		var loan_point:=loan.get_global_transform_with_canvas()*(loan.size*0.5)
 		check("mine: the loan button is covered by the modal world-input guard",not app._world_pointer_allowed(loan_point))
-		await click(loan)
+		check("controller starts on the station's rest action",root.gui_get_focus_owner()!=null and root.gui_get_focus_owner().name=="MineRest")
+		await tap_pad(JOY_BUTTON_DPAD_RIGHT)
+		check("D-pad reaches the public pick loan",root.gui_get_focus_owner()==loan)
+		await create_timer(0.2).timeout
+		await shot("08-mine-controller-loan.png")
+		await tap_pad(JOY_BUTTON_A)
 	check("mine: borrowing through the station grants use of the public pick",person.get("borrowed_mine_pick",false))
-	if is_instance_valid(app.modal):app._close_modal()
+	var post_loan_focus:=root.gui_get_focus_owner()
+	check("after borrowing the controller returns to a usable station action",is_instance_valid(app.modal) and post_loan_focus!=null and post_loan_focus.name=="MineRest")
+	await tap_pad(JOY_BUTTON_B)
+	check("B closes the station",app.modal==null)
 	var ore_cell:Vector2i=World.MINES.NODES[0]
 	person.mine_energy=26
 	person.x=ore_cell.x+0.5;person.y=ore_cell.y+1.5
@@ -145,6 +164,28 @@ func run()->void:
 	check("mine: no shortcut badge, no focus steal",icon.get_node_or_null("KeyBadge")==null and icon.focus_mode==Control.FOCUS_NONE)
 	check("mine: icon blocks world pointer",not app._world_pointer_allowed(icon.get_global_rect().get_center()))
 	check("mine: heading still mine notebook",(note.find_child("TrackerHeading",true,false) as Button).text.begins_with("礦務隨身記"))
+	await tap_pad(JOY_BUTTON_LEFT_STICK)
+	var shortcut:=app.modal.find_child("ShortcutMineNote",true,false) as Button if is_instance_valid(app.modal) else null
+	check("controller shortcuts show the notebook action and icon",shortcut!=null and shortcut.text=="X  展開礦務隨身記" and shortcut.icon!=null)
+	if shortcut!=null:
+		var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+		check("shortcut fits in the visible part of the menu",scroll!=null and scroll.get_global_rect().encloses(shortcut.get_global_rect()))
+	app._update_world_label_obstacles()
+	check("world prompts do not compete with the shortcuts",app.view.hide_interaction_prompt)
+	await create_timer(0.2).timeout
+	await shot("07-mine-controller-shortcut.png")
+	await tap_pad(JOY_BUTTON_X)
+	check("controller X opens the notebook and returns to the world",app.modal==null and note.visible and icon.visible)
+	app._update_world_label_obstacles()
+	check("world prompts return with the notebook",not app.view.hide_interaction_prompt)
+	await tap_pad(JOY_BUTTON_LEFT_STICK)
+	await tap_pad(JOY_BUTTON_B)
+	check("B dismisses the shortcuts and leaves the notebook open",app.modal==null and note.visible)
+	await tap_pad(JOY_BUTTON_LEFT_STICK)
+	var collapse:=app.modal.find_child("ShortcutMineNote",true,false) as Button if is_instance_valid(app.modal) else null
+	check("an open notebook offers the collapse action",collapse!=null and collapse.text=="X  收起礦務隨身記")
+	await tap_pad(JOY_BUTTON_X)
+	check("controller X also collapses the notebook",app.modal==null and not note.visible and icon.visible)
 
 	# 一次點擊展開，二次點擊收起。
 	await click(warning)
@@ -210,16 +251,18 @@ func run()->void:
 	check("no leaked world clicks",probe.unhandled_left==0)
 	person.x=rest.x+0.5;person.y=rest.y+1.5
 	await go("mine_2")
-	app._interact()
-	await process_frame
+	await tap_pad(JOY_BUTTON_A)
 	var water:=app.modal.find_child("MineRest",true,false) as Button if is_instance_valid(app.modal) else null
 	check("the rest station offers water",water!=null and not water.disabled)
 	if water!=null:
 		var rest_scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
 		if rest_scroll!=null:rest_scroll.ensure_control_visible(water)
 		await process_frame
-		await click(water)
-	if is_instance_valid(app.modal):app._close_modal()
+		check("resting uses the focused action",root.gui_get_focus_owner()==water)
+		await tap_pad(JOY_BUTTON_A)
+		var new_water:=app.modal.find_child("MineRest",true,false) as Button if is_instance_valid(app.modal) else null
+		check("stamina refresh keeps focus on the rest action",new_water!=null and root.gui_get_focus_owner()==new_water)
+	await tap_pad(JOY_BUTTON_B)
 	app._refresh_hud()
 	await process_frame
 	check("drinking refills stamina and clears the badge",World.MEAL_BUFF.whole_points(person)==100 and not warning.is_visible_in_tree() and "100／100" in icon.tooltip_text)

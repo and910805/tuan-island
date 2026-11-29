@@ -98,8 +98,9 @@ static func make_menu(app) -> void:
 	app.key_input=field("","至少四個字")
 	app.key_input.secret=true
 	room.add_child(app.key_input)
-	room.add_child(app.label("連接埠",15))
-	app.port_input=field("28417","連接埠")
+	room.add_child(app.label("區網連接埠",15))
+	app.port_input=field("28417","區網連接埠")
+	app.port_input.tooltip_text="開啟區域網路房間，或用 IP 加入朋友時使用。"
 	room.add_child(app.port_input)
 	room.add_child(app.button("開啟區域網路房間",func():app._host(true)))
 	room.add_child(app.button("開啟冒險房間",func():app._host(true,"adventure")))

@@ -125,6 +125,8 @@ func run()->void:
 		check(app.hud.get_node_or_null("TravelArrival")!=null,"Confirmed arrival shows brief transport feedback")
 		var ribbon:Control=app.hud.get_node("TravelArrival")
 		check(ribbon.size.y<=120 and root.get_visible_rect().encloses(ribbon.get_global_rect()),"Arrival ribbon stays compact and inside viewport")
+		var ribbon_rect:=ribbon.get_global_rect()
+		check(ribbon_rect.position.y<40 and not ribbon_rect.intersects((app.hud.get_node("LocationBadge") as Control).get_global_rect()) and not ribbon_rect.intersects(app.preview_top.get_global_rect()),"Arrival stays at the top between the location and calendar")
 		check(not app.toast.visible and is_zero_approx(app.toast_time),"The route ribbon replaces the success toast received before the snapshot")
 		app.session.receive_notice(World.REGIONS.arrival_notice("toucheng"),true)
 		check(not app.toast.visible and is_zero_approx(app.toast_time),"A matching success toast received after the snapshot also stays hidden")

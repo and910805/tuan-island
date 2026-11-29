@@ -58,7 +58,9 @@ static func read_progress(snapshot:Variant)->Dictionary:
 		"lights":int(view.get("lights",0)) if (view.get("lights") is int or view.get("lights") is float) else -1}
 
 static func marker(snapshot:Variant)->int:
-	var p:=read_progress(snapshot)
+	return _progress_marker(read_progress(snapshot))
+
+static func _progress_marker(p:Dictionary)->int:
 	return int(p.dock_stage)|(BIT_OPENED if p.festival_opened else 0)|(BIT_BAMBOO if p.bamboo_route else 0)
 
 ## Builds the recap. `seen_marker` is the value of marker() the player last
@@ -90,7 +92,7 @@ static func build(snapshot:Variant,seen_marker:Variant=NO_MARKER)->Dictionary:
 	for e in entries:
 		if e.new:fresh.append(str(e.title))
 	var headline:="你不在的時候：%s。"%"、".join(fresh) if not fresh.is_empty() else "渡口這邊沒有新的變化。"
-	return {"marker":marker(snapshot),"has_news":not fresh.is_empty(),"headline":headline,
+	return {"marker":_progress_marker(p),"has_news":not fresh.is_empty(),"headline":headline,
 		"entries":entries,"next_step":_next_step(p),"can_replay":bool(p.festival_opened)}
 
 static func _entry(id:String,title:String,body:String,is_new:bool)->Dictionary:

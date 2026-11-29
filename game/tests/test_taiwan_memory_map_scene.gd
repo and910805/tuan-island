@@ -72,7 +72,7 @@ func visit_map(label:String) -> void:
 		var id:="TaiwanMemoryPin_"+place
 		fits(id)
 		var pin:=btn(id)
-		if pin==null:return
+		if pin==null:continue
 		check(pin.focus_mode==Control.FOCUS_ALL,"Map pin is keyboard focusable: "+place)
 		var box:=pin.get_global_rect()
 		check(not markers.any(func(other:Rect2):return other.intersects(box)),"Separate hit area for "+place)
@@ -113,6 +113,22 @@ func visit_map(label:String) -> void:
 	check(app.modal.get_meta("history_index_place","")=="donggang" and btn("HistoryIndexOpen_"+Index.DONGGANG_FACT_ID)!=null,"Collected memory opens in the filtered index")
 	if not await tap("HistoryIndexBack"):return
 	check(app.modal.get_meta("taiwan_memory_place","")=="donggang","Returning retains the southern pin too")
+	check(root.gui_get_focus_owner()==btn("TaiwanMemoryPin_donggang"),"Returning restores focus to the selected port")
+	await joy(JOY_BUTTON_DPAD_DOWN)
+	check(root.gui_get_focus_owner()==btn("TaiwanMemoryPin_haikou"),"D-pad reaches Haikou from Donggang")
+	await joy(JOY_BUTTON_A)
+	var selected_haikou:bool=is_instance_valid(app.modal) and app.modal.get_meta("taiwan_memory_place","")=="haikou"
+	check(selected_haikou,"A selects Haikou instead of the neighboring port")
+	if not selected_haikou:return
+	await shot("memory-map-haikou-"+label)
+	if not await tap("TaiwanMemoryOpen"):return
+	check(app.modal.get_meta("history_index_place","")=="haikou","Haikou opens its own place index")
+	if not await tap("HistoryIndexOpen_"+Index.HAIKOU_STORY_ID):return
+	fits("HaikouWindStoryArt")
+	await shot("memory-haikou-story-"+label)
+	if not await tap("HaikouWindStoryBack"):return
+	if not await tap("HistoryIndexBack"):return
+	check(app.modal.get_meta("taiwan_memory_place","")=="haikou","Returning from the story retains the Haikou pin")
 	if not await tea_story("maokong",label):return
 	if not await tea_story("yingge",label):return
 	if not await tap("TaiwanMemoryBack"):return
@@ -144,7 +160,7 @@ func run() -> void:
 	token=app.session.peers[1]
 	actor=world.state.players[token]
 	# Use a saved-style tea record and real session projection for cross-region reading.
-	for place:String in ["donggang","maokong","yingge"]:actor.travel_book.visited[place]=true
+	for place:String in ["donggang","maokong","yingge","haikou"]:actor.travel_book.visited[place]=true
 	var tea_record:Dictionary=World.TEA_CERAMICS.FRESH.duplicate(true)
 	tea_record.merge({"intro":true,"potter":true,"potter_story":true,"tea_discussed":true,"reused":true,"trials":{"jar":true,"fiber":false}},true)
 	world.state.tea_ceramics.players[token]=tea_record

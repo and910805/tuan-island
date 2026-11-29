@@ -66,8 +66,46 @@ func join_outdated_room(app:Main) -> void:
 	for suffix in ["",".bak",".tmp",".writer-lock"]:
 		if FileAccess.file_exists(path+suffix):DirAccess.remove_absolute(path+suffix)
 
+func join_with_full_url(app:Main) -> void:
+	app.address_input.text="127.0.0.1"
+	app.port_input.text="443"
+	app._join()
+	check(app.toast.text.contains("連接埠"),"A direct LAN connection still validates its port")
+
+	var listener:=TCPServer.new()
+	if listener.listen(0,"127.0.0.1")!=OK:
+		check(false,"Reserve an isolated port for the full URL")
+		return
+	var port:=listener.get_local_port()
+	listener.stop()
+	var world_root:=Node2D.new()
+	world_root.name=app.name
+	var server:=network_branch("FullUrlServer")
+	server.add_child(world_root)
+	var host:=Session.new()
+	world_root.add_child(host)
+	var path:="user://full-url-room-%d.json"%OS.get_process_id()
+	const ROOM_KEY:="full-url-room-test"
+	var started:=host.host(port,"網址驗收",path,ROOM_KEY,"127.0.0.1",true,"websocket")==OK
+	check(started,"Start an isolated password room for the title menu")
+	if started:
+		app.address_input.text=" ws://127.0.0.1:%d/island "%port
+		app.port_input.clear()
+		app.key_input.text=ROOM_KEY
+		app._join()
+		var deadline:=Time.get_ticks_msec()+5000
+		while not app.playing and Time.get_ticks_msec()<deadline:
+			await process_frame
+		check(app.playing and not app.menu.visible and host.peers.size()==1,"The title joins via the full URL with a blank port field")
+		app.session.shutdown()
+		host.shutdown()
+	server.queue_free()
+	for suffix in ["",".bak",".tmp",".writer-lock"]:
+		if FileAccess.file_exists(path+suffix):DirAccess.remove_absolute(path+suffix)
+
 func run() -> void:
 	var app:=Main.new()
+	app.name="Island"
 	app.village_art_preview=true
 	root.add_child(app)
 	var badge:Label=app.menu.find_child("TitleBuild",true,false)
@@ -251,6 +289,8 @@ func run() -> void:
 	app.island_passport.members[0].public_builder=true
 	app._passport_menu()
 	check(has_button_text(app.modal,"收回渡口公共地塊施工權"),"Manager sees the revoke action after granting access")
+	app._close_modal()
+	await join_with_full_url(app)
 	app.queue_free()
 	await process_frame
 	print("IDENTITY_ENTRY_UI_TEST checks=%d failures=%d" % [checks,failures])

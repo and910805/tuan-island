@@ -833,7 +833,12 @@ static func toggle_forecast_focus(app) -> bool:
 const SHORTCUT_DIRECTIONS:={JOY_BUTTON_DPAD_UP:"ShortcutMap",JOY_BUTTON_DPAD_LEFT:"ShortcutTravel",
 	JOY_BUTTON_DPAD_RIGHT:"ShortcutEmotes",JOY_BUTTON_DPAD_DOWN:"ShortcutSignal"}
 
-static func shortcut_direction(app,index:int) -> bool:
+static func shortcut_input(app,index:int) -> bool:
+	if index==JOY_BUTTON_X:
+		var notebook:=app.modal.find_child("ShortcutMineNote",true,false) as Button
+		if notebook==null or not notebook.is_visible_in_tree():return false
+		notebook.pressed.emit()
+		return true
 	if not SHORTCUT_DIRECTIONS.has(index):return false
 	var choice:=app.modal.find_child(SHORTCUT_DIRECTIONS[index],true,false) as Button
 	if choice!=null:choice.grab_focus()
@@ -857,6 +862,16 @@ static func controller_shortcuts(app) -> void:
 			choice.add_theme_constant_override("icon_max_width",24)
 			choice.custom_minimum_size=Vector2(176,44)
 			row.add_child(choice)
+	if mine_note_active(app):
+		var opened:bool=app.preview_tracker.get_meta("mine_open",false)
+		var notebook:Button=app.button("X  收起礦務隨身記" if opened else "X  展開礦務隨身記",func():
+			app._close_modal()
+			toggle_mine_note(app))
+		notebook.name="ShortcutMineNote"
+		notebook.icon=MINE_NOTE_ART
+		notebook.add_theme_constant_override("icon_max_width",24)
+		notebook.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		body.add_child(notebook)
 	if is_instance_valid(app.modal_feedback):app.modal_feedback.text="十字鍵選擇 · 手把 A 開啟 · B 返回"
 	app._layout_preview.call_deferred()
 

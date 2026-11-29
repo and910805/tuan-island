@@ -117,9 +117,13 @@ func scroll_of(control:Control)->ScrollContainer:
 	return null
 
 func fit(ids:Array,what:String)->void:
+	# The visible controls exist as soon as a page opens. Measure after the
+	# deferred container layout, like the first rendered frame.
+	await process_frame
 	if not check(is_instance_valid(app.modal),what+": modal is open"):return
 	var screen:=root.get_visible_rect()
-	check(screen.encloses(app.modal.get_global_rect()),what+": modal fits the window")
+	var panel_rect:Rect2=app.modal.get_global_rect()
+	check(screen.encloses(panel_rect),"%s: modal fits the window (%s in %s)"%[what,panel_rect,screen])
 	for id:String in ids:
 		var control:=node(id) as Control
 		if not check(control!=null,what+": has "+id):continue
@@ -395,7 +399,8 @@ func legacy_case()->void:
 			await close_modal()
 			continue
 		if origin=="goal":check(node("BondGoalDone")!=null,"Entry sits on the completed goal page")
-		await fit(["BoboRockGuideEntry"],"Entry on "+origin)
+		var controls:=["BoboRockGuideEntry","BondGoalBack"] if origin=="goal" else ["BoboRockGuideEntry"]
+		await fit(controls,"Entry on "+origin)
 		await capture("entry-"+origin)
 		if not await press("BoboRockGuideEntry"):continue
 		if not await wait_until(guide_open,"%s entry opens the guide"%origin):continue

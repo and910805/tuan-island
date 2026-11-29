@@ -8,7 +8,7 @@ const FISHING_CUES:=["fish_cast","fish_bite","fish_catch","fish_release","fish_c
 const FishingFeedback=preload("res://scripts/fishing_feedback.gd")
 const Footsteps=preload("res://scripts/footstep_audio.gd")
 const CueBank=preload("res://scripts/soft_audio_cue_bank.gd")
-const HAND_CUES:=["hoe_soil","seed_drop","water_pour","wood_hit","stone_hit","crop_pick","build_set","build_lift","door_latch","coins_collect"]
+const HAND_CUES:=["hoe_soil","seed_drop","water_pour","wood_hit","stone_hit","crop_pick","gather_pickup","build_set","build_lift","door_latch","coins_collect"]
 const PORTER_CUES:=["porter_greet","porter_steps","porter_crate","porter_gift"]
 const JOURNAL_PAGE:="journal_page"
 const HARVEST_PLAQUE:="harvest_plaque"
@@ -597,6 +597,10 @@ static func make_cue(kind:String) -> AudioStreamWAV:
 				envelope=1.0
 			"coins_collect":
 				wave=note(t,1180.0,0.17)+note(t-0.045,1620.0,0.17)*0.7+note(t-0.11,1370.0,0.21)*0.7
+				envelope=1.0
+			"gather_pickup":
+				var rustle:=burst(t,0.09)*(grain(i>>2)*0.035+grain(i>>5)*0.020)
+				wave=rustle+note(t-0.025,490.0,0.11)*0.48+note(t-0.073,660.0,0.13)*0.42
 				envelope=1.0
 			"step_grass","step_soil","step_wood","step_stone","step_sand":
 				wave=step_wave(kind,t,i)

@@ -11,7 +11,7 @@ const SELECTION:="taiwan_memory_place"
 const MAP_SHIFT:=Vector2(40,18)
 const MAP_SIZE:=Vector2(332,386)
 const PIN_SIZE:=Vector2(72,42)
-const PIN_OFFSETS:={"wangan":Vector2(-10,-38),"maokong":Vector2(-94,31),"yingge":Vector2(-149,-19)}
+const PIN_OFFSETS:={"wangan":Vector2(-10,-38),"maokong":Vector2(-94,31),"yingge":Vector2(-149,-19),"haikou":Vector2(42,6)}
 const INK:=Color("314e40")
 const MUTED:=Color("655641")
 const PINS:={
@@ -22,6 +22,7 @@ const PINS:={
 	"yingge":["鶯歌",TaiwanMap.YINGGE_LONLAT],
 	"beimen":["北門",TaiwanMap.BEIMEN_LONLAT],
 	"donggang":["東港",TaiwanMap.DONGGANG_LONLAT],
+	"haikou":["海口港",TaiwanMap.HAIKOU_LONLAT],
 }
 
 class Chart extends Control:
@@ -108,7 +109,7 @@ static func open(app,return_to:Callable=Callable(),selected:String="") -> void:
 		actions.add_child(back)
 
 	_select(app,selected)
-	if app.controller_navigation:pins[selected].grab_focus.call_deferred()
+	pins[selected].grab_focus.call_deferred()
 
 static func _add_label(app,parent:Control,id:String,extent:int,color:Color) -> void:
 	var label:Label=app.label("",extent)

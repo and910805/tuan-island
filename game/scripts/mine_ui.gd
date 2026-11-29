@@ -225,6 +225,7 @@ static func refresh(app)->void:
 	if not focus_name.is_empty():
 		var replacement:=body.find_child(focus_name,true,false) as Control
 		if replacement is BaseButton and not replacement.disabled:replacement.grab_focus.call_deferred()
+		elif app.controller_navigation:app._focus_controller_menu.call_deferred(body)
 
 ## Q07 「卡住的升降台」: surface entry card section shown once B6 is open and the
 ## hoist is still stuck. Badges mirror MineRequirements (have／need, 32px icons).

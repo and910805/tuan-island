@@ -1164,6 +1164,8 @@ func _make_menu() -> void:
 	connection.add_child(address_input)
 	port_input=LineEdit.new()
 	port_input.text="28417"
+	port_input.placeholder_text="區網連接埠"
+	port_input.tooltip_text="開啟區域網路房間，或用 IP 加入朋友時使用。"
 	port_input.custom_minimum_size.x=90
 	connection.add_child(port_input)
 	key_input=LineEdit.new()
@@ -1329,6 +1331,7 @@ func _layout_preview() -> void:
 	if not village_art_preview or not is_instance_valid(preview_toolbar):return
 	var bounds:=get_viewport().get_visible_rect().size
 	LifeShell.layout_hud(self,bounds)
+	TravelUI.layout_arrival(self,bounds)
 	FestivalLetterUI.layout_hud(self,bounds)
 	WanganUI.layout(self,bounds)
 	if playing:
@@ -1665,7 +1668,8 @@ func _layout_preview() -> void:
 				modal.size=Vector2(minf(700,bounds.x-48),minf(622 if walking else 592,bounds.y-(20 if walking else 48)))
 				modal.position=(bounds-modal.size)/2
 			"controller_shortcuts":
-				modal.size=Vector2(minf(600.0,bounds.x-48.0),minf(334.0,bounds.y-48.0))
+				var height:=398.0 if LifeShell.mine_note_active(self) else 334.0
+				modal.size=Vector2(minf(600.0,bounds.x-48.0),minf(height,bounds.y-48.0))
 				modal.position=((bounds-modal.size)*0.5).floor()
 			"owner_transfer":
 				var confirmation_height:=350.0+240.0*maxf(0.0,font_scale_factor()-1.0)
@@ -1935,12 +1939,22 @@ func _host(lan:bool,mode:="life") -> void:
 	session.host(port,name_input.text,path,key_input.text if lan else "","0.0.0.0" if lan else "127.0.0.1",false,"enet",not lan,mode)
 
 func _join() -> void:
-	var port:=int(port_input.text)
-	if port<1024 or port>65535 or address_input.text.strip_edges().is_empty():_notice("請填有效的位址與連接埠。",false);return
+	var address:=address_input.text.strip_edges()
+	var websocket:=address.begins_with("ws://") or address.begins_with("wss://")
+	if address.is_empty() or (address.contains("://") and not websocket):
+		_notice("請填伺服器 IP 或完整的 wss:// 網址。",false)
+		return
+	var port:=0
+	if not websocket:
+		var port_text:=port_input.text.strip_edges()
+		port=int(port_text)
+		if not port_text.is_valid_int() or port<1024 or port>65535:
+			_notice("區網連接埠請填 1024 到 65535。",false)
+			return
 	local_mode=false
 	_notice("正在連進朋友的小島…",true)
-	blueprint_join_scope=_blueprint_address_scope(address_input.text,port)
-	var err:int=session.join(address_input.text.strip_edges(),port,name_input.text,key_input.text)
+	blueprint_join_scope=_blueprint_address_scope(address,port)
+	var err:int=session.join(address,port,name_input.text,key_input.text)
 	if err!=OK:_notice("無法建立連線，請檢查位址。",false)
 
 func _entered() -> void:
@@ -2421,7 +2435,8 @@ func _notice(message:String,success:bool) -> void:
 	print(("OK " if success else "NOTICE ")+message)
 	if sound and playing:
 		var kind:="notice" if not success else "action"
-		if success and (message.contains("收成") or message.contains("完成") or message.contains("風鈴") or message.contains("獲得") or message.begins_with("撿到 ")):kind="reward"
+		if success and (message.contains("收成") or message.contains("完成") or message.contains("風鈴") or message.contains("獲得")):kind="reward"
+		if success and message.begins_with("撿到 "):kind="gather_pickup"
 		if success and (message.begins_with("叮——紀念鐘") or message.contains("完成了〈不用等風來〉")):kind="memorial_bell"
 		if success and message.begins_with("叮——簷下陶風鈴"):kind="ceramic_chime"
 		if success and message.begins_with("叮——潮紋貝殼"):kind="shell_chime"
@@ -2624,7 +2639,8 @@ func _process(dt:float) -> void:
 func _update_world_label_obstacles() -> void:
 	if not is_instance_valid(view):return
 	var workshop_panel_open:bool=is_instance_valid(modal) and modal.is_visible_in_tree() and str(modal.get_meta("life_modal_layout","")) in ["forestry_device","automation_workbench","processing_queue","industry_device","automation_device","logistics_device","workshop_guide","livestock_card"]
-	view.hide_interaction_prompt=workshop_panel_open or modal is InventoryPanel or modal is ShippingPanel or (is_instance_valid(modal) and modal.get_meta("life_modal_layout","") in ["leaf_mat","acorn_cabinet","tea_snack_shelf","bark_frame","leaf_desk","mushroom_mail","bookcase","bookcase_compact","forest_wardrobe","cedar_bed","bobo_rest_pattern","milu_first_soup","milu_recipe_book","milu_tasting","milu_tasting_folio","milu_supper_plan","milu_supper_book","mianmian_notes","mianmian_journal","chacha_tea_gathering","chacha_handwritten_menu","xinghe_growth_notebook","sheep_comfort_project"]) or SaltUI.suppress_world_prompts(self) or TowerUI.is_open(self) or GateUI.is_open(self)
+	var shortcuts_open:=is_instance_valid(modal) and modal.has_meta("controller_shortcuts")
+	view.hide_interaction_prompt=_seed_catalog_open() or shortcuts_open or workshop_panel_open or modal is InventoryPanel or modal is ShippingPanel or (is_instance_valid(modal) and modal.get_meta("life_modal_layout","") in ["leaf_mat","acorn_cabinet","tea_snack_shelf","bark_frame","leaf_desk","mushroom_mail","bookcase","bookcase_compact","forest_wardrobe","cedar_bed","bobo_rest_pattern","milu_first_soup","milu_recipe_book","milu_tasting","milu_tasting_folio","milu_supper_plan","milu_supper_book","mianmian_notes","mianmian_journal","chacha_tea_gathering","chacha_handwritten_menu","xinghe_growth_notebook","sheep_comfort_project"]) or SaltUI.suppress_world_prompts(self) or TowerUI.is_open(self) or GateUI.is_open(self)
 	var regions:Array[Rect2]=[]
 	if is_instance_valid(hud) and hud.is_visible_in_tree():
 		for child in hud.get_children():
@@ -3201,7 +3217,7 @@ func _input(event:InputEvent) -> void:
 		if DragonBoatUI.handle_gamepad(self,event.button_index):
 			get_viewport().set_input_as_handled()
 			return
-		if is_instance_valid(modal) and modal.has_meta("controller_shortcuts") and LifeShell.shortcut_direction(self,event.button_index):
+		if is_instance_valid(modal) and modal.has_meta("controller_shortcuts") and LifeShell.shortcut_input(self,event.button_index):
 			get_viewport().set_input_as_handled()
 			return
 		if preload("res://scripts/trade_ui.gd").navigate_editor(self,event.button_index):
@@ -3216,7 +3232,8 @@ func _input(event:InputEvent) -> void:
 				return
 		var resident_controls:bool=is_instance_valid(modal) and (modal.get_meta("life_modal_layout","")=="resident_dialogue" or modal.has_meta("resident_gift_picker"))
 		var board_controls:bool=is_instance_valid(modal) and modal.get_meta("life_modal_layout","")=="community_board"
-		if is_instance_valid(modal) and (board_controls or resident_controls or modal.has_meta("trade_view") or modal.has_meta("pocket_guide") or modal.get_meta("life_modal_layout","")=="workshop_guide" or modal.find_child("PauseTrade",true,false)!=null or modal.find_child("SaveComfort",true,false)!=null):
+		var seed_controls:=_seed_catalog_open()
+		if is_instance_valid(modal) and (board_controls or resident_controls or seed_controls or modal.has_meta("trade_view") or modal.has_meta("pocket_guide") or modal.get_meta("life_modal_layout","")=="workshop_guide" or modal.find_child("PauseTrade",true,false)!=null or modal.find_child("SaveComfort",true,false)!=null):
 			if _controller_menu_direction(event.button_index,board_controls):
 				get_viewport().set_input_as_handled()
 				return
@@ -3234,7 +3251,7 @@ func _input(event:InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 			var focused:=get_viewport().gui_get_focus_owner() as BaseButton
-			if focused!=null and modal.is_ancestor_of(focused) and not focused.disabled and (focused is CheckBox or focused is CheckButton or focused.name in ["BuildPlace","SaveComfort","PauseTrade","PauseComfort","PauseHelp"] or (board_controls or resident_controls or modal.has_meta("trade_view")) and focused is Button):
+			if focused!=null and modal.is_ancestor_of(focused) and not focused.disabled and (focused is CheckBox or focused is CheckButton or focused.name in ["BuildPlace","SaveComfort","PauseTrade","PauseComfort","PauseHelp"] or (board_controls or resident_controls or seed_controls or modal.has_meta("trade_view")) and focused is Button):
 				if focused.name=="BuildPlace":controller_aim=true
 				if focused.toggle_mode:focused.button_pressed=not focused.button_pressed
 				focused.pressed.emit()
@@ -3257,6 +3274,9 @@ func _input(event:InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.button_index==JOY_BUTTON_X and preload("res://scripts/processing_queue_ui.gd").focus_primary(self):
+			get_viewport().set_input_as_handled()
+			return
+		if event.button_index==JOY_BUTTON_X and life_panels.focus_seed_confirm(self):
 			get_viewport().set_input_as_handled()
 			return
 		if event.button_index==JOY_BUTTON_X and life_panels.focus_stall_offer(self):
@@ -4003,8 +4023,12 @@ func _in_pottery_workshop()->bool:
 func _on_aru_bench()->bool:
 	return session!=null and not session.own_id.is_empty() and AruRest.seated(session.snapshot,session.own_id)
 
+func _seed_catalog_open()->bool:
+	return is_instance_valid(modal) and modal.has_meta("seed_catalog")
+
 func _tool_hint_visible()->bool:
 	if _in_maokong_tea_room() or _in_pottery_workshop() or _on_aru_bench():return false
+	if _seed_catalog_open():return false
 	if is_instance_valid(modal) and modal.get_meta("life_modal_layout","")==CookingQueueUI.LAYOUT:return false
 	var holding:bool=not session.own_id.is_empty() and World.CHICKEN_CUDDLE.holder(session.snapshot)==session.own_id
 	var blueprint_active:bool=blueprints!=null and playing and modal==null and (_blueprint_mode()!="idle" or blueprints.busy())
