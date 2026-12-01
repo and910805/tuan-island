@@ -1045,9 +1045,11 @@ static func chapter_starter(app,parent:VBoxContainer,cell:Vector2i) -> void:
 		costs.add_child(count)
 		amounts[item]=count
 	line(app,parent,"可換灑水器 ×1、銅水管 ×2、儲水桶 ×1。已有設備也可直接接管。",15)
+	var hint:=line(app,parent,"",15)
+	hint.name="ChapterStarterShortfall"
 	var claim:Button=app.button("交材料換入門設備",func():app.session.perform("chapter_starter",cell))
 	parent.add_child(claim)
-	app.modal.set_meta("chapter_starter_controls",{"cell":cell,"amounts":amounts,"claim":claim})
+	app.modal.set_meta("chapter_starter_controls",{"cell":cell,"amounts":amounts,"claim":claim,"hint":hint})
 	refresh_chapter_starter(app)
 
 static func refresh_chapter_starter(app) -> void:
@@ -1059,8 +1061,13 @@ static func refresh_chapter_starter(app) -> void:
 		controls.amounts[item].text="%d／%d"%[int(held.get(item,0)),World.CHAPTER_ONE.STARTER_COST[item]]
 	var claimed:bool=app.session.snapshot.get("chapter_one",{}).get("starter_claims",{}).get(app.session.own_id,false)
 	var nearby:=not person.is_empty() and Vector2(person.x,person.y).distance_to(Vector2(controls.cell)+Vector2(0.5,0.5))<3.2
+	var missing:=World.CHAPTER_ONE.starter_shortfall(held)
+	var parts:=PackedStringArray()
+	for item:String in missing:parts.append("%s ×%d"%[World.NAMES[item],missing[item]])
+	controls.hint.visible=not claimed and not missing.is_empty()
+	controls.hint.text="還缺"+"、".join(parts)
 	controls.claim.text="已換取入門設備" if claimed else "交材料換入門設備"
-	controls.claim.disabled=claimed or not nearby
+	controls.claim.disabled=claimed or not nearby or not missing.is_empty()
 
 static func skill_book(app) -> void:
 	var rules=preload("res://scripts/island_skill_book.gd")

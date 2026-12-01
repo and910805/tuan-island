@@ -32,6 +32,7 @@ const Salt=World.SALT_PAN
 const SaltRevisitUI=preload("res://scripts/salt_revisit_ui.gd")
 const Tea=World.TEA_CERAMICS
 const TeaGuide=preload("res://scripts/tea_guidance.gd")
+const Travel=preload("res://scripts/travel_ui.gd")
 const TeaArt=preload("res://scripts/tea_ceramics_art.gd")
 const TeaRevisitUI=preload("res://scripts/tea_revisit_ui.gd")
 const FlowerGuide=preload("res://scripts/flower_nursery_ui.gd")
@@ -83,6 +84,17 @@ static func letter_target(s:Dictionary,owner:String) -> Dictionary:
 	if personal.get("id") == "fund_seed":
 		return {"text": "第一件事：" + str(personal.text), "personal": true}
 	var step:Dictionary=World.CHAPTER_ONE.next_step(s)
+	if step.id=="complete" and not s.get("festival",{}).get("active",false):
+		var record:Dictionary=s.get("tea_ceramics",{}).get("own_record",{})
+		if not record.get("intro",false):
+			return {"at":Vector2(Tea.RECEIVER)+Vector2(0.5,0.5),"text":"小栗的介紹信 · 種子攤","plot":false,"personal":false,"tea_route":true}
+		if not record.get("comparison_complete",false):
+			var tea_step:=TeaGuide.next_step(s,owner)
+			if not tea_step.is_empty() and tea_step.region!="home":
+				var route:=Travel.route_toward(s,owner,str(tea_step.region))
+				if not route.is_empty():
+					var station:Dictionary=Transit.points("home")[route.station]
+					return {"at":Vector2(station.cell)+Vector2(0.5,0.5),"text":"茶陶旅程 · 到%s前往%s"%[station.label,Transit.STATIONS[route.selection].name],"plot":false,"personal":false,"tea_route":true,"icon":"map"}
 	var at:=Vector2(step.cell)+Vector2(0.5,0.5)
 	if step.id=="ship":
 		var shipping:Vector2i=World.SHIPPING.cell_for(s)
@@ -805,13 +817,14 @@ func _draw() -> void:
 			draw_string(font,at+Vector2(9,17),"你在這裡",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("8a463e"))
 	if region=="home":
 		var letter:=letter_target(data,own_id)
-		if letter.personal or not data.get("picnic",false):
+		var tea_route:bool=letter.get("tea_route",false)
+		if letter.personal or tea_route or not data.get("picnic",false):
 			if letter.has("at"):
 				var point:=origin+Vector2(letter.at)*SCALE
-				if letter.personal:
+				if letter.personal or tea_route:
 					draw_circle(point,7.0,Color("986742"),false,2.0)
 					draw_circle(point,5.0,Color("fff0ad"),false,2.0)
-				draw_texture_rect(Shell.icon("letter"),Rect2(point-Vector2(12,38 if letter.plot else 30),Vector2(24,24)),false)
+				draw_texture_rect(Shell.icon(str(letter.get("icon","letter"))),Rect2(point-Vector2(12,38 if letter.plot else 30),Vector2(24,24)),false)
 			draw_string(font,origin+Vector2(12,26),str(letter.text),HORIZONTAL_ALIGNMENT_LEFT,530,15,Color("35533f"))
 		draw_string(font,origin+Vector2(12,47),"澎湖・望安 · 風鈴渡口",HORIZONTAL_ALIGNMENT_LEFT,270,15,Color("35533f"))
 		draw_string(font,origin+Vector2(285,47),"潭門港與網垵口地景縮編",HORIZONTAL_ALIGNMENT_RIGHT,255,14,Color("5d543b"))

@@ -40,13 +40,25 @@ func settle(frames: int = 5) -> void:
 	for i in frames:
 		await process_frame
 
-func shot(name: String) -> void:
-	if shots_dir.is_empty():
+func shot(name: String, focus: Control = null) -> void:
+	if shots_dir.is_empty() and focus == null:
 		return
 	await RenderingServer.frame_post_draw
 	var image := root.get_viewport().get_texture().get_image()
-	DirAccess.make_dir_recursive_absolute(shots_dir)
-	image.save_png("%s/%s.png" % [shots_dir, name])
+	if not shots_dir.is_empty():
+		DirAccess.make_dir_recursive_absolute(shots_dir)
+		expect(image.save_png("%s/%s.png" % [shots_dir, name]) == OK, "Capture " + name)
+	if focus == null:return
+	var rect := focus.get_global_rect()
+	var y := floori(rect.get_center().y)
+	var ink := 0
+	var cream := 0
+	for x in range(roundi(rect.position.x), roundi(rect.position.x) + 5):
+		if x < 0 or x >= image.get_width() or y < 0 or y >= image.get_height():continue
+		var pixel := image.get_pixel(x, y).to_html(false)
+		if pixel == "263627":ink += 1
+		if pixel == "fff3bf":cream += 1
+	expect(ink >= 2 and cream >= 2, "%s: both focus strokes render at the left edge (%d dark, %d light)" % [name, ink, cream])
 
 func focus_ok(app, tag: String) -> Control:
 	var focus := root.gui_get_focus_owner() as Control
@@ -100,11 +112,30 @@ func run() -> void:
 		expect(app.modal != null, "%s: modal opened" % tag)
 		if app.modal == null:
 			continue
+		await create_timer(0.3).timeout
 		await shot("%s-1-before" % tag)
 		await tap(JOY_BUTTON_DPAD_DOWN)
 		await settle()
 		var first := await focus_ok(app, tag + " first press")
-		await shot("%s-2-after-first-dpad" % tag)
+		await shot("%s-2-after-first-dpad" % tag, first)
+		if tag == "inventory":
+			# The held-only grid has one slot on the second row. Reaching its bottom is valid.
+			await tap(JOY_BUTTON_DPAD_UP)
+			await settle()
+			var upper := await focus_ok(app, "inventory up to the first row")
+			expect(upper != null and upper != first, "Inventory can return from the end of the held-only grid")
+			await tap(JOY_BUTTON_DPAD_RIGHT)
+			await settle()
+			var adjacent := await focus_ok(app, "inventory across the first row")
+			expect(adjacent != null and adjacent != upper, "Inventory can select the second column")
+			await tap(JOY_BUTTON_DPAD_DOWN)
+			await settle()
+			var bottom := await focus_ok(app, "inventory down to the short row")
+			expect(bottom == first and bottom != adjacent, "Down selects the nearest item on a short final row")
+			await shot("inventory-3-short-row", bottom)
+			app._close_modal()
+			await settle()
+			continue
 		var moved := 0
 		var last := first
 		for i in 4:

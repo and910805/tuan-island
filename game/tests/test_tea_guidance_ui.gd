@@ -38,6 +38,13 @@ func tea_map(expected_cell:Vector2i,travelling:bool,name:String)->void:
 	check(guide.get("target")==expected_cell and guide.get("travelling")==travelling,"The map marks the correct navigation point for "+name)
 	await shot(name)
 	app._close_modal()
+func home_letter_map(cell:Vector2i,expected_text:String,name:String)->void:
+	app._map_menu()
+	await settle()
+	var target:Dictionary=app.map_view.letter_target(app.map_view.data,app.session.own_id)
+	check(target.get("tea_route",false) and target.get("at")==Vector2(cell)+Vector2(0.5,0.5) and str(target.get("text","")).contains(expected_text),"Home map marks the current tea objective: "+name)
+	await shot(name)
+	app._close_modal()
 func working_frames()->void:
 	if output.is_empty():return
 	var old_motion:bool=app.view.reduced_motion
@@ -82,6 +89,7 @@ func run()->void:
 	await settle()
 	check(app._tea_guidance_active() and app.objective.text.contains("介紹信"),"Complete chapter directs player to accept actual introduction")
 	await shot("chapter-handoff")
+	await home_letter_map(Tea.RECEIVER,"介紹信","home-introduction-map")
 	tracker.pressed.emit()
 	await settle()
 	check(app.modal.get_meta("tea_site")=="home","Handoff tracker opens Xiaoli tea order before intro")
@@ -100,11 +108,16 @@ func run()->void:
 	check(app.session.snapshot.tea_ceramics.own_record.intro,"Accepting UI letter commits actual intro")
 	app._close_modal()
 	check(app._tea_guidance_active() and app.objective.text.contains("陶師"),"Introduction leads to pottery from home")
+	check(app.objective.text.contains("渡口轉乘") and app.objective.text.contains("頭城車站"),"Home tracker names the actual boarding point and next stop")
+	await shot("home-first-leg-hud")
+	await home_letter_map(World.TRANSIT.STATIONS.home.cell,"頭城車站","home-ferry-route-map")
 	tracker.pressed.emit()
 	await settle()
 	check(app.modal.has_meta("travel_body"),"Cross-region next step opens real travel UI")
 	check(app.modal.get_meta("travel_station")=="ferry" and app.modal.get_meta("travel_selected")=="toucheng",
 		"Pottery guidance chooses the first boat leg to Toucheng")
+	var reason:=app.modal.find_child("TravelDepartReason",true,false) as Label
+	check(reason!=null and reason.visible and reason.text=="請先走到「渡口轉乘」","Previewing the route names the embarkation point without implying an unlock is missing")
 	await shot("pottery-first-leg")
 	app._close_modal()
 	place("home",World.TRANSIT.STATIONS.home.cell)

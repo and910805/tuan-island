@@ -635,13 +635,33 @@ static func refresh_hud(app,s:Dictionary,p:Dictionary) -> void:
 	elif step.id=="ship":app.objective.text+="\n✓ 第一批收成準備好了"
 	if depth_region=="home" and step.id=="works" and first_crop.is_empty():
 		var cost:=World.CHAPTER_ONE.BOARD_COST
-		app.objective.text="修好渡口公告板\n到公告板按 %s 捐材料\n木材 %d/%d · 石材 %d/%d"%[
-			app.binding_label("interact"),s.donations.wood,cost.wood,s.donations.stone,cost.stone]
+		var remaining_wood:=maxi(0,cost.wood-int(s.donations.wood))
+		var remaining_stone:=maxi(0,cost.stone-int(s.donations.stone))
+		var contribution:=World.CHAPTER_ONE.board_contribution(s,p.get("inventory",{}))
+		var gather_wood:=maxi(0,remaining_wood-int(contribution.wood))
+		var gather_stone:=maxi(0,remaining_stone-int(contribution.stone))
+		var first_donation:bool=s.donations.wood==0 and s.donations.stone==0 and (contribution.wood>0 or contribution.stone>0)
+		var next_action:String
+		if first_donation or (gather_wood==0 and gather_stone==0):
+			next_action="到公告板按 %s 捐背包材料"%app.binding_label("interact")
+		elif gather_wood>0 and gather_stone>0:
+			next_action="%s 砍樹 · %s 敲石，靠近撿取"%[app.binding_label("axe"),app.binding_label("pick")]
+		elif gather_wood>0:
+			next_action="%s 砍樹，靠近撿木材"%app.binding_label("axe")
+		else:
+			next_action="%s 敲石，靠近撿石材"%app.binding_label("pick")
+		var materials:="還缺木材 %d · 石材 %d"%[gather_wood,gather_stone]
+		if first_donation:materials="可先捐木材 %d · 石材 %d"%[contribution.wood,contribution.stone]
+		elif gather_wood==0 and gather_stone==0:materials="背包材料已備齊"
+		app.objective.text="修好渡口公告板\n%s\n%s"%[next_action,materials]
 	if depth_region=="home" and step.id=="water" and first_crop.is_empty():
 		if World.CHAPTER_ONE.needs_starter_kit(s,app.session.own_id):
-			var cost:=World.CHAPTER_ONE.STARTER_COST
-			app.objective.text="讓農田自己喝水\n找阿榆按 %s 換入門設備\n木材 %d · 石材 %d · 纖維 %d"%[
-				app.binding_label("interact"),cost.wood,cost.stone,cost.fiber]
+			var missing:=World.CHAPTER_ONE.starter_shortfall(p.get("inventory",{}))
+			app.objective.text="讓農田自己喝水\n找阿榆按 %s 換入門設備"%app.binding_label("interact")
+			if not missing.is_empty():
+				var parts:=PackedStringArray()
+				for item:String in missing:parts.append("%s %d"%[World.NAMES[item],missing[item]])
+				app.objective.text+="\n還缺"+" · ".join(parts)
 		else:
 			app.objective.text="讓農田自己喝水\n用水管接起水桶和灑水器\n補滿水桶，再啟用灑水器"
 	if step.id=="meal":
@@ -1212,17 +1232,31 @@ static func picnic_cooking_hint(snapshot:Dictionary,owner:String) -> String:
 	var person:Dictionary=snapshot.get("players",{}).get(owner,{})
 	if person.is_empty():return ""
 	var dishes:Dictionary=snapshot.get("picnic_materials",{})
+	var held:Dictionary=person.get("inventory",{})
 	var needed:Array[String]=[]
-	for item in ["soup","bread"]:
-		if int(dishes.get(item,0))<(2 if item=="soup" else 1):needed.append(item)
+	for item:String in World.CHAPTER_ONE.PICNIC_PORTIONS:
+		if int(dishes.get(item,0))+int(held.get(item,0))<World.CHAPTER_ONE.PICNIC_PORTIONS[item]:needed.append(item)
+	if needed.is_empty():return ""
 	var now:=float(snapshot.get("time",0.0))
-	var cooking:=""
+	var cooking_seconds:=-1
+	var waiting:=false
+	var behind:=false
 	for device:Dictionary in snapshot.get("objects",{}).values():
-		if not preload("res://scripts/industry.gd").is_stove(str(device.get("type",""))) or preload("res://scripts/industry.gd").is_stove_extension(device):continue
+		if not World.INDUSTRY.is_stove(str(device.get("type",""))) or World.INDUSTRY.is_stove_extension(device):continue
+		if not device.has("job") and not device.has("cooking"):continue
 		var model:=preload("res://scripts/cooking_queue_ui.gd").model(device,now)
+		var first_ready:bool=true
 		for dish:Dictionary in model.ready:
-			if dish.kind in needed:return "料理好了，到小石灶領取"
+			if dish.owner==owner and dish.kind in needed:
+				if first_ready:return "料理好了，到灶台領取"
+				behind=true
+			first_ready=false
 		var active:Dictionary=model.active
-		if not active.is_empty() and active.kind in needed:
-			cooking="小石灶料理中，約剩 %d 秒"%maxi(0,ceili(float(active.remaining)))
-	return cooking
+		if not active.is_empty() and active.owner==owner and active.kind in needed:
+			var seconds:=maxi(0,ceili(float(active.remaining)))
+			cooking_seconds=seconds if cooking_seconds<0 else mini(cooking_seconds,seconds)
+		for dish:Dictionary in model.waiting:
+			if dish.owner==owner and dish.kind in needed:waiting=true
+	if behind:return "你的料理好了，查看領取順序"
+	if cooking_seconds>=0:return "灶台料理中，約剩 %d 秒"%cooking_seconds
+	return "料理已排入灶台，等候烹煮" if waiting else ""

@@ -26,8 +26,8 @@ def draw_slot_and_paper(output: Path) -> None:
 
     focus = Image.new("RGBA", (16, 16))
     draw = ImageDraw.Draw(focus)
-    draw.rectangle((0, 0, 15, 15), outline="#36492f")
-    draw.rectangle((1, 1, 14, 14), outline="#fff3bf")
+    draw.rectangle((0, 0, 15, 15), outline="#263627", width=2)
+    draw.rectangle((2, 2, 13, 13), outline="#fff3bf", width=2)
     focus.save(output / "focus.png")
 
 

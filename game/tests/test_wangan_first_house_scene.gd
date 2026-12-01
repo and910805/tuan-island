@@ -78,6 +78,20 @@ func layer_counts()->Array:
 func first_house()->void:
 	var expected:=house_cost()
 	if not check(expected.get("wood",0)==66 and expected.get("fiber",0)==24 and expected.size()==2,"Room costs 66 wood + 24 fibre: %s"%JSON.stringify(expected)):return
+	var tracker:=app.hud.find_child("TrackerNext",true,false) as Button
+	if not check(tracker!=null and tracker.is_visible_in_tree(),"The HUD offers the chapter letter after repairing the board"):return
+	tracker.pressed.emit()
+	await frames(3)
+	var irrigation:=app.modal.find_child("ChapterStarterIrrigationGuide",true,false) as Button
+	var shortcut:=app.modal.find_child("ChapterStarterHouseGuide",true,false) as Button
+	if not check(irrigation!=null and shortcut!=null and shortcut.get_index()>irrigation.get_index(),"The chapter keeps irrigation first and offers the optional house lesson"):return
+	var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+	check(scroll!=null and scroll.get_global_rect().grow(1.0).encloses(shortcut.get_global_rect()),"The standard text size keeps the house shortcut above the fold")
+	await shot("03b-chapter-house-shortcut")
+	shortcut.pressed.emit()
+	await frames(3)
+	check(app.modal.get_meta("life_modal_layout","")=="workshop_guide" and int(app.get_meta("workshop_guide_topic",-1))==Layouts.FIRST_HOUSE,"The shortcut opens the existing first house lesson")
+	await close_modal_with_esc("first house shortcut")
 	if not await house_lesson(expected):return
 	if not in_budget() or not find_house_site():return
 	# --- gather everything from real trees.

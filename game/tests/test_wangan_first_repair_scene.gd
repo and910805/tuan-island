@@ -133,6 +133,7 @@ func first_repair()->void:
 	var start_coins:=int(person().coins)
 	check(int(start_bag.get("wood",0))==12 and int(start_bag.get("stone",0))==4,"Starter materials are 12 wood and 4 stone: %s"%JSON.stringify(start_bag))
 	check(not bool(w.state.board) and not bool(snap().board),"Board still unrepaired after the first sale")
+	check(app.objective.text.contains("到公告板按 %s 捐背包材料"%app.binding_label("interact")),"HUD offers a donation with starter materials")
 	# --- partial: the starter materials only.
 	if not await open_board("(partial)"):return
 	var donate:=board_button()
@@ -151,18 +152,28 @@ func first_repair()->void:
 	check(hint!=null and hint.text=="%s 砍樹　%s 敲岩石，走近撿材料。"%[app.binding_label("axe"),app.binding_label("pick")],"Board hints at gathering: %s"%(hint.text if hint else "<none>"))
 	await shot("02-partial-donation")
 	await close_modal_with_esc("partial donation board")
+	await hud_tick()
+	check(app.objective.text.contains("%s 砍樹 · %s 敲石，靠近撿取"%[app.binding_label("axe"),app.binding_label("pick")]) and app.objective.text.contains("還缺木材 18 · 石材 6"),"HUD switches to gathering and shows the current shortage")
+	await shot("02b-repair-tracker")
 	var after_partial:=bag()
 	# --- gather the remainder by hand.
 	var trees:=0
 	while int(bag().get("wood",0))<NEED_WOOD-int(w.state.donations.wood) and trees<MAX_NODES:
 		if not await gather_node("tree","axe"):return
 		trees+=1
+		if trees==1:
+			await hud_tick()
+			check(app.objective.text.contains("還缺木材 12 · 石材 6"),"Picking up wood reduces the amount the HUD asks the player to gather")
+	await hud_tick()
+	check(app.objective.text.contains("%s 敲石，靠近撿石材"%app.binding_label("pick")),"The HUD only asks for stone once the wood is ready")
 	var rocks:=0
 	while int(bag().get("stone",0))<NEED_STONE-int(w.state.donations.stone) and rocks<MAX_NODES:
 		if not await gather_node("rock","pick"):return
 		rocks+=1
 	check(trees==3 and rocks==2,"Three trees and two rocks cover the rest (trees %d, rocks %d)"%[trees,rocks])
 	var gathered:=bag()
+	await hud_tick()
+	check(app.objective.text.contains("背包材料已備齊") and app.objective.text.contains("到公告板按 %s"%app.binding_label("interact")),"The HUD sends the player back to the board once the materials are ready")
 	check(int(gathered.get("wood",0))==18 and int(gathered.get("stone",0))==10,"Gathered 18 wood and 10 stone: %s"%JSON.stringify(gathered))
 	check(int(w.state.donations.wood)==12 and int(w.state.donations.stone)==4 and not bool(w.state.board),"Gathering alone changed no donation")
 	# --- complete the requirement through the board again.

@@ -396,12 +396,14 @@ func size_flow(size:Vector2i)->void:
 	check(w.state.board and str(app.objective.text).contains("找阿榆") and app.view.first_crop_cue_rect.has_point(
 		app.view.screen(Vector2(aru)+Vector2(0.5,0.5))),"Completing the bridge moves the cue to Aru (%s)"%tag)
 	check(person().inventory.wood==4 and person().inventory.stone==2,"Donation leaves surplus materials in the bag (%s)"%tag)
+	check(str(app.objective.text).contains("還缺木材 8 · 石材 6"),"Tracker subtracts carried wood and stone from the trade requirements (%s)"%tag)
 	check(is_instance_valid(app.modal) and app.modal.find_child("BoardServePicnic",true,false)!=null,"The board stays open and advances to the next project (%s)"%tag)
 	app._close_modal()
 	await stand(Vector2(aru)+Vector2(0.5,1.5))
 	await shot("irrigation_aru")
 	person().inventory.merge(Chapter.STARTER_COST,true)
 	await refresh()
+	check(not str(app.objective.text).contains("還缺"),"Tracker removes the shortage once all trade materials are ready (%s)"%tag)
 	app._interact()
 	await settle()
 	var controls:Dictionary=app.modal.get_meta("chapter_starter_controls",{}) if is_instance_valid(app.modal) else {}
@@ -484,7 +486,7 @@ func size_flow(size:Vector2i)->void:
 		if enqueue!=null:enqueue.pressed.emit()
 		await refresh()
 		if dish=="soup":
-			check(str(app.objective.text).contains("小石灶料理中"),"The tracker identifies the cooking stage (%s)"%tag)
+			check(str(app.objective.text).contains("灶台料理中"),"The tracker identifies the cooking stage (%s)"%tag)
 			app._close_modal()
 			await shot("picnic_soup_cooking")
 		check(w.step(float(World.RECIPES[dish].time)+0.2,true),"Advance cooking time (%s, %s)"%[dish,tag])
@@ -507,6 +509,12 @@ func size_flow(size:Vector2i)->void:
 	check(meal_step.get("meal_counts",{}).get("soup")==2 and meal_step.get("meal_counts",{}).get("bread")==1
 		and meal_step.get("meal_counts",{}).get("radish")==0 and meal_step.get("meal_counts",{}).get("wheat")==0,
 		"The letter reads the consumed ingredients and collected dishes (%s)"%tag)
+	for dish in ["soup","bread"]:
+		var status:=app.modal.find_child("PicnicRecipeStatus_"+dish,true,false) as Label
+		check(status!=null and status.text.contains("可以送到公告板"),"A collected dish is ready to deliver in the letter (%s, %s)"%[dish,tag])
+		var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+		check(status!=null and scroll!=null and scroll.get_global_rect().grow(1.0).encloses(status.get_global_rect()),"Ready dish fits the visible letter (%s, %s)"%[dish,tag])
+	check(app.modal.find_child("ChapterBuildStove",true,false)==null,"The fully prepared picnic no longer shows the stove recipe (%s)"%tag)
 	await shot("picnic_dishes_ready")
 	app._close_modal()
 	await stand(Vector2(40.5,30.5))

@@ -1250,7 +1250,7 @@ func ship_radish()->bool:
 	check(Chapter.first_crop_step(w.state,tok).is_empty() and Chapter.first_crop_step(snap(),me).is_empty(),"first_crop_step is {} on server and client")
 	check(not Opening.marker_shown(snap(),me) and not Opening.marker_shown(w.state,tok),"Plot marker off")
 	await close_modal_with_esc("bin after shipping")
-	await expect_tracker("修好渡口公告板\n到公告板按 %s 捐材料\n木材 %d/30 · 石材 %d/10"%[app.binding_label("interact"),int(w.state.donations.wood),int(w.state.donations.stone)],"next chapter step (works)")
+	await expect_tracker("修好渡口公告板\n到公告板按 %s 捐背包材料\n可先捐木材 12 · 石材 4"%app.binding_label("interact"),"next chapter step (works)")
 	return true
 
 ## 6: save, reload in a plain World and in a fresh app; returning player.
@@ -1275,7 +1275,7 @@ func reload()->bool:
 		check(same(person().get(field),expected.get(field)),"App reload keeps %s on the server"%field)
 	check(snap_pos()==Vector2(float(expected.x),float(expected.y)) and same(snap_bag(),nonzero(expected.inventory)) and int(snap_person().coins)==int(expected.coins),"App reload: client position, bag and coins")
 	check(same(w.state.chapter_one,chapter) and Chapter.phase(snap())=="works","App reload keeps the chapter state")
-	await expect_tracker("修好渡口公告板\n到公告板按 %s 捐材料\n木材 %d/30 · 石材 %d/10"%[app.binding_label("interact"),int(w.state.donations.wood),int(w.state.donations.stone)],"after reload")
+	await expect_tracker("修好渡口公告板\n到公告板按 %s 捐背包材料\n可先捐木材 12 · 石材 4"%app.binding_label("interact"),"after reload")
 	return true
 
 ## 7: retained routes, read-only, on the same journey state.

@@ -23,6 +23,7 @@ func button_at(node:Node,title:String)->Button:
 	return null
 
 func run()->void:
+	verify_picnic_cooking_hints()
 	var app=preload("res://main.tscn").instantiate()
 	app.village_art_preview=true
 	root.add_child(app)
@@ -65,7 +66,7 @@ func run()->void:
 		await process_frame
 		await process_frame
 		var scroll:ScrollContainer=app.modal.get_meta("chapter_content").get_parent()
-		for name in ["ChapterWaterFlow","ChapterDetails"]:
+		for name in ["ChapterWaterFlow","ChapterDetails","ChapterStarterIrrigationGuide","ChapterStarterHouseGuide"]:
 			var element:Control=app.modal.find_child(name,true,false)
 			expect(element!=null and scroll.get_global_rect().encloses(element.get_global_rect()),"Water section fully visible at "+str(size)+": "+name)
 	await capture(app,"chapter-water")
@@ -81,6 +82,12 @@ func run()->void:
 		recipes=app.modal.find_child("ChapterPicnicRecipes",true,false)
 		expect(recipes.find_children("*","Label",true,false).any(func(note):return note.text.contains("蘿蔔 2／2")),
 			"Inventory changes refresh the displayed recipe")
+		world.state.picnic_materials.soup=2
+		Chapter.refresh(app)
+		var status:=app.modal.find_child("PicnicRecipeStatus_soup",true,false) as Label
+		expect(status!=null and status.text=="這道菜已備齊。","A shared donation clears the soup ingredients and preparation hint")
+		world.state.picnic_materials.soup=0
+		Chapter.refresh(app)
 	await capture(app,"chapter-picnic")
 	var stove_link:=app.modal.find_child("ChapterBuildStove",true,false) as Button
 	expect(stove_link!=null and not stove_link.disabled,"Picnic letter offers the stove recipe")
@@ -92,6 +99,7 @@ func run()->void:
 		"The shortcut opens the stove's actual build recipe")
 	await capture(app,"chapter-stove")
 	world.state.chapter_one.watered=false
+	person.inventory.merge(World.CHAPTER_ONE.STARTER_COST,true)
 	Tasks.resident(app,"aru")
 	expect(button_at(app.modal,"交付這段委託")!=null,"Original resident quest remains")
 	var letter:=button_at(app.modal,"看渡口來信")
@@ -104,10 +112,17 @@ func run()->void:
 		letter.pressed.emit()
 	await capture(app,"resident-water")
 	person.inventory.wood=0
+	app.session._send_snapshot(1)
+	var hint:=app.modal.find_child("ChapterStarterShortfall",true,false) as Label
+	expect(claim!=null and claim.disabled and hint!=null and hint.visible and hint.text=="還缺木材 ×12","The open trade names only the missing material and disables the action")
 	var before:Dictionary=person.inventory.duplicate(true)
-	if claim!=null:claim.pressed.emit()
-	expect(app.session.sequences[1]>0 and app.toast.text.contains("需要木材 12"),"Claim reaches Session and reports insufficient materials")
+	app.session.perform("chapter_starter",World.CHAPTER_ONE.STARTER_CELL)
+	expect(app.session.sequences[1]>0 and app.toast.text.contains("需要木材 12"),"Session still rejects a stale trade with insufficient materials")
 	expect(person.inventory==before and world.state.chapter_one.starter_claims.is_empty(),"Missing materials change neither inventory nor claim")
+	await capture(app,"resident-water-shortfall")
+	person.inventory.wood=12
+	app.session._send_snapshot(1)
+	expect(claim!=null and not claim.disabled and hint!=null and not hint.visible,"Trade becomes available when the missing material arrives")
 	Tasks.resident(app,"milu")
 	expect(button_at(app.modal,"看渡口來信")==null,"Unrelated resident has no chapter prompt")
 	world.state.board=false
@@ -116,6 +131,7 @@ func run()->void:
 	neighbor.x=40.5
 	neighbor.y=30.5
 	neighbor.inventory.wood=30
+	person.inventory.wood=0
 	person.inventory.stone=0
 	app.session._send_snapshot(1)
 	Tasks.board(app)
@@ -183,6 +199,26 @@ func run()->void:
 	await process_frame
 	print("CHAPTER_UI_TEST checks=%d failures=%d"%[checks,failures])
 	quit(int(failures>0))
+
+func verify_picnic_cooking_hints()->void:
+	const Shell=preload("res://scripts/life_ui_shell.gd")
+	var neighbor:={"kind":"soup","owner":"neighbor","completed":80.0}
+	var bread:={"kind":"bread","owner":"tester","completed":90.0}
+	var stove:={"type":"stove","owner":"neighbor","cooking":{"active":{},"waiting":[],"ready":[neighbor]}}
+	var snapshot:={"time":100.0,"players":{"tester":{"inventory":{}}},"objects":{"40,30":stove},"picnic_materials":{"soup":0,"bread":0}}
+	expect(Shell.picnic_cooking_hint(snapshot,"tester").is_empty(),"A neighbor's finished soup does not send the player to claim it")
+	stove.cooking.waiting=[bread]
+	expect(Shell.picnic_cooking_hint(snapshot,"tester").contains("等候烹煮"),"Own order queued at a shared stove shows as waiting")
+	stove.cooking.waiting=[]
+	stove.cooking.active={"kind":"bread","owner":"tester","finish":106.0}
+	expect(Shell.picnic_cooking_hint(snapshot,"tester").contains("6 秒"),"Own active order uses the correct timer")
+	stove.cooking.active={}
+	stove.cooking.ready=[neighbor,bread]
+	expect(Shell.picnic_cooking_hint(snapshot,"tester").contains("查看領取順序"),"Own dish behind another player's dish does not advertise immediate claiming")
+	stove.cooking.ready=[bread]
+	expect(Shell.picnic_cooking_hint(snapshot,"tester").contains("到灶台領取"),"First own ready order can be collected")
+	snapshot.players.tester.inventory.bread=1
+	expect(Shell.picnic_cooking_hint(snapshot,"tester").is_empty(),"An extra batch stops guiding after the bag already covers the picnic dish")
 
 func verify_board_scales(app,world:World)->void:
 	for extent in [Vector2i(1024,640),Vector2i(1280,800)]:

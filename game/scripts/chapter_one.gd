@@ -129,6 +129,13 @@ static func picnic_contribution(state:Dictionary,owner:String) -> Dictionary:
 static func can_serve_picnic(state:Dictionary,owner:String) -> bool:
 	return not picnic_contribution(state,owner).is_empty()
 
+static func starter_shortfall(bag:Dictionary) -> Dictionary:
+	var missing:={}
+	for item:String in STARTER_COST:
+		var amount:=int(STARTER_COST[item])-int(bag.get(item,0))
+		if amount>0:missing[item]=amount
+	return missing
+
 static func needs_starter_kit(state:Dictionary,owner:String) -> bool:
 	if state.get("region_id","home")!="home" or not state.get("players",{}).has(owner) or phase(state)!="water":
 		return false

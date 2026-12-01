@@ -362,7 +362,7 @@ static func refresh(app)->void:
 	var reason:=""
 	if not unlocked:reason="尚未開放：先完成渡口共餐"
 	elif chosen.is_empty():reason="尚未開放：沒有可搭的路線"
-	elif not near:reason="尚未開放：請先走到乘車點"
+	elif not near:reason="請先走到「%s」"%str(point.get("label","乘車點"))
 	var reason_label:Label=footer.get_node("TravelDepartReason")
 	reason_label.text=reason
 	# 可出發時不留空白欄；鎖定時才顯示原因。

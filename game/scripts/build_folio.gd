@@ -313,7 +313,7 @@ static func slot_theme(theme: Theme) -> void:
 	var normal := StyleBoxEmpty.new()
 	var hover := PixelTheme.texture_style("hover", 3, 0)
 	var chosen := LifeTheme.badge_style()
-	var focus := PixelTheme.texture_style("focus", 3, 0)
+	var focus := PixelTheme.focus_style()
 	theme.set_stylebox("normal", "BuildSlot", normal)
 	theme.set_stylebox("disabled", "BuildSlot", normal)
 	theme.set_stylebox("hover", "BuildSlot", hover)

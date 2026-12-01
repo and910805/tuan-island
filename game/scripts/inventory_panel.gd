@@ -27,6 +27,7 @@ var category := 0
 var slots: Dictionary = {}
 var tabs: Array[Button] = []
 var inventory: Dictionary = {}
+var catalogue_toggle: CheckButton
 var balance: Label
 var grid: GridContainer
 var scroller: ScrollContainer
@@ -70,6 +71,11 @@ func setup(snapshot: Dictionary, own_id: String, base_theme: Theme, key_name:Cal
 	heading.add_theme_font_override("font", IslandType.heading())
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
+	catalogue_toggle = CheckButton.new()
+	catalogue_toggle.name = "ShowUnheldItems"
+	catalogue_toggle.text = "顯示未持有"
+	catalogue_toggle.toggled.connect(func(_enabled:bool):select_category(category))
+	header.add_child(catalogue_toggle)
 	header.add_child(icon_rect(ItemArt.icon("coins"), 32))
 	balance = make_label("", 20)
 	header.add_child(balance)
@@ -78,6 +84,8 @@ func setup(snapshot: Dictionary, own_id: String, base_theme: Theme, key_name:Cal
 	close.custom_minimum_size = Vector2(72, 34)
 	close.pressed.connect(func(): close_requested.emit())
 	header.add_child(close)
+	catalogue_toggle.focus_neighbor_right=catalogue_toggle.get_path_to(close)
+	close.focus_neighbor_left=close.get_path_to(catalogue_toggle)
 	var tab_bar := HBoxContainer.new()
 	tab_bar.add_theme_constant_override("separation", 8)
 	body.add_child(tab_bar)
@@ -114,6 +122,9 @@ func setup(snapshot: Dictionary, own_id: String, base_theme: Theme, key_name:Cal
 	grid.add_theme_constant_override("v_separation", 8)
 	scroller.add_child(grid)
 	empty_state = make_label("這個分類目前沒有物品。", 17)
+	empty_state.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	empty_state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	empty_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tray_content.add_child(empty_state)
 	var player:Dictionary=snapshot.get("players",{}).get(own_id,{})
 	var bag:Dictionary=player.get("inventory",{})
@@ -150,7 +161,9 @@ func setup(snapshot: Dictionary, own_id: String, base_theme: Theme, key_name:Cal
 	_focus_initial_item.call_deferred(selected_id)
 
 func _focus_initial_item(item:String) -> void:
-	if not item.is_empty() and slots[item].is_visible_in_tree():slots[item].grab_focus()
+	var slot:Control=slots.get(item)
+	if is_instance_valid(slot) and slot.is_visible_in_tree():slot.grab_focus()
+	elif tabs[category].is_visible_in_tree():tabs[category].grab_focus()
 	scroller.follow_focus=true
 
 func _input(event:InputEvent) -> void:
@@ -202,15 +215,20 @@ func refresh(snapshot: Dictionary, own_id: String) -> void:
 	warmth_left=World.WARM_SPRINGS.warmth_left(person,float(snapshot.get("time",0.0)))
 	meal_effect=World.MEAL_BUFF.read(person,float(snapshot.get("time",0.0)))
 	balance.text = "鈴幣 %d" % int(person.get("coins", 0))
-	var quality_visibility_changed:=false
+	var visibility_changed:=false
+	var selected_slot:Slot=slots.get(selected_id)
+	var keep_spent_detail:bool=is_instance_valid(selected_slot) and selected_slot.count>0
 	for id in slots:
 		var count:=int(inventory.get(id,0))
-		if id.begins_with("quality_") and (count>0)!=(slots[id].count>0):quality_visibility_changed=true
+		if slots[id].visible!=_shows_item(id,count):visibility_changed=true
 		slots[id].set_count(count)
-	if quality_visibility_changed:
-		select_category(category)
+	if visibility_changed:
+		_filter_slots(keep_spent_detail)
 		return
 	update_details()
+
+func _shows_item(id:String,count:int) -> bool:
+	return (count>0 or (catalogue_toggle.button_pressed and not id.begins_with("quality_"))) and (category==0 or category_for(id)==category)
 
 func select_category(index: int) -> void:
 	category = index
@@ -219,19 +237,29 @@ func select_category(index: int) -> void:
 	scroller.scroll_vertical=0
 	for i in tabs.size():
 		tabs[i].set_pressed_no_signal(i == index)
+	_filter_slots(false)
+
+func _filter_slots(keep_spent_detail:bool) -> void:
+	var focus:=get_viewport().gui_get_focus_owner()
+	var focused_slot:=focus as Slot
 	var ids: Array[String] = []
 	for id in slots:
-		var visible_item := index == 0 or category_for(id) == index
-		if id.begins_with("quality_") and int(inventory.get(id,0))==0:visible_item=false
+		var visible_item := _shows_item(id,int(inventory.get(id,0)))
 		slots[id].visible = visible_item
 		if visible_item:
 			ids.append(id)
 	empty_state.visible = ids.is_empty()
 	scroller.visible = not ids.is_empty()
-	if selected_id not in ids:
-		selected_id = ids[0] if not ids.is_empty() else ""
-	select_item(selected_id)
+	var lost_slot_focus:=is_instance_valid(focused_slot) and grid.is_ancestor_of(focused_slot) and not focused_slot.visible
+	if selected_id in ids:
+		select_item(selected_id)
+	elif not keep_spent_detail or lost_slot_focus:
+		select_item(ids[0] if not ids.is_empty() else "")
+	else:update_details()
 	link_focus()
+	if lost_slot_focus:
+		var target:Control=slots[ids[0]] if not ids.is_empty() else tabs[category]
+		target.grab_focus()
 
 func select_item(id: String) -> void:
 	if not id.is_empty() and (not slots.has(id) or not slots[id].visible):
@@ -242,8 +270,7 @@ func select_item(id: String) -> void:
 	selected_id = id
 	for item in slots:
 		slots[item].set_selected(item == id)
-	if not id.is_empty():
-		tabs[category].focus_neighbor_bottom = tabs[category].get_path_to(slots[id])
+	if not id.is_empty():tabs[category].focus_neighbor_bottom = tabs[category].get_path_to(slots[id])
 	update_details()
 
 func link_focus() -> void:
@@ -251,13 +278,22 @@ func link_focus() -> void:
 	for slot in slots.values():
 		if slot.visible:
 			visible_slots.append(slot)
+	var tab:=tabs[category]
+	tab.focus_neighbor_top=tab.get_path_to(catalogue_toggle)
+	catalogue_toggle.focus_neighbor_bottom=catalogue_toggle.get_path_to(tab)
+	var selected_slot:Control=slots.get(selected_id)
+	var tab_target:Control=selected_slot if is_instance_valid(selected_slot) and selected_slot.visible else tab
+	if tab_target==tab and not visible_slots.is_empty():tab_target=visible_slots[0]
+	tab.focus_neighbor_bottom=tab.get_path_to(tab_target)
 	for i in visible_slots.size():
 		var slot := visible_slots[i]
 		var column := i % grid.columns
 		slot.focus_neighbor_left = slot.get_path_to(visible_slots[i - 1] if column > 0 else slot)
 		slot.focus_neighbor_right = slot.get_path_to(visible_slots[i + 1] if column < grid.columns - 1 and i + 1 < visible_slots.size() else slot)
 		slot.focus_neighbor_top = slot.get_path_to(visible_slots[i - grid.columns] if i >= grid.columns else tabs[category])
-		slot.focus_neighbor_bottom = slot.get_path_to(visible_slots[i + grid.columns] if i + grid.columns < visible_slots.size() else slot)
+		var next_row := i - column + grid.columns
+		var below := visible_slots[mini(next_row + column, visible_slots.size() - 1)] if next_row < visible_slots.size() else slot
+		slot.focus_neighbor_bottom = slot.get_path_to(below)
 
 func make_details() -> PanelContainer:
 	var paper := PanelContainer.new()

@@ -694,7 +694,7 @@ static func _pocket_theme(theme: Theme) -> void:
 	theme.set_stylebox("hover", "BlueprintPocket", PixelTheme.texture_style("hover", 3, 0))
 	theme.set_stylebox("pressed", "BlueprintPocket", chosen)
 	theme.set_stylebox("hover_pressed", "BlueprintPocket", chosen)
-	theme.set_stylebox("focus", "BlueprintPocket", PixelTheme.texture_style("focus", 3, 0))
+	theme.set_stylebox("focus", "BlueprintPocket", PixelTheme.focus_style())
 
 static func _pocket(index: int) -> Button:
 	var pocket := Button.new()

@@ -1078,9 +1078,9 @@ func theme() -> Theme:
 	t.set_stylebox("normal","Button",box(Color("f5e8cb"),Color("d5c6a1"),7))
 	t.set_stylebox("hover","Button",box(Color("e9dbb5"),Color("8d9e72"),7))
 	t.set_stylebox("pressed","Button",box(Color("66876b"),Color("4e7058"),7))
-	t.set_stylebox("focus","Button",box(Color(0,0,0,0),Color("6b8b67"),7,2))
+	t.set_stylebox("focus","Button",PixelTheme.focus_style())
 	t.set_stylebox("normal","LineEdit",box(Color("fff6df"),Color("cabb94"),5))
-	t.set_stylebox("focus","LineEdit",box(Color("fff6df"),Color("78936b"),5,2))
+	t.set_stylebox("focus","LineEdit",PixelTheme.focus_style())
 	t.set_color("font_color","LineEdit",Color("344b3b"))
 	t.set_color("caret_color","LineEdit",Color("344b3b"))
 	t.set_color("font_placeholder_color","LineEdit",Color("7b846b"))
@@ -2869,11 +2869,12 @@ func _refresh_hud() -> void:
 		var next:=TeaGuidance.next_step(s,session.own_id)
 		if current_region=="home" and not s.get("tea_ceramics",{}).get("own_record",{}).get("intro",false):
 			next.text="靠近小栗按 %s，打開茶單收信。"%binding_label("interact")
-		elif current_region in ["toucheng","ruifang"]:
+		elif str(next.region)!=current_region:
 			var route:=TravelUI.route_toward(s,session.own_id,str(next.region))
 			if not route.is_empty():
-				next.text="到%s轉乘\n下一站・%s"%[
+				next.text="到「%s」按 %s\n下一站・%s"%[
 					World.TRANSIT.points(current_region)[route.station].label,
+					binding_label("interact"),
 					World.TRANSIT.STATIONS[route.selection].name]
 		objective.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		objective.text=str(next.title)+"\n"+str(next.text)

@@ -154,13 +154,7 @@ func run() -> void:
 		var slots := collect_slots(panel, true)
 		var all_slots := collect_slots(panel, false)
 		expect(all_slots.size() == World.NAMES.size(), "all item slots exist at %s" % size)
-		expect(all_slots.all(func(slot):return slot.visible==(not slot.item_id.begins_with("quality_") or slot.count>0)), "only unheld quality tiers are hidden from the all-items tab")
-		var saw_unheld:=false
-		for slot in slots:
-			if slot.count==0:saw_unheld=true
-			elif saw_unheld:
-				expect(false,"Held items must appear before zero-count items on first open")
-				break
+		expect(all_slots.all(func(slot):return slot.visible==(slot.count>0)), "The default grid shows held items only")
 		expect(not slots.is_empty() and slots[0].item_id=="wood","Default wood selection is on the first row")
 		if not slots.is_empty():
 			expect(panel.get_global_rect().encloses(slots[0].get_global_rect()), "first slot fits inventory at %s" % size)
@@ -187,6 +181,7 @@ func run() -> void:
 			expect(barn_icons.size()==barn_items.size(),"milk, wool and both cloths have distinguishable pixel art")
 			expect(ids.size() == all_slots.size() and ids.size() == World.NAMES.size() and World.NAMES.keys().all(func(id): return ids.has(id)), "all catalog item IDs appear exactly once")
 			var original: Dictionary = world.state.duplicate(true)
+			panel.catalogue_toggle.button_pressed=true
 			await check_categories(main, panel, world_point)
 			for slot in slots:
 				if slot.item_id != "stone":

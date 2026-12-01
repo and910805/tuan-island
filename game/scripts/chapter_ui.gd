@@ -85,14 +85,25 @@ static func refresh(app) -> void:
 	if phase=="grow":
 		add_first_crop(app,body)
 	elif step.get("detail")!=step.get("action"):
-		var details:Label=app.label(str(step.get("detail","")),15)
+		var copy:=str(step.detail)
+		if phase=="water":
+			copy="把水桶、水管和灑水器相鄰放在空草地。\n在灑水器旁鋤地播種，先留一格乾田。\n補滿水桶，再啟用灑水器，等它把作物澆濕。"
+		elif phase=="meal":
+			copy="準備還缺的料理。可分次送到公告板，也可以和朋友一起備菜。"
+		var details:Label=app.label(copy,15)
 		details.name="ChapterDetails"
 		details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		body.add_child(details)
 	if phase=="water":
+		var guides:=HFlowContainer.new()
+		guides.add_theme_constant_override("h_separation",8)
+		body.add_child(guides)
 		var guide:Button=app.button("看阿榆的入門接線圖",func():app._workshop_guide(Layouts.STARTER_IRRIGATION))
 		guide.name="ChapterStarterIrrigationGuide"
-		body.add_child(guide)
+		guides.add_child(guide)
+		var house:Button=app.button("第一間小屋圖解",func():app._workshop_guide(Layouts.FIRST_HOUSE))
+		house.name="ChapterStarterHouseGuide"
+		guides.add_child(house)
 	if phase=="meal":add_picnic_recipes(app,body,step.meal_counts,step.meal_delivered)
 	var footer:=HBoxContainer.new()
 	var shell:Node=content.get_parent().get_parent()
@@ -115,13 +126,12 @@ static func add_picnic_recipes(app,body:VBoxContainer,held:Dictionary,delivered:
 	recipes.name="ChapterPicnicRecipes"
 	recipes.add_theme_constant_override("separation",8)
 	body.add_child(recipes)
-	if app.village_art_preview:
-		var stove:Button=app.button("查看小石灶配方",func():app.life_panels.build_menu(app,"stove"))
-		stove.name="ChapterBuildStove"
-		stove.icon=Items.icon("soup")
-		recipes.add_child(stove)
-	for item in ["soup","bread"]:
+	var needs_cooking:=false
+	for item:String in World.CHAPTER_ONE.PICNIC_PORTIONS:
 		var recipe:Dictionary=World.RECIPES[item]
+		var goal:int=World.CHAPTER_ONE.PICNIC_PORTIONS[item]
+		var served:=int(delivered.get(item,0))
+		var in_bag:=int(held.get(item,0))
 		var row:=HBoxContainer.new()
 		row.add_theme_constant_override("separation",10)
 		recipes.add_child(row)
@@ -129,19 +139,32 @@ static func add_picnic_recipes(app,body:VBoxContainer,held:Dictionary,delivered:
 		var lines:=VBoxContainer.new()
 		lines.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.add_child(lines)
-		var title:Label=app.label("%s · 已交 %d／%d"%[recipe.name,int(delivered.get(item,0)),2 if item=="soup" else 1],16)
+		var title:Label=app.label("%s · 已上桌 %d／%d"%[recipe.name,served,goal],16)
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		lines.add_child(title)
 		var materials:PackedStringArray=[]
 		for ingredient in recipe.ingredients:
 			materials.append("%s %d／%d"%[World.NAMES[ingredient],int(held.get(ingredient,0)),int(recipe.ingredients[ingredient])])
-		var detail:Label=app.label("、".join(materials)+" → 一次做出 %d 份 · 背包已有 %d 份"%[
-			int(recipe.yield),int(held.get(item,0))],14)
+		var instruction:String
+		if served>=goal:instruction="這道菜已備齊。"
+		elif served+in_bag>=goal:instruction="背包有 %d 份，可以送到公告板。"%in_bag
+		else:
+			needs_cooking=true
+			instruction="還要準備 %d 份 · %s → 一次做出 %d 份"%[goal-served-in_bag,"、".join(materials),int(recipe.yield)]
+		var detail:Label=app.label(instruction,14)
+		detail.name="PicnicRecipeStatus_"+item
 		detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		lines.add_child(detail)
-	var hint:Label=app.label("在小石灶選料理，完成後記得領取。帶回公告板按 %s 交野餐材料。"%app.binding_label("interact"),15)
+	var next:="到公告板按 %s，把料理端上野餐桌。"%app.binding_label("interact")
+	if needs_cooking:next="在小石灶選料理，完成後記得領取。"+next
+	var hint:Label=app.label(next,15)
 	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	recipes.add_child(hint)
+	if needs_cooking and app.village_art_preview:
+		var stove:Button=app.button("查看小石灶配方",func():app.life_panels.build_menu(app,"stove"))
+		stove.name="ChapterBuildStove"
+		stove.icon=Items.icon("soup")
+		recipes.add_child(stove)
 
 static func add_first_crop(app,body:VBoxContainer) -> void:
 	var heading:Label=app.label("第一件事・種一株蘿蔔",18)

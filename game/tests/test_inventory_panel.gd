@@ -24,6 +24,10 @@ func run() -> void:
 	root.add_child(panel)
 	panel.setup(world.state, "player", Theme.new())
 	expect(panel.slots.size()==World.NAMES.size() and World.NAMES.keys().all(func(id):return panel.slots.has(id)),"Inventory exposes every registered item")
+	expect(not panel.catalogue_toggle.button_pressed and not panel.slots.tomato_seed.visible and panel.slots.radish_seed.visible,"The default bag shows only held items")
+	panel.select_category(3)
+	expect(panel.empty_state.visible and not panel.scroller.visible and panel.selected_id.is_empty(),"Empty harvest category shows a message instead of catalogue tiles")
+	panel.select_category(0)
 	for id in EXISTING_IDS:
 		expect(panel.slots.has(id),"existing inventory item preserved: "+id)
 	for id in FLOWER_IDS:
@@ -80,6 +84,8 @@ func run() -> void:
 	expect(panel.detail_name.text==World.XIAOLI_SHOP.SCALE_NAME and panel.detail_use.text.contains("渡口小店掛上招牌")
 		and panel.detail_count.text=="持有 1" and panel.slots[scale].artwork.texture!=null,
 		"The brass scale shows its story source, count and icon in the backpack")
+	panel.catalogue_toggle.button_pressed=true
+	expect(panel.slots.tomato_seed.visible,"Catalogue switch exposes unheld items")
 	panel.select_item("sweet_corn")
 	expect(panel.detail_use.text.contains("磨坊") and panel.detail_use.text.contains("鮮奶") and panel.detail_value.text.contains("35 鈴幣"),"Corn details show feed, chowder and the actual sale price")
 	panel.select_item("corn_chowder")
@@ -126,6 +132,12 @@ func run() -> void:
 	expect(root.gui_get_focus_owner() == focused and panel.category == 2, "live update preserves focus and category")
 	panel.select_category(0)
 	expect(panel.selected_id == "tomato_seed", "selection persists when still visible")
+	panel.catalogue_toggle.button_pressed=false
+	expect(panel.selected_id=="tomato_seed" and panel.slots.tomato_seed.visible,"Returning to held items preserves a held selection")
+	panel.slots.tomato_seed.grab_focus()
+	world.state.players.player.inventory.erase("tomato_seed")
+	panel.refresh(world.state,"player")
+	expect(not panel.slots.tomato_seed.visible and panel.selected_id=="wood" and root.gui_get_focus_owner()==panel.slots.wood,"A depleted focused slot moves focus to a visible item")
 	panel.show_notice("已保存", true)
 	expect(panel.notice.visible and panel.notice.text == "已保存", "panel supports status notice")
 	world.state.players.player.inventory.star_rice_ball=1
