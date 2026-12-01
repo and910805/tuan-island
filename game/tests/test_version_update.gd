@@ -46,6 +46,45 @@ func verify_signed_manifest() -> void:
 	other.load_from_string(crypto.generate_rsa(2048).save_to_string(true),true)
 	check(Checker.verify_manifest(wire,other,"0.50").is_empty(),"An unrelated release key cannot verify the envelope")
 
+func verify_update_timing(app:Main,optional:Dictionary,required:Dictionary) -> void:
+	app.room_join_pending=true
+	app._queue_version_update(optional)
+	await process_frame
+	await process_frame
+	check(app.version_update_dialog==null,"A pending room connection keeps the update card closed")
+	app.room_join_pending=false
+	app.key_input.grab_focus()
+	await process_frame
+	await process_frame
+	check(root.gui_get_focus_owner()==app.key_input and app.version_update_dialog==null,"Typing the room password keeps its focus")
+	app._open_modal("測試設定",false,false,true)
+	await process_frame
+	await process_frame
+	check(app.version_update_dialog==null,"An open title menu keeps the update card closed")
+	app._close_modal()
+	await process_frame
+	await process_frame
+	check(is_instance_valid(app.version_update_dialog) and has_text(app.version_update_dialog,"糰糰島有新版本"),"The optional update appears on the available title screen")
+	if is_instance_valid(app.version_update_dialog):
+		var dismiss:=preload("res://scripts/update_card.gd").find_button(app.version_update_dialog,"稍後再說")
+		check(is_instance_valid(dismiss),"The optional update can be dismissed")
+		if is_instance_valid(dismiss):dismiss.pressed.emit()
+	await process_frame
+	await process_frame
+	check(app.version_update_dialog==null,"A dismissed update does not appear again")
+	app.menu.hide()
+	app._queue_version_update(required)
+	await process_frame
+	await process_frame
+	check(app.version_update_dialog==null,"A required update waits while the title is hidden")
+	app.menu.show()
+	await process_frame
+	await process_frame
+	check(is_instance_valid(app.version_update_dialog) and has_text(app.version_update_dialog,"需要更新遊戲"),"A required update appears on return to the title")
+	if is_instance_valid(app.version_update_dialog):app.version_update_dialog.queue_free()
+	app.version_update_dialog=null
+	await process_frame
+
 func run() -> void:
 	verify_signed_manifest()
 	check(Transfer.redirect_url("https://updates.example.test?first=1",PackedStringArray(["Location: /bundle.zip?second=2"]))=="https://updates.example.test/bundle.zip?second=2","HTTPS relative download redirect preserves the destination query")
@@ -76,6 +115,7 @@ func run() -> void:
 	check(Checker.valid_https_url(str(ProjectSettings.get_setting("application/config/update_url",""))),"The old-protocol prompt has an HTTPS downloads fallback")
 	var app:=Main.new()
 	root.add_child(app)
+	await verify_update_timing(app,optional,update)
 	for extent in [Vector2i(1024,640),Vector2i(1280,800),Vector2i(1920,1080)]:
 		root.size=extent
 		await process_frame

@@ -192,9 +192,27 @@ func run() -> void:
 		while not game.playing and Time.get_ticks_msec()<deadline:await process_frame
 		check(game.playing and host.peers.size()==1 and not game.session.snapshot.is_empty(),"Retried and joined the real room")
 		check(game.address_input.text==original_address and not game.room_join_status.visible,"Retry preserves the address and clears the form error on success")
+		game._queue_version_update({"current_version":"0.50.37-dev","latest_version":"0.50.38-dev","download_url":"https://github.com/and910805/tuan-island/releases/tag/v0.50-dev-r38","required":false})
+		game.set_process(true)
+		await process_frame
+		await process_frame
+		check(game.playing and game.version_update_dialog==null and not game.pending_version_update.is_empty(),"An update discovered in a live room stays pending")
+		check(host.shutdown(),"The local server saves before shutting down")
+		deadline=Time.get_ticks_msec()+5000
+		while not is_instance_valid(game.version_update_dialog) and Time.get_ticks_msec()<deadline:await process_frame
+		var update:Control=game.version_update_dialog
+		check(not game.playing and game.menu.visible and is_instance_valid(update),"The queued update opens on the title after the live room disconnects")
+		if is_instance_valid(update):
+			game._focus_title()
+			check(update.is_ancestor_of(root.gui_get_focus_owner()),"The title focus callback cannot take focus from the update card")
+			var capture_path:=game.arg_value("update-timing-output","")
+			if not capture_path.is_empty():
+				await create_timer(0.2).timeout
+				await RenderingServer.frame_post_draw
+				check(root.get_texture().get_image().save_png(capture_path)==OK,"Saved the update card after disconnect")
 	else:check(false,"Start an isolated password room")
 	game.session.shutdown()
-	host.shutdown()
+	if host.world!=null:host.shutdown()
 	for suffix in ["",".bak",".tmp",".writer-lock"]:
 		if FileAccess.file_exists(save_path+suffix):DirAccess.remove_absolute(save_path+suffix)
 	finish()

@@ -276,12 +276,15 @@ var festival_notices:=ConfigFile.new()
 var festival_notice_stamp:Array=[]
 var default_frame_limit:=0
 var default_vsync_mode:=DisplayServer.VSYNC_ENABLED
+const COMPATIBILITY_FRAME_USEC:=16667
+var compatibility_draw_due_usec:=0
 var preview_toolbar:PanelContainer
 var preview_top:HBoxContainer
 var coin_label:Label
 var inventory_hidden_controls:Array[Control]=[]
 var version_checker:Node
 var version_update_dialog:Control
+var pending_version_update:Dictionary={}
 var room_update_dialog:Control
 var font_scale_refresh_pending:=false
 ## Blueprint client: controller owns data/state, overlay draws on the map,
@@ -404,13 +407,15 @@ func _confirm_update_startup(nonce:String)->void:
 		WindowsUpdateLaunch.accept_startup(nonce)
 
 func _start_version_check() -> void:
+	# Source regressions drive in-game input independently of the live release feed.
+	if OS.has_feature("editor") and arg_value("profile","")=="isolated-regression":return
 	var manifest_url:=str(ProjectSettings.get_setting("application/config/update_manifest_url","")).strip_edges()
 	if manifest_url.is_empty():return
 	var current_version:=_release_update_version()
 	if VersionUpdateChecker.version_parts(current_version).size()!=3:return
 	version_checker=VersionUpdateChecker.new()
 	add_child(version_checker)
-	version_checker.update_available.connect(_show_version_update)
+	version_checker.update_available.connect(_queue_version_update)
 	version_checker.check.call_deferred(manifest_url,current_version)
 
 func _release_version()->String:
@@ -450,6 +455,20 @@ func _resume_installed_update()->void:
 		menu.show()
 		_notice("已保留可用的遊戲版本。",false)
 	_start_version_check()
+
+func _queue_version_update(info:Dictionary) -> void:
+	pending_version_update=info
+
+func _present_pending_version_update() -> void:
+	if pending_version_update.is_empty() or playing or room_join_pending:return
+	if not is_instance_valid(menu) or not menu.is_visible_in_tree():return
+	if is_instance_valid(modal) or is_instance_valid(version_update_dialog) or is_instance_valid(room_update_dialog):return
+	if is_instance_valid(identity_entry) and identity_entry.is_visible_in_tree():return
+	var focus:=get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:return
+	var info:=pending_version_update
+	pending_version_update={}
+	_show_version_update(info)
 
 func _show_version_update(info:Dictionary) -> void:
 	if not is_instance_valid(ui):return
@@ -1000,6 +1019,7 @@ func _controller_connection_changed(device:int,connected:bool) -> void:
 		_focus_title.call_deferred()
 
 func _focus_title() -> void:
+	if is_instance_valid(version_update_dialog):return
 	if not playing and is_instance_valid(menu) and menu.is_visible_in_tree():_focus_controller_menu(menu)
 
 func area_modifier_held(event:InputEventWithModifiers) -> bool:
@@ -2485,18 +2505,20 @@ func _action_completed(sequence:int,action:String,result:Dictionary) -> void:
 		modal.complete(result)
 
 func _notice(message:String,success:bool) -> void:
+	var legacy_room_rejection:bool=room_join_pending and message==session.LEGACY_ROOM_REJECTION_NOTICE
+	var room_version_help:bool=legacy_room_rejection or message==session.VERSION_MISMATCH_NOTICE
 	if room_join_pending and not playing and not success:
 		room_join_pending=false
 		_retire_room_attempt.call_deferred(session.multiplayer.multiplayer_peer)
-		if message==session.VERSION_MISMATCH_NOTICE:
+		if room_version_help:
 			if is_instance_valid(room_join_status):room_join_status.hide()
 		else:
 			_room_join_error(message,key_input if message==session.ROOM_PASSWORD_NOTICE else address_input)
 			return
 	if not success and is_instance_valid(modal) and modal.has_meta("festival_open_requested"):modal.remove_meta("festival_open_requested")  # failed own 開幕 click must not autoplay a later remote open
-	if not success and not playing and message==session.VERSION_MISMATCH_NOTICE:
+	if not success and not playing and room_version_help:
 		if not is_instance_valid(room_update_dialog):
-			room_update_dialog=IdentityEntry.make_update_prompt(ui,self)
+			room_update_dialog=IdentityEntry.make_update_prompt(ui,self,-1,legacy_room_rejection)
 		toast_time=0.0
 		if is_instance_valid(toast):toast.hide()
 		print("NOTICE "+message)
@@ -2656,7 +2678,9 @@ func _process(dt:float) -> void:
 	if test_seconds>0:
 		test_seconds-=dt
 		if test_seconds<=0:get_tree().quit(0 if session.shutdown() else 2)
-	if not playing:return
+	if not playing:
+		_present_pending_version_update()
+		return
 	HaikouUI.ambient(self,dt)
 	_update_activity_caption(dt)
 	_update_world_label_obstacles()
@@ -6776,7 +6800,28 @@ func _apply_display_preferences() -> void:
 	var compatibility:bool=sound.display_compatibility
 	var desired_sync:=DisplayServer.VSYNC_DISABLED if compatibility else default_vsync_mode
 	if DisplayServer.window_get_vsync_mode()!=desired_sync:DisplayServer.window_set_vsync_mode(desired_sync)
-	Engine.max_fps=60 if compatibility else default_frame_limit
+	if compatibility and OS.get_name()=="Windows" and RenderingServer.get_current_rendering_method()=="gl_compatibility":
+		# Time the start of each draw after simulation work has finished. The
+		# engine cap spaces loop starts, so a busy tick can delay the visible frame.
+		Engine.max_fps=0
+		if not RenderingServer.frame_pre_draw.is_connected(_pace_compatibility_draw):
+			RenderingServer.frame_pre_draw.connect(_pace_compatibility_draw)
+	else:
+		_stop_compatibility_draw_pacing()
+		Engine.max_fps=60 if compatibility else default_frame_limit
+
+func _pace_compatibility_draw() -> void:
+	var now:=Time.get_ticks_usec()
+	if compatibility_draw_due_usec>now:OS.delay_usec(compatibility_draw_due_usec-now)
+	now=Time.get_ticks_usec()
+	# After a late draw, leave room for the next frame instead of catching up in a burst.
+	compatibility_draw_due_usec=maxi(compatibility_draw_due_usec+COMPATIBILITY_FRAME_USEC,now+(COMPATIBILITY_FRAME_USEC>>1))
+
+func _stop_compatibility_draw_pacing() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_pace_compatibility_draw):
+		RenderingServer.frame_pre_draw.disconnect(_pace_compatibility_draw)
+		Engine.max_fps=default_frame_limit
+	compatibility_draw_due_usec=0
 
 func _settings_menu() -> void:
 	if village_art_preview:LifeShell.settings(self);return
@@ -7234,6 +7279,7 @@ func _confirm_member_removal(target_id:String,display_name:String,block:bool) ->
 	dialog.popup_centered()
 
 func _exit_tree()->void:
+	_stop_compatibility_draw_pacing()
 	# Blueprint nodes first: unhook Session signals and drop the overlay/strip
 	# (which reference shared village art and item icons) before the texture
 	# caches below are cleared. dispose() never deletes a pending record.

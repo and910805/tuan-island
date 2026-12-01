@@ -322,6 +322,9 @@ func size_flow(size:Vector2i)->void:
 	await refresh()
 	check(step_id()=="sow" and int(bag.get("radish_seed",0))==1 and int(person().coins)==coins-int(World.CROPS.radish.seed_price),
 		"Buying one seed returns the cue to the tilled plot (%s)"%tag)
+	app._queue_version_update({"current_version":"0.50.37-dev","latest_version":"0.50.38-dev","download_url":"https://github.com/and910805/tuan-island/releases/tag/v0.50-dev-r38","required":root.size.x>=1280})
+	app._present_pending_version_update()
+	check(app.version_update_dialog==null and not app.pending_version_update.is_empty(),"Update waits while the player is about to sow (%s)"%tag)
 	await stand(WORK_SPOT)
 	await perform("seed",WORK_CELL,"radish")
 	await stand(VIEW_SPOT)

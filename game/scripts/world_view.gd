@@ -322,6 +322,9 @@ var stride_stop:Dictionary={}
 var world_labels:Array[Dictionary]=[]
 var character_label_obstacles:Array[Rect2]=[]
 var focused_label:=""
+var _focus_snapshot:Variant
+var _focus_inputs:Array=[]
+var _focus_result:=""
 ## 打瞌睡石像: bell currently highlighted by the hum playback or a ring (-1 none); pushed by main.
 var guardian_lit_bell:=-1
 ## 害羞菇 ring/label state from ShyUI.view_state (set by main every frame; {} = idle).
@@ -572,6 +575,7 @@ func update_snapshot(snapshot:Dictionary,id:String) -> Array:
 	community_feedback.observe(data,snapshot,elapsed)
 	fishing_feedback.update(snapshot,id,elapsed)
 	data=snapshot
+	_focus_snapshot=null
 	_index_edges()
 	_overhead_object_ref=null
 	active_market_carts.clear()
@@ -1260,7 +1264,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*view_zoom())
 	world_labels.clear()
 	character_label_obstacles.clear()
-	focused_label="" if hide_interaction_prompt else interaction_focus()
+	focused_label="" if hide_interaction_prompt else _draw_interaction_focus()
 	var size:=get_viewport_rect().size/view_zoom()
 	var region:=region_id()
 	var home:=region==World.REGIONS.HOME
@@ -6298,6 +6302,17 @@ func salt_focus(position:Vector2) -> String:
 		if stop is Dictionary and (stop as Dictionary).has("cell"):other=Vector2((stop as Dictionary).cell)+Vector2(0.5,0.5)
 	elif key.count(",")==1:other=Vector2(World.cell(key))+Vector2(0.5,0.5)
 	return SaltWorldArt.BRINE_TANK_SITE if tank<position.distance_to(other) else key
+
+func _draw_interaction_focus() -> String:
+	if region_id()!=World.REGIONS.HOME:return interaction_focus()
+	# Home prompts use the authoritative position. The showcase can also use
+	# the cursor or facing, even between snapshots.
+	var inputs:=[player_id,target if show_target else ShowcaseUI.NO_CELL,facings.get(player_id,Vector2i.DOWN)]
+	if not is_same(_focus_snapshot,data) or _focus_inputs!=inputs:
+		_focus_result=interaction_focus()
+		_focus_snapshot=data
+		_focus_inputs=inputs
+	return _focus_result
 
 func interaction_focus() -> String:
 	var own_seat:Dictionary=data.get("players",{}).get(player_id,{}).get(World.RESIDENT_GOALS.MASTER_BENCH_SEAT,{})

@@ -35,6 +35,7 @@ const ViewProjection = preload("res://scripts/view_projection.gd")
 ## 48: cow care actor marker, redacted to public ID in snapshots.
 const PROTOCOL := 53
 const VERSION_MISMATCH_NOTICE := "遊戲版本過舊或不相容，請更新遊戲後再加入。"
+const LEGACY_ROOM_REJECTION_NOTICE := "版本或房間密碼不正確，無法加入。"
 const ROOM_PASSWORD_NOTICE := "房間密碼不正確，無法加入。"
 const ROOM_CONNECTION_NOTICE := "連不上這個房間。請確認位址、連接埠與房間是否開啟。"
 const ROOM_CAPACITY := Membership.LIMIT
@@ -76,6 +77,7 @@ signal action_completed(sequence: int, action: String, result: Dictionary)
 ## Session memory only (never World state or saves); no new RPC and no protocol
 ## change: older clients ignore the extra snapshot key. actor = public id.
 const TOOL_ACTION_EVENTS := ["hoe","seed","water","harvest","axe","pick","build","remove","plant_tree","move_object"]
+const COALESCED_OBSERVER_ACTIONS := ["hoe","seed","water","harvest","deposit","withdraw","deposit_exact","withdraw_exact","build","remove"]
 const TOOL_ACTION_TTL_MS := 1500
 const TOOL_ACTION_MAX := 32
 var tool_actions: Array = []
@@ -156,6 +158,8 @@ var room_key:=""
 var desired_name:="島民"
 var counter:=0
 var broadcast_clock:=0.0
+const SNAPSHOT_INTERVAL:=0.1
+var _periodic_snapshot_tail:Array[int]=[]
 var save_clock:=0.0
 ## T090 opt-in server timing (T090_PROFILE=1, default off). Stats are
 ## phase -> [count,total_usec,max_usec]; only counts and durations are kept.
@@ -164,7 +168,7 @@ const T090_SLOW_TICK_USEC:=50000
 const T090_LEAF_PHASES:=["step","move","public","personal","encode","send","save"]
 # Remote actions normally arrive between physics ticks. Report their world
 # work and broadcast separately so tick attribution excludes these costs.
-const T090_ACTION_PHASES:=["world_act","world_blueprint","action_bcast","farm_actor","farm_observers"]
+const T090_ACTION_PHASES:=["world_act","world_blueprint","action_bcast","action_actor","action_observers"]
 const T090_GAP_USEC:=1000000
 const T090_SLOW_PHASES:=["step","move","public","personal","encode","send","save","rpoll"]
 var t090_last_end_usec:=0
@@ -802,15 +806,8 @@ func _server_tick(dt:float) -> void:
 		_solo_motion_record(_solo_pose())
 	else:
 		solo_motion={}
-	broadcast_clock+=dt
 	save_clock+=dt
-	# At 60 physics ticks, six binary floating-point steps can total a hair
-	# under 0.1. Waiting for tick seven leaves a visible gap at the client.
-	if broadcast_clock>=0.1-0.000001:
-		broadcast_clock=fposmod(maxf(0.0,broadcast_clock-0.1),0.1)
-		var broadcast_started:=_t090_begin()
-		_broadcast_snapshots(0,true)
-		_t090_end("bcast",broadcast_started)
+	_publish_periodic_snapshots(dt)
 	if save_clock>=10.0:
 		save_clock=0
 		var save_started:=_t090_begin()
@@ -837,6 +834,34 @@ func _server_tick(dt:float) -> void:
 		for id in identities.keys():
 			if (periodic or not identity_allows_play(id)) and not identity_requests.has(id):
 				identity_request(id, "validate", {"admission_id": identities[id].admission_id})
+
+func _publish_periodic_snapshots(dt:float) -> void:
+	broadcast_clock+=dt
+	var finishing:=not _periodic_snapshot_tail.is_empty()
+	var due:=SNAPSHOT_INTERVAL/2.0 if finishing else SNAPSHOT_INTERVAL
+	# At 60 physics ticks, six binary floating-point steps can total a hair
+	# under 0.1. Waiting for tick seven leaves a visible gap at the client.
+	if broadcast_clock<due-0.000001:return
+	var started:=_t090_begin()
+	if finishing:
+		_send_periodic_snapshot_group(_periodic_snapshot_tail)
+		_periodic_snapshot_tail.clear()
+	else:
+		broadcast_clock=fposmod(maxf(0.0,broadcast_clock-SNAPSHOT_INTERVAL),SNAPSHOT_INTERVAL)
+		if headless and peers.size()>=4 and not peers.has(1):
+			# Send the same peers every 100 ms, spread across two physics ticks.
+			var recipients:Array=peers.keys()
+			var half:=ceili(recipients.size()/2.0)
+			_periodic_snapshot_tail.assign(recipients.slice(half))
+			_send_periodic_snapshot_group(recipients.slice(0,half))
+		else:_broadcast_snapshots(0,true)
+	_t090_end("bcast",started)
+
+func _send_periodic_snapshot_group(recipients:Array) -> void:
+	_begin_broadcast_share()
+	for id:int in recipients:
+		if peers.has(id):_send_snapshot(id)
+	_end_broadcast_share()
 
 func identity_allows_play(id: int) -> bool:
 	return not admission_recovery_required and (membership == null or (identities.has(id) and valid_identity_expiry(identities[id].expires)))
@@ -1114,10 +1139,10 @@ func _action(id:int,sequence:int,action:String,p:Vector2i,extra:String) -> void:
 	if action in [World.WALL_FIXTURES.WATER_CHIME_RING,World.INDUSTRY.PAVILION_INSPECT]:
 		_complete_shipping(id,sequence,action,result)
 		return
-	var batch_farm_observers:=(action_success and headless and peers.size()>1 and not peers.has(1)
-		and action in ["hoe","seed","water","harvest"] and not result.has("shy"))
-	if batch_farm_observers:
-		_publish_farm_snapshot(id)
+	var batch_observers:=(action_success and headless and peers.size()>1 and not peers.has(1)
+		and action in COALESCED_OBSERVER_ACTIONS and not result.has("shy"))
+	if batch_observers:
+		_publish_action_snapshot(id)
 	else:_broadcast_snapshots(id)
 	if action=="news_note":_reply_island_note(id,sequence,result.ok)
 	_complete_shipping(id,sequence,action,result)
@@ -1599,31 +1624,36 @@ static func _cooking_done_at(entry:Dictionary) -> float:
 var _bcast_active:=false
 var _bcast_shared:Dictionary={}
 var _bcast_cell_positions:Dictionary={}
-var _pending_farm_actor:=0
+var _pending_action_actor:=0
+var _pending_action_event_floor:=0
 var _road_project_stamp:Array=[]
 var _road_project_cached:Dictionary={}
 var _year_greenhouse_stamp:Array=[]
 var _year_greenhouse_cached:Dictionary={}
 
-func _publish_farm_snapshot(id:int) -> void:
+func _publish_action_snapshot(id:int) -> void:
 	# The actor needs the result immediately. Remote observers can share the
 	# latest state once the current network poll has dispatched its actions.
-	if _pending_farm_actor==0:_flush_farm_observers.call_deferred()
-	_pending_farm_actor=id
+	if _pending_action_actor==0:
+		# The first action may have just recorded the newest tool event.
+		_pending_action_event_floor=maxi(0,tool_action_counter-1)
+		_flush_action_observers.call_deferred()
+	_pending_action_actor=id
 	var started:=Time.get_ticks_usec() if t090_enabled and not t090_in_tick else -1
 	_send_snapshot(id)
-	_t090_end("farm_actor",started)
+	_t090_end("action_actor",started)
 
-func _flush_farm_observers() -> void:
-	if _pending_farm_actor==0:return
-	var current:=_pending_farm_actor
-	_pending_farm_actor=0
+func _flush_action_observers() -> void:
+	if _pending_action_actor==0:return
+	var current:=_pending_action_actor
+	_pending_action_actor=0
 	if world==null or shutting_down or not multiplayer.is_server():return
 	_broadcast_snapshots(0,false,current)
 
 func _broadcast_snapshots(requester:=0,defer_solo:=false,already_current:=0) -> void:
 	# An ordinary full broadcast can satisfy the pending observer update.
-	_pending_farm_actor=0
+	_pending_action_actor=0
+	_periodic_snapshot_tail.clear()
 	_begin_broadcast_share()
 	# On a dedicated server, queue the acting player's state before preparing
 	# the other recipients' views. Keep listen-host callback ordering intact.
@@ -1639,7 +1669,7 @@ func _broadcast_snapshots(requester:=0,defer_solo:=false,already_current:=0) -> 
 		# The action already queued a fresh snapshot for the room. Count it
 		# as the latest broadcast before scheduling the next periodic update.
 		broadcast_clock=0.0
-	_t090_end("farm_observers" if already_current!=0 else "action_bcast",action_started)
+	_t090_end("action_observers" if already_current!=0 else "action_bcast",action_started)
 
 func _begin_broadcast_share() -> void:
 	_bcast_active=not peers.has(1)
@@ -2661,6 +2691,9 @@ func _tool_action_now() -> int:
 func _record_tool_action(token:String,action:String,p:Vector2i,extra:String,pickup_items:Array=[],reel:Dictionary={}) -> void:
 	var now:=_tool_action_now()
 	_prune_tool_actions(now)
+	# Deliver the outstanding events before adding one that would evict them.
+	if _pending_action_actor!=0 and tool_actions.size()>=TOOL_ACTION_MAX and int(tool_actions[0].event.n)>_pending_action_event_floor:
+		_broadcast_snapshots()
 	tool_action_counter+=1
 	var event:={"n":tool_action_counter,"actor":_public_actor(token),"tool":action,"x":p.x,"y":p.y}
 	if action=="move_object":
@@ -2792,6 +2825,7 @@ func shutdown() -> bool:
 	blueprint_welcomed=false
 	multiplayer.multiplayer_peer.close()
 	peers.clear()
+	_periodic_snapshot_tail.clear()
 	_snapshot_bases.clear()
 	_view_interests.clear()
 	_view_layers.clear()

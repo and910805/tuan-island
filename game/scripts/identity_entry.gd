@@ -573,7 +573,7 @@ func show_update_prompt(required_protocol:int=-1) -> void:
 	if is_instance_valid(update_dialog):update_dialog.queue_free()
 	update_dialog=make_update_prompt(self,app,required_protocol)
 
-static func make_update_prompt(host:Node,game,required_protocol:int=-1) -> Control:
+static func make_update_prompt(host:Node,game,required_protocol:int=-1,legacy_room_rejection:bool=false) -> Control:
 	var previous_focus:Control=game.get_viewport().gui_get_focus_owner()
 	var overlay:=Control.new()
 	overlay.name="UpdateRequiredOverlay"
@@ -600,12 +600,14 @@ static func make_update_prompt(host:Node,game,required_protocol:int=-1) -> Contr
 	var content:=VBoxContainer.new()
 	content.add_theme_constant_override("separation",12)
 	inset.add_child(content)
-	var heading:Label=game.label("遊戲版本與島嶼不相容",24)
+	var heading:Label=game.label("核對房間版本與密碼" if legacy_room_rejection else "遊戲版本與島嶼不相容",24)
 	heading.add_theme_color_override("font_color",Color("294335"))
 	content.add_child(heading)
 	var current:=Session.PROTOCOL
 	var explanation:="請向島主確認這座島使用的版本，兩邊相容後就能一起遊玩。"
-	if required_protocol>current:
+	if legacy_room_rejection:
+		explanation="請先和島主核對版本。版本相同時，再檢查房間密碼。"
+	elif required_protocol>current:
 		explanation="這座島使用較新的版本。請向島主確認要安裝哪一版。"
 	elif required_protocol>0 and required_protocol<current:
 		explanation="這座島使用較舊的版本。請向島主確認可用的版本，或等島主更新伺服器。"

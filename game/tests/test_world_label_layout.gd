@@ -7,6 +7,13 @@ const MILL := Vector2i(44, 30)
 const MILL_KEY := "44,30"
 const MILL_TITLE := "麵粉磨坊 · 加工中 42%"
 
+class FocusProbe extends "res://scripts/world_view.gd":
+	var focus_calls:=0
+
+	func interaction_focus() -> String:
+		focus_calls+=1
+		return super.interaction_focus()
+
 var checks := 0
 var failures := 0
 
@@ -29,9 +36,40 @@ func run() -> void:
 	geometry_checks()
 	view_checks()
 	crowded_people_checks()
+	focus_checks()
 	await process_frame
 	print("WORLD_LABEL_LAYOUT_TESTS checks=%d failures=%d" % [checks, failures])
 	quit(int(failures > 0))
+
+func focus_checks() -> void:
+	var world:=World.new()
+	world.add_player("local","旅人")
+	var snapshot:=world.state.duplicate(true)
+	snapshot.players.local.x=40.5
+	snapshot.players.local.y=29.5
+	var view:=FocusProbe.new()
+	root.add_child(view)
+	view.set_process(false)
+	view.update_snapshot(snapshot,"local")
+	expect(view._draw_interaction_focus()=="board" and view._draw_interaction_focus()=="board","Repeated home draws keep the correct board prompt")
+	expect(view.focus_calls==1,"Repeated draws reuse the home interaction target")
+	view.show_target=true
+	view.target=Vector2i(38,32)
+	view._draw_interaction_focus()
+	view.target=Vector2i(39,32)
+	view._draw_interaction_focus()
+	view.facings["local"]=Vector2i.LEFT
+	view._draw_interaction_focus()
+	expect(view.focus_calls==4,"Cursor and player facing each refresh the focus within a snapshot")
+	snapshot.players.local.x=43.5
+	view.update_snapshot(snapshot,"local")
+	expect(view._draw_interaction_focus()=="shop" and view.focus_calls==5,"An updated position refreshes focus even when the same snapshot object is reused")
+	snapshot.region_id=World.JIBEI_SHORE.REGION
+	view.update_snapshot(snapshot,"local")
+	view._draw_interaction_focus()
+	view._draw_interaction_focus()
+	expect(view.focus_calls==7,"Other regions keep live focus computation")
+	view.queue_free()
 
 func crowded_people_checks()->void:
 	var world:=World.new()

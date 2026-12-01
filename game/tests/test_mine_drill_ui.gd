@@ -118,7 +118,7 @@ func check_motion()->void:
 	preview._process(0.2)
 	var still:Rect2=preview.texture.region
 	preview._process(0.2)
-	check(still.position.x==0 and preview.texture.region==still,"Reduced motion holds idle texture")
+	check(still.position.x==48 and preview.texture.region==still,"Reduced motion holds the first active drill frame")
 	app.sound.reduced_motion=reduced
 	preview.set_process(true)
 

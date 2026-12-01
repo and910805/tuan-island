@@ -241,7 +241,9 @@ func run()->void:
 	await tap(JOY_BUTTON_A)
 	await settle(8)
 	check("save applies motion",app.sound.reduced_motion!=before_motion and app.view.reduced_motion!=before_motion)
-	check("save applies compatibility to the renderer",app.sound.display_compatibility and DisplayServer.window_get_vsync_mode()==DisplayServer.VSYNC_DISABLED and Engine.max_fps==60)
+	var paced_draw:bool=OS.get_name()=="Windows" and RenderingServer.get_current_rendering_method()=="gl_compatibility"
+	check("save applies compatibility to the renderer",app.sound.display_compatibility and DisplayServer.window_get_vsync_mode()==DisplayServer.VSYNC_DISABLED and Engine.max_fps==(0 if paced_draw else 60))
+	if paced_draw:check("frames reach the 60 FPS draw pacer",app.compatibility_draw_due_usec>0 and RenderingServer.frame_pre_draw.is_connected(app._pace_compatibility_draw))
 	var stored=app.sound.get_script().new()
 	stored.load_preferences(app.settings_path)
 	check("reread saved settings",stored.reduced_motion==app.sound.reduced_motion and stored.preferred_text_scale==3 and stored.fixed_area_camera==(camera.selected==1) and stored.standard_fishing==(fishing.selected==1))
@@ -252,6 +254,9 @@ func run()->void:
 	await tap(JOY_BUTTON_B)
 	await settle(4)
 	check("B returns to the island",not is_instance_valid(app.modal))
+	app.sound.display_compatibility=false
+	app._apply_display_preferences()
+	check("standard display restores the original render settings",Engine.max_fps==app.default_frame_limit and DisplayServer.window_get_vsync_mode()==app.default_vsync_mode and not RenderingServer.frame_pre_draw.is_connected(app._pace_compatibility_draw))
 
 	print("COMFORT_QA checks=%d failures=%d window=%s"%[checks,failures.size(),size])
 	app.session.shutdown()
