@@ -1,7 +1,7 @@
 extends SceneTree
-## T016 shared resource race, two real WebSocket clients: the same HOME tree,
-## the same HOME rock and the public quarry are each raced by two islanders on
-## their final hit. Exactly one drop is paid, the loser's bag is unchanged,
+## T016 shared resource race, two real WebSocket clients: a natural tree, rock,
+## grass, player-planted tree and the public quarry are each raced by two
+## islanders on their final hit. Exactly one drop is paid, the other bag is unchanged,
 ## both clients see the same shared state, and a restart on the same save
 ## cannot produce a second drop.
 ##
@@ -11,8 +11,8 @@ extends SceneTree
 ## over loopback. Every Session lives in its own branch with its own
 ## SceneMultiplayer (SceneTree.set_multiplayer(api, branch)). Requests, notices
 ## and snapshots really travel through the RPC + WebSocket path. The clients
-## only read their own received snapshots; the server World is not touched after
-## seeding except for the on-disk save file read after the normal shutdown.
+## only read their own received snapshots. The test advances the authoritative
+## clock for reservation expiry and planted-tree maturation.
 ##
 ## RACE BARRIER: both clients call perform() in the same frame before either
 ## socket is polled again, so both requests are on the wire before the server
@@ -27,7 +27,8 @@ extends SceneTree
 ##   (33,28) and rock (35,25)).
 ## Inventories are the normal add_player starter bag. No damage/removed/quarry
 ## value is seeded: every hit, drop, removal and cooldown comes from requests.
-## Clock: real (no time scale). Durability: normal shutdown only.
+## The main loop uses real time. The scenario advances world time for reservation expiry and tree growth.
+## Durability: normal shutdown only.
 const Session=preload("res://scripts/session.gd")
 const World=preload("res://scripts/world.gd")
 const Schema=preload("res://scripts/save_schema.gd")
@@ -38,6 +39,8 @@ const ALPHA:="resource-race-alpha-token"
 const BETA:="resource-race-beta-token"
 const TREE:=Vector2i(33,28)
 const ROCK:=Vector2i(35,25)
+const GRASS:=Vector2i(36,24)
+const PLANTED:=Vector2i(32,25)
 const QUARRY:=Vector2i(54,25)
 const WEST:=Vector2(34.5,26.5)
 const EAST:=Vector2(52.5,25.5)
@@ -182,6 +185,8 @@ func seed_fixture()->bool:
 	w.save_path=save_path
 	# Map facts the scenario relies on, checked against the real map code.
 	expect(World.base_resource(TREE)=="tree" and World.base_resource(ROCK)=="rock","map: %s is a tree and %s is a rock"%[tile(TREE),tile(ROCK)])
+	expect(w.resource(GRASS)=="grass" and w.resource(PLANTED).is_empty() and
+		not w.protected(GRASS) and not w.protected(PLANTED),"Additional sites have wild grass and open planting ground")
 	expect(not w.protected(TREE) and not w.protected(ROCK) and not w.water(TREE) and not w.water(ROCK),"map: tree and rock are neither protected nor water")
 	expect(w.resource(TREE)=="tree" and w.resource(ROCK)=="rock" and w.state.removed.is_empty() and w.state.damage.is_empty(),"fresh World: targets standing, no removed/damage seeded")
 	for spot in [WEST,EAST]+TO_EAST:
@@ -367,7 +372,9 @@ func judge(label:String,outcome:Array,before:Array,points_before:Array,win_msg:S
 	var l:=1-w
 	var people:=[alpha,beta]
 	print("%s %s winner=%s loser_message=%s"%[TAG,label,people[w].label,outcome[l].message])
-	expect(str(outcome[w].message)==win_msg,"%s: winner message '%s'"%[label,outcome[w].message])
+	var winner_message:=str(outcome[w].message)
+	# The server appends skill level-up feedback after the action result.
+	expect(winner_message.get_slice("\n",0)==win_msg,"%s: winner message '%s'"%[label,winner_message])
 	expect(str(outcome[l].message).begins_with(loser_prefix),"%s: loser refused for the right reason '%s'"%[label,outcome[l].message])
 	var dw:=delta_of(people[w].bag(),before[w])
 	var dl:=delta_of(people[l].bag(),before[l])
@@ -419,6 +426,47 @@ func collect_raced_drop(target:Vector2i,items:Dictionary,before:Array,winner:int
 		expect(not people[index].session.snapshot.get("gather_drops",{}).has(cell_key),"collected bundle disappears from both clients")
 	expect(total==items,"both bags combined gain exactly one copy of the bundle")
 	expect(await walk([[alpha,[WEST]],[beta,[WEST]]]),"both return to the original tool range")
+
+func grass_and_planted_tree()->bool:
+	var people:=[alpha,beta]
+	var before:=[alpha.bag().duplicate(true),beta.bag().duplicate(true)]
+	var points:=[alpha.points(),beta.points()]
+	var fiber:=6 if World.WEATHER.at(alpha.time(),Regions.HOME).id=="windy" else 4
+	var outcome:=await race(alpha,beta,"axe",GRASS)
+	var winner:=judge("grass_race",outcome,before,points,GROUND_DROP,GONE,{},true)
+	if winner<0:return false
+	await collect_raced_drop(GRASS,{"fiber":fiber},before,winner,[Vector2(35.5,25.5)])
+	await replay(people[winner],int(outcome[winner].sequence),"axe",GRASS,"grass_race")
+
+	var planter:Client=alpha if int(alpha.bag().get("sapling",0))>0 else beta
+	var planted:=await act(planter,"plant_tree",PLANTED)
+	expect(planted.ok,"One islander plants a previously collected sapling through the network")
+	if not planted.ok:return false
+	await settle(people)
+	for client:Client in people:
+		expect(not client.session.snapshot.forest.get(tile(PLANTED),{}).get("mature",true),
+			"%s sees the same growing sapling"%client.label)
+	expect(server.world.step(World.TREE_TIME+1.0,true),"Fast-forward official growth for the planted tree")
+	await settle(people)
+	for client:Client in people:
+		expect(client.session.snapshot.forest.get(tile(PLANTED),{}).get("mature",false),
+			"%s sees the same mature tree"%client.label)
+	for client:Client in people:
+		var hit:=await act(client,"axe",PLANTED)
+		expect(hit.ok and hit.message.begins_with("砍樹 · 還需要"),"Each player contributes one real chop")
+	before=[alpha.bag().duplicate(true),beta.bag().duplicate(true)]
+	points=[alpha.points(),beta.points()]
+	outcome=await race(alpha,beta,"axe",PLANTED)
+	winner=judge("planted_tree_race",outcome,before,points,GROUND_DROP,GONE,{},true,[0,1])
+	if winner<0:return false
+	var bundle:=TREE_DROP.duplicate()
+	bundle.hardwood=World.HARDWOOD_YIELD
+	await collect_raced_drop(PLANTED,bundle,before,winner,[Vector2(33.5,26.5)])
+	await replay(people[winner],int(outcome[winner].sequence),"axe",PLANTED,"planted_tree_race")
+	for client:Client in people:
+		expect(not client.session.snapshot.forest.has(tile(PLANTED)) and client.removed().has(tile(PLANTED)),
+			"%s sees the planted tree removed exactly once"%client.label)
+	return true
 
 # --------------------------------------------------------------- scenario --
 
@@ -493,6 +541,8 @@ func scenario()->bool:
 	retry=await race(alpha,beta,"pick",ROCK)
 	expect(retry.size()==2 and not retry[0].ok and not retry[1].ok and retry[0].message==GONE and retry[1].message==GONE,"rock: fresh strikes by both after removal are refused (%s)"%str(retry))
 
+	if not await grass_and_planted_tree():return false
+
 	# 3. Walk to the public quarry by movement input; race the third quarry hit.
 	expect(await walk([[alpha,TO_EAST],[beta,TO_EAST]]),"both walk to the public quarry by movement input")
 	for c in [alpha,beta]:
@@ -530,8 +580,10 @@ func scenario()->bool:
 	expect(disk is Dictionary,"save file parses")
 	if not disk is Dictionary:return false
 	expect(Schema.validate(disk.duplicate(true),World.CROPS,World.BUILD,World.RECIPES,World.SIZE,World.TREE_TIME),"saved world passes SaveSchema")
-	expect(disk.removed.get(tile(TREE),false)==true and disk.removed.get(tile(ROCK),false)==true,"save holds the tree and rock as removed")
-	expect(not disk.damage.has(tile(TREE)) and not disk.damage.has(tile(ROCK)),"save holds no leftover damage on the tree or rock")
+	for target:Vector2i in [TREE,ROCK,GRASS,PLANTED]:
+		expect(disk.removed.get(tile(target),false)==true and not disk.damage.has(tile(target)),
+			"save preserves the removed resource with no leftover damage at %s"%tile(target))
+	expect(not disk.forest.has(tile(PLANTED)),"save does not reintroduce the felled planted tree")
 	expect(int(disk.quarry.hits)==0 and absf(float(disk.quarry.ready)-quarry_ready)<0.001,"save holds quarry hits 0 and the raced ready time")
 	var ledger=disk.get("ledger",{})
 	var journal:Array=ledger.get("entries",[])+ledger.get("rejected",[]) if ledger is Dictionary else []
@@ -551,7 +603,8 @@ func scenario()->bool:
 	expect(same_view(view(alpha),final[ALPHA]),"alpha state identical after restart")
 	expect(same_view(view(beta),final[BETA]),"beta state identical after restart")
 	for c in [alpha,beta]:
-		expect(c.removed().get(tile(TREE),false)==true and c.removed().get(tile(ROCK),false)==true,"%s sees the tree and rock still removed after restart"%c.label)
+		for target:Vector2i in [TREE,ROCK,GRASS,PLANTED]:
+			expect(c.removed().get(tile(target),false)==true,"%s still sees the removal at %s after restart"%[c.label,tile(target)])
 		expect(absf(float(c.quarry().get("ready",-1.0))-quarry_ready)<0.001 and int(c.quarry().get("hits",-1))==0,"%s sees the same quarry cooldown after restart"%c.label)
 
 	# 5. After restart: the quarry cannot pay instantly, felled targets cannot pay again.
@@ -563,7 +616,7 @@ func scenario()->bool:
 		expect(q.ok and q.message=="採石 · 再 2 下就能取出石材" and int(alpha.quarry().get("hits",-1))==1,"restart: cooled quarry starts a new 3-hit cycle, no instant drop (%s)"%q.message)
 	expect(ints(alpha.bag())==bags[0],"restart: quarry hit paid nothing")
 	expect(await walk([[alpha,TO_WEST],[beta,TO_WEST]]),"both walk back to the felled tree and rock")
-	for target in [[TREE,"axe"],[ROCK,"pick"]]:
+	for target in [[TREE,"axe"],[ROCK,"pick"],[GRASS,"axe"],[PLANTED,"axe"]]:
 		retry=await race(alpha,beta,str(target[1]),target[0])
 		expect(retry.size()==2 and retry[0].message==GONE and retry[1].message==GONE and not retry[0].ok and not retry[1].ok,"restart: %s on %s refused for both (%s)"%[target[1],tile(target[0]),str(retry)])
 	expect(ints(alpha.bag())==bags[0] and ints(beta.bag())==bags[1],"restart: no second drop for either client")

@@ -5313,7 +5313,8 @@ func _meadow_action(token:String,action:String,tile:Vector2i,extra:String)->Dict
 	if int(inventory.get(MEADOW.ITEM,0))<1:return fail("需要一顆蘿蔔才能放上供品台。")
 	give(inventory,MEADOW.ITEM,-1)
 	person[MEADOW.FIELD]=record|(1<<index)
-	if person[MEADOW.FIELD]==MEADOW.ALL_TABLES:return ok("三座供品都放好了。毛球醒了，走到牠身邊看看。")
+	if person[MEADOW.FIELD]==MEADOW.ALL_TABLES:
+		return {"ok":true,"message":"三座供品都放好了。毛球醒了，走到牠身邊看看。","meadow_awake":true}
 	return ok("放上一顆蘿蔔，毛球的耳朵動了一下。")
 
 func act(token: String, request_id: String, action: String, p: Vector2i, extra: String="") -> Dictionary:

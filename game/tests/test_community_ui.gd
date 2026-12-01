@@ -196,6 +196,7 @@ func run()->void:
 	app.session.receive_emote(actor,"home","thanks")
 	check(app.view.player_emotes.is_empty(),"Muted emotes stay hidden")
 	app.playing=true
+	app.controller_navigation=false
 	app._chat_menu()
 	var field:=app.modal.find_child("IslandChatInput",true,false) as LineEdit
 	check(root.gui_get_focus_owner()==field and app.movement_direction()==Vector2.ZERO,"Chat input owns focus and suspends movement")
@@ -214,6 +215,7 @@ func run()->void:
 	app.session.receive_island_chat("home","米粒","測試靜音")
 	check(app.island_messages.size()==1,"Muted chat does not enter history")
 	app._close_modal()
+	await verify_chat_presets(app)
 	preload("res://scripts/life_ui_tasks.gd").island_notes(app)
 	var draft:=app.modal.find_child("IslandNoteDraft",true,false) as LineEdit
 	var notes:=app.modal.find_child("IslandNoteList",true,false) as VBoxContainer
@@ -330,6 +332,70 @@ func run()->void:
 	await process_frame
 	print("COMMUNITY_UI_TEST checks=%d failures=%d"%[checks,failures])
 	quit(int(failures>0))
+
+func chat_pad(index:int)->void:
+	var event:=InputEventJoypadButton.new()
+	event.button_index=index
+	event.pressed=true
+	Input.parse_input_event(event)
+	await process_frame
+	var release:=event.duplicate() as InputEventJoypadButton
+	release.pressed=false
+	Input.parse_input_event(release)
+	await process_frame
+
+func verify_chat_presets(app)->void:
+	app.mute_chat=false
+	var count:int=app.island_messages.size()
+	var previous_scale:int=app.sound.preferred_text_scale
+	for size:Vector2i in [Vector2i(1024,640),Vector2i(1280,800)]:
+		root.size=size
+		app.sound.preferred_text_scale=3
+		app._apply_font_scale_tree()
+		await process_frame
+		await chat_pad(JOY_BUTTON_LEFT_STICK)
+		await chat_pad(JOY_BUTTON_DPAD_RIGHT)
+		await chat_pad(JOY_BUTTON_A)
+		if not is_instance_valid(app.modal):
+			check(false,"The island shortcuts open the greetings menu")
+			return
+		var initial_focus:=root.gui_get_focus_owner()
+		check(initial_focus!=null and initial_focus.name=="OpenIslandChat",
+			"Greetings start on area chat (focused %s)"%[initial_focus.name if initial_focus!=null else "none"])
+		await chat_pad(JOY_BUTTON_A)
+		var field:=app.modal.find_child("IslandChatInput",true,false) as LineEdit
+		if field==null:
+			check(false,"Controller A opens the chat draft")
+			app._close_modal()
+			return
+		var first:=app.modal.find_child("IslandChatQuickHelp",true,false) as Button
+		var second:=app.modal.find_child("IslandChatQuickTogether",true,false) as Button
+		var send:=app.modal.find_child("IslandChatSend",true,false) as Button
+		check(root.gui_get_focus_owner()==first and fully_visible(first) and fully_visible(send),"Chat starts on a visible quick message in large text mode")
+		await chat_pad(JOY_BUTTON_DPAD_RIGHT)
+		check(root.gui_get_focus_owner()==second,"D-pad moves to the next common phrase")
+		await chat_pad(JOY_BUTTON_A)
+		check(field.text=="一起來這裡吧！" and root.gui_get_focus_owner()==send and app.island_messages.size()==count,
+			"Selecting a phrase fills the draft and focuses Send without broadcasting")
+		check(app.movement_direction()==Vector2.ZERO,"Controller chat suspends character movement")
+		var output:=OS.get_environment("TUAN_CHAT_QA_OUTPUT")
+		if not output.is_empty() and DisplayServer.get_name()!="headless":
+			await create_timer(0.25).timeout
+			await RenderingServer.frame_post_draw
+			check(root.get_texture().get_image().save_png(output.path_join("chat-%d.png"%size.x))==OK,"Chat screenshot saved")
+		if size.x==1024:
+			await chat_pad(JOY_BUTTON_B)
+			check(app.modal==null and app.island_messages.size()==count,"Cancelling a draft sends nothing")
+		else:
+			app.session.chat_sent_at.erase(1)
+			app.session.rates[1]=[]
+			await chat_pad(JOY_BUTTON_A)
+			check(app.island_messages.size()==count+1 and app.island_messages.back().ends_with("一起來這裡吧！") and field.text.is_empty(),
+				"Confirm sends exactly one phrase through the existing area chat")
+			await chat_pad(JOY_BUTTON_B)
+			check(app.modal==null,"Controller B returns to the island")
+	app.sound.preferred_text_scale=previous_scale
+	app._apply_font_scale_tree()
 
 func verify_live_project_news(app) -> void:
 	var journal:Control=app.modal

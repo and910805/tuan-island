@@ -210,7 +210,7 @@ static func story_text(value)->String:
 	return str(value)
 
 static func plan_text(kind:String)->String:
-	return "目前全年可種，澆水後約 %d 秒成熟"%int(Flower.CROPS[kind].time)
+	return "田尾育苗床全年可種，澆水後約 %d 秒成熟"%int(Flower.CROPS[kind].time)
 
 # ── main.gd 掛點 ───────────────────────────────────────────
 
@@ -1141,7 +1141,10 @@ static func plan_page(app,page:VBoxContainer,record:Dictionary)->void:
 	notes.add_child(choice)
 	var cookie:Dictionary=Flower.COOKIE.garden_cookie
 	var cookie_line:="花園餅乾： "+"＋".join(PackedStringArray(cookie.ingredients.keys().map(func(id):return "%s %d"%[item_name(id),int(cookie.ingredients[id])])))+" → %d 份，%d 秒。"%[int(cookie.yield),int(cookie.time)]
-	for entry in [[Flower.SEEDS[Flower.FLOWERS[0]],"FlowerDesignSave","留種方法　一株收成換一包（%d 秒）"%int(Flower.SAVE_SECONDS)],
+	var seed_line:="留種方法　藍花 %d 朵／蜜橙花 %d 朵／風鈴香草 %d 株，各換一包（%d 秒）"%[
+		Flower.save_flower_cost("bluebell"),Flower.save_flower_cost("orange_blossom"),
+		Flower.save_flower_cost("chime_herb"),int(Flower.SAVE_SECONDS)]
+	for entry in [[Flower.SEEDS[Flower.FLOWERS[0]],"FlowerDesignSave",seed_line],
 			[str(Flower.DYE.item),"FlowerPlanDye","染料配方：鈴蘭藍花 %d → 藍色染料 %d。"%[int(Flower.DYE.ingredients.values()[0]),int(Flower.DYE.yield)]],
 			["garden_cookie","FlowerDesignCookie",cookie_line]]:
 		var recipe:=row(choice)

@@ -1,5 +1,5 @@
 extends SceneTree
-## T067 deep mine (B6–B15) two-client Session verification: surface hoist, deep
+## T016 and T067 two-client Session verification: surface copper, hoist, deep
 ## lift, same-node and commission races, disconnect/rejoin and restart persistence.
 ##
 ## LEVEL: one machine, ONE Godot process. Inside the single SceneTree a real
@@ -35,6 +35,8 @@ const BETA:="deep-session-beta-token"
 const GAMMA:="deep-session-gamma-token"
 const SURFACE:="jinguashi"
 const SURFACE_ARRIVAL:=Vector2(27.5,19.5)
+const SURFACE_COPPER:=Vector2i(28,20)
+const SURFACE_COOLDOWN_MESSAGE:="這個礦點正在整理，請稍候。"
 const NODE:=Vector2i(20,20)
 const LANE_Y:=19.5
 const STRIKE_SPOT:=Vector2(19.0,19.5)
@@ -295,6 +297,28 @@ var alpha:Client
 var beta:Client
 var gamma:Client
 
+func race_surface_copper()->bool:
+	var before:=[alpha.bag().duplicate(true),beta.bag().duplicate(true)]
+	var outcomes:=await race(alpha,beta,"pick",SURFACE_COPPER)
+	var one_winner:=outcomes==[true,false] or outcomes==[false,true]
+	expect(one_winner,"the same surface copper vein accepts exactly one concurrent strike")
+	if not one_winner:return false
+	var payout:={"copper_ore":World.JINGUASHI.YIELD}
+	var people:=[alpha,beta]
+	for i in people.size():
+		expect(delta_of(people[i].bag(),before[i])==(payout if outcomes[i] else {}),
+			"%s receives only the expected copper payout"%people[i].label)
+	return true
+
+func verify_surface_cooldown()->void:
+	var before:=[alpha.bag().duplicate(true),beta.bag().duplicate(true)]
+	var people:=[alpha,beta]
+	for i in people.size():
+		var refused:=await act(people[i],"pick",SURFACE_COPPER)
+		expect(refused.replied and not refused.ok and refused.message==SURFACE_COOLDOWN_MESSAGE,
+			"%s cannot mine the cooling surface vein after restart"%people[i].label)
+		expect(delta_of(people[i].bag(),before[i]).is_empty(),"cooldown refusal does not award copper")
+
 func scenario()->bool:
 	expect(seed_fixture(),"SEEDED FIXTURE written to TEMP and accepted by SaveSchema.validate")
 	if save_path.is_empty() or not FileAccess.file_exists(save_path):return false
@@ -312,6 +336,30 @@ func scenario()->bool:
 	expect(alpha.session.world==null and beta.session.world==null,"client Sessions hold no World (snapshots only)")
 	expect(alpha.session.own_id!=beta.session.own_id,"distinct tokens give distinct public ids")
 	print("MINE_DEEP_SESSION_LABEL machine=single process=single transport=%s loopback=127.0.0.1:%d clients=2(+1 late joiner) fixture=SEEDED(unlocked=9,pumped=24,surface positions,picks,B9 commission kits) clock=real shutdown=normal-only(not crash durability)"%["websocket" if ws else "UNEXPECTED",port])
+	if not await race_surface_copper():return false
+	var surface_bags:=[ints(alpha.bag()),ints(beta.bag())]
+	await leave(alpha)
+	await leave(beta)
+	expect(server.shutdown(),"server saves the raced surface vein on normal shutdown")
+	await process_frame
+	server_branch.queue_free()
+	var surface_save=JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	expect(surface_save is Dictionary,"saved surface world parses")
+	if not surface_save is Dictionary:return false
+	var deadline:=float(surface_save.jinguashi.ready.get("28,20",0.0))
+	expect(deadline>float(surface_save.time),"the saved surface vein has a future cooldown deadline")
+	port=start_server()
+	expect(port>0,"server restarts with the raced surface vein")
+	if port==0:return false
+	alpha=await join("alpha",ALPHA,port)
+	beta=await join("beta",BETA,port)
+	expect(joined(alpha) and joined(beta),"both miners rejoin on the surface")
+	if not joined(alpha) or not joined(beta):return false
+	expect([ints(alpha.bag()),ints(beta.bag())]==surface_bags,"both copper inventories survive restart exactly")
+	await verify_surface_cooldown()
+	var cooled:=await wait_until(func():return float(alpha.session.snapshot.get("time",0.0))>=deadline,World.JINGUASHI.COOLDOWN+3.0)
+	expect(cooled,"surface vein cooldown ends with the normal world clock")
+	if not cooled or not await race_surface_copper():return false
 
 	# 1. seeded depth + surface hoist landings.
 	for c in [alpha,beta]:

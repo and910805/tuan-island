@@ -17,7 +17,8 @@ static func icon(kind:String="machine")->Texture2D:
 
 static func frame_for(obj:Dictionary,now:float,elapsed:float,reduced_motion:bool)->int:
 	var job:Dictionary=obj.get("job",{})
-	if reduced_motion or job.is_empty() or float(job.get("ready",0))<=now:return 0
+	if job.is_empty() or float(job.get("ready",0))<=now:return 0
+	if reduced_motion:return 1
 	return 1+posmod(floori(elapsed*7.0),4)
 
 static func draw(canvas:CanvasItem,at:Vector2,obj:Dictionary,now:float,elapsed:float,reduced_motion:bool)->void:

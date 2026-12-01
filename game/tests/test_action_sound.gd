@@ -25,6 +25,7 @@ func run()->void:
 	cues.append(Audio.JOURNAL_PAGE)
 	cues.append(Audio.KILN_SHUTTER)
 	cues.append(Audio.XINPU_WIND)
+	cues.append_array(["meadow_lantern",Audio.MEADOW_AWAKE,"meadow_gift"])
 	for surface:String in Step.SURFACES:cues.append("step_"+surface)
 	var distinct:Dictionary={}
 	for cue:String in cues:

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const CropCatalog=preload("res://scripts/crop_catalog.gd")
 const STARTER_CELL := Vector2i(38,29)
 const BOARD_COST := {"wood":30,"stone":10}
 const STARTER_COST := {"wood":12,"stone":8,"fiber":4}
@@ -174,13 +175,19 @@ static func first_crop_step(state: Dictionary, owner: String) -> Dictionary:
 		for item in person.get("crops_discoveries",{}):mine[item]=1
 	if mine is Dictionary and not mine.is_empty():
 		var carried := ""
-		for item in ["radish"] + mine.keys():
-			if int(mine.get(item, 0)) > 0 and int(bag.get(item, 0)) > 0:
-				carried = str(item)
+		for kind in ["radish"] + mine.keys():
+			if int(mine.get(kind,0))<=0:continue
+			if int(bag.get(kind,0))>0:
+				carried=str(kind)
+				break
+			var quality:=CropCatalog.QUALITY_PREFIX+str(kind)
+			if CropCatalog.quality_item(quality) and int(bag.get(quality,0))>0:
+				carried=quality
 				break
 		if not carried.is_empty():
 			var bin: Vector2i = preload("res://scripts/shipping.gd").cell_for(state)
 			var text := "把蘿蔔帶到出貨箱" if carried == "radish" else "把收成帶到出貨箱"
+			if CropCatalog.quality_item(carried):text="把優良%s帶到出貨箱"%CropCatalog.CROPS[CropCatalog.base_kind(carried)].name
 			if bin == NO_PLOT_CELL:
 				text = "出貨箱被擋住了，先清出位置"
 			return {"id": "ship", "text": text, "cell": bin, "item": carried}

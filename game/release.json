@@ -1,6 +1,6 @@
 {
   "version": "0.50-dev",
-  "build": 34,
+  "build": 35,
   "protocol": 53,
   "engine": "4.7.2",
   "tests": [
@@ -836,6 +836,7 @@
     "test_travel_footer",
     "test_taiwan_memory_map_scene",
     "test_wangan_opening_scene",
+    "test_wangan_late_arrival",
     "test_souvenir_exchange_scene",
     "test_table_warmer_scene",
     "test_lanyang_revisit_scene",

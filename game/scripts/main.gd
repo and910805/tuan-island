@@ -1357,6 +1357,9 @@ func _layout_preview() -> void:
 				var numeric:bool=modal.get_meta("room_text_numeric",false)
 				modal.size=Vector2(minf(500 if numeric else 736,bounds.x-48),minf(366 if numeric else 494,bounds.y-48))
 				modal.position=(bounds-modal.size)/2
+			"island_chat":
+				modal.size=Vector2(minf(620,bounds.x-48),minf(496,bounds.y-64))
+				modal.position=(bounds-modal.size)/2
 			"wangan_repair_story":
 				preload("res://scripts/wangan_repair_story.gd").layout(self,bounds)
 			"locked_shared_chest":
@@ -2463,6 +2466,7 @@ func _action_completed(sequence:int,action:String,result:Dictionary) -> void:
 		else:gather_hold.clear()
 	if sound and playing and result.get("ok",false) and not result.get("porter_rock_warning",false):
 		var cue:=SoftAudio.action_cue(action,str(result.get("animal","")),result.get("mill_claimed",false))
+		if action==World.MEADOW.OFFER and result.get("meadow_awake",false):cue=SoftAudio.MEADOW_AWAKE
 		if not cue.is_empty():sound.defer_action(cue)
 	if action=="undo_build":undo_ui.complete(result)
 	if action=="ship" and modal is ShippingPanel and modal.pending_sequence==sequence:
@@ -3288,8 +3292,9 @@ func _input(event:InputEvent) -> void:
 				return
 		var resident_controls:bool=is_instance_valid(modal) and (modal.get_meta("life_modal_layout","")=="resident_dialogue" or modal.has_meta("resident_gift_picker"))
 		var board_controls:bool=is_instance_valid(modal) and modal.get_meta("life_modal_layout","")=="community_board"
+		var social_controls:bool=is_instance_valid(modal) and modal.has_meta("island_social")
 		var seed_controls:=_seed_catalog_open()
-		if is_instance_valid(modal) and (board_controls or resident_controls or seed_controls or modal.has_meta("trade_view") or modal.has_meta("pocket_guide") or modal.get_meta("life_modal_layout","")=="workshop_guide" or modal.find_child("PauseTrade",true,false)!=null or modal.find_child("SaveComfort",true,false)!=null):
+		if is_instance_valid(modal) and (board_controls or resident_controls or social_controls or seed_controls or modal.has_meta("trade_view") or modal.has_meta("pocket_guide") or modal.get_meta("life_modal_layout","")=="workshop_guide" or modal.find_child("PauseTrade",true,false)!=null or modal.find_child("SaveComfort",true,false)!=null):
 			if _controller_menu_direction(event.button_index,board_controls):
 				get_viewport().set_input_as_handled()
 				return
@@ -3307,7 +3312,7 @@ func _input(event:InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 			var focused:=get_viewport().gui_get_focus_owner() as BaseButton
-			if focused!=null and modal.is_ancestor_of(focused) and not focused.disabled and (focused is CheckBox or focused is CheckButton or focused.name in ["BuildPlace","SaveComfort","PauseTrade","PauseComfort","PauseHelp"] or (board_controls or resident_controls or seed_controls or modal.has_meta("trade_view")) and focused is Button):
+			if focused!=null and modal.is_ancestor_of(focused) and not focused.disabled and (focused is CheckBox or focused is CheckButton or focused.name in ["BuildPlace","SaveComfort","PauseTrade","PauseComfort","PauseHelp"] or (board_controls or resident_controls or social_controls or seed_controls or modal.has_meta("trade_view")) and focused is Button):
 				if focused.name=="BuildPlace":controller_aim=true
 				if focused.toggle_mode:focused.button_pressed=not focused.button_pressed
 				focused.pressed.emit()
@@ -6788,7 +6793,11 @@ func _show_emote(actor:String,region:String,caption:String) -> void:
 func _emote_menu() -> void:
 	var aim:Vector2i=_controller_target() if controller_aim else view.to_cell(get_viewport().get_mouse_position())
 	var content:=_open_modal("島民招呼")
-	content.add_child(button("區域聊天",_chat_menu))
+	modal.set_meta("island_social",true)
+	var chat:=button("區域聊天",_chat_menu)
+	chat.name="OpenIslandChat"
+	content.add_child(chat)
+	if controller_navigation:chat.grab_focus()
 	var marker:=button("地圖標記",_map_signal_menu.bind(aim))
 	marker.name="OpenMapSignals"
 	content.add_child(marker)
@@ -6826,9 +6835,12 @@ func _receive_island_chat(region:String,sender:String,message:String) -> void:
 
 func _chat_menu() -> void:
 	var content:=_open_modal("區域聊天")
+	modal.set_meta("island_social",true)
+	modal.set_meta("life_modal_layout","island_chat")
 	var history:=RichTextLabel.new()
 	history.name="IslandChatHistory"
-	history.custom_minimum_size.y=180
+	history.custom_minimum_size.y=128
+	history.add_theme_color_override("default_color",Color("384735"))
 	history.scroll_following=true
 	history.text="\n".join(island_messages)
 	content.add_child(history)
@@ -6836,6 +6848,7 @@ func _chat_menu() -> void:
 	field.name="IslandChatInput"
 	field.max_length=Session.CHAT_LENGTH
 	field.placeholder_text="輸入訊息，按 Enter 送出"
+	field.custom_minimum_size.y=40
 	content.add_child(field)
 	var submit:=func(raw:String):
 		var message:=Session.chat_text(raw)
@@ -6843,13 +6856,34 @@ func _chat_menu() -> void:
 		session.perform("island_chat",Vector2i.ZERO,message)
 		field.clear()
 	field.text_submitted.connect(submit)
-	content.add_child(button("送出",func():submit.call(field.text)))
-	content.add_child(button("顯示聊天" if mute_chat else "隱藏聊天",func():
+	var phrases:=HFlowContainer.new()
+	phrases.add_theme_constant_override("h_separation",6)
+	content.add_child(phrases)
+	var send:=button("送出",func():submit.call(field.text))
+	send.name="IslandChatSend"
+	for preset in [["Help","請幫忙","可以幫我一下嗎？"],["Together","一起來","一起來這裡吧！"],["Thanks","謝謝","謝謝，辛苦了！"]]:
+		var quick:=button(preset[1],func():
+			field.text=preset[2]
+			field.caret_column=field.text.length()
+			if controller_navigation:send.grab_focus()
+			else:field.grab_focus())
+		quick.name="IslandChatQuick"+preset[0]
+		phrases.add_child(quick)
+	var actions:=HBoxContainer.new()
+	actions.add_theme_constant_override("separation",8)
+	content.add_child(actions)
+	send.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	actions.add_child(send)
+	actions.add_child(button("顯示聊天" if mute_chat else "隱藏聊天",func():
 		mute_chat=not mute_chat
 		island_messages.clear()
 		_chat_menu()
 	))
-	field.grab_focus()
+	if controller_navigation:
+		phrases.get_child(0).grab_focus()
+		if modal_feedback:modal_feedback.text="方向鍵選常用訊息 · A 確認 · B 返回"
+	else:field.grab_focus()
+	_layout_preview.call_deferred()
 
 func _trade_menu() -> void:
 	preload("res://scripts/trade_ui.gd").open(self)

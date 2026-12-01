@@ -23,8 +23,9 @@ const MAGONG_CUES:={"magong_lantern":0.42,"magong_burst":0.65,"magong_watch":0.9
 const LUKANG_CUES:={"lukang_woodfish":0.5,"lukang_noon":0.94,"lukang_sip":0.4}
 const WANGAN_REPAIR_CUES := {"wangan_sign_tap": 0.32, "wangan_rope_set": 0.26, "wangan_vane": 0.68, "wangan_snack": 0.8}
 const MEADOW_WARNING:="meadow_warning"
+const MEADOW_AWAKE:="meadow_awake"
 const PORTER_ROCK_WARNING:="porter_rock_warning"
-const WORLD_CUES:=["machine_start","machine_claim","farm_pass","chicken","cow","sheep","duck","feed_trough","basket","meal_serve","meal_claim","stove_start","stove_claim","meadow_lantern","meadow_gift","guardian_raise","guardian_drop"]+PORTER_CUES
+const WORLD_CUES:=["machine_start","machine_claim","farm_pass","chicken","cow","sheep","duck","feed_trough","basket","meal_serve","meal_claim","stove_start","stove_claim","meadow_lantern",MEADOW_AWAKE,"meadow_gift","guardian_raise","guardian_drop"]+PORTER_CUES
 const NEARBY_TOOLS:=["axe","pick","harvest","hoe","seed","water","build","remove","plant_tree","move_object"]
 const NEARBY_RADIUS:=9.0
 const NEARBY_MAX_GAIN:=0.32
@@ -393,6 +394,7 @@ static func make_cue(kind:String) -> AudioStreamWAV:
 	if kind.begins_with("step_"):duration=0.14
 	if kind in WORLD_CUES:duration=0.36
 	if kind==MEADOW_WARNING:duration=1.32
+	if kind==MEADOW_AWAKE:duration=0.78
 	if kind==PORTER_ROCK_WARNING:duration=0.64
 	if kind=="cart_roll":duration=CART_ROLL_SECONDS
 	if HAIKOU_CUES.has(kind):duration=HAIKOU_CUES[kind]
@@ -546,6 +548,13 @@ static func make_cue(kind:String) -> AudioStreamWAV:
 				envelope=1.0
 			"meadow_lantern":
 				wave=burst(t,0.055)*grain(i)*0.14+note(t-0.025,660.0,0.19)*0.7+note(t-0.12,990.0,0.22)*0.49
+				envelope=1.0
+			MEADOW_AWAKE:
+				# A quiet rising yawn resolves into two soft notes from the offering lamps.
+				var yawn:=minf(t/0.09,1.0)*burst(t,0.46)
+				var voice:=TAU*(164.0*t+120.0*t*t)
+				wave=yawn*(sin(voice)*0.13+sin(voice*2.0)*0.026)
+				wave+=note(t-0.28,391.995,0.26)*0.62+note(t-0.41,523.25,0.34)*0.68
 				envelope=1.0
 			"meadow_gift":
 				wave=note(t,392.0,0.19)*0.67+note(t-0.066,523.25,0.22)*0.54+note(t-0.15,659.25,0.20)*0.55

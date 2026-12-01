@@ -17,7 +17,7 @@ const World=preload("res://scripts/world.gd")
 const Goals=World.RESIDENT_GOALS
 
 const FLOW_NAME:="AruParkPhotoFlow"
-const BUSY_META:="aru_park_photo_busy"
+const BUSY_META:="island_photo_capture_busy"
 const PREVIEW_META:="aru_park_photo_preview"
 const ACK_TIMEOUT_MS:=10000
 const SNAPSHOT_ZOOM:=4.0

@@ -404,10 +404,7 @@ static func prereq_met(state:Dictionary,token:String,prereq:Dictionary) -> bool:
 		"visited":
 			var book:Variant=person.get("travel_book")
 			return book is Dictionary and book.get("visited") is Dictionary and book.visited.get(str(prereq.region),false)==true
-		"tea_flag":
-			var tea:Variant=state.get("tea_ceramics")
-			if not tea is Dictionary or not tea.get("players") is Dictionary:return false
-			return TeaCeramics.own_record(state,token).get(str(prereq.key),false)==true
+		"tea_flag":return TeaCeramics.has_flag(state,token,str(prereq.key))
 		"flower_phase_at_least":
 			var want:=FlowerNursery.PHASES.find(str(prereq.phase))
 			if want<0:return false

@@ -41,6 +41,14 @@ static func fresh() -> Dictionary:
 static func own_record(state:Dictionary,actor:String) -> Dictionary:
 	return state.tea_ceramics.players.get(actor,FRESH).duplicate(true)
 
+static func has_flag(state:Dictionary,actor:String,flag:String) -> bool:
+	var tea:Variant=state.get("tea_ceramics")
+	if not tea is Dictionary or not tea.get("players") is Dictionary:return false
+	var record:Variant=tea.players.get(actor,FRESH)
+	if not record is Dictionary:return false
+	var value:Variant=record.get(flag,false)
+	return value is bool and value
+
 static func valid(state:Dictionary) -> bool:
 	var data=state.get("tea_ceramics")
 	if not data is Dictionary or data.size()!=1 or not data.get("players") is Dictionary:return false

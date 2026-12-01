@@ -80,6 +80,20 @@ func open_voyage() -> void:
 
 func photograph(path:String,file:String) -> void:
 	expect(app.voyage_photo.visible and not app.hud.visible,"Camera is offered while sailing")
+	var overlay:=ColorRect.new()
+	overlay.color=Color.MAGENTA
+	overlay.size=Vector2(24,24)
+	overlay.position=root.get_visible_rect().size*0.5+Vector2(96,0)
+	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	overlay.z_index=100
+	app.ui.add_child(overlay)
+	var preserved_photo_mode:=file=="02-with-guest.png"
+	app.view.photograph_mode=preserved_photo_mode
+	await RenderingServer.frame_post_draw
+	var viewport_center:=Vector2i(root.get_texture().get_size())/2
+	var marker_offset:=Vector2i(108,12)
+	var live:=root.get_texture().get_image()
+	expect(live.get_pixelv(viewport_center+marker_offset).is_equal_approx(Color.MAGENTA),"An overlay outside the HUD is visible before taking the photo")
 	app.voyage_photo.pressed.emit()
 	await RenderingServer.frame_post_draw
 	await process_frame
@@ -87,6 +101,12 @@ func photograph(path:String,file:String) -> void:
 	if FileAccess.file_exists(path):
 		var picture:=Image.load_from_file(path)
 		expect(picture!=null and picture.get_size()==Vector2i(Vector2(root.get_texture().get_size())*0.65),"Photo frames the center of the sailing viewport")
+		if picture!=null and not picture.is_empty():
+			expect(not picture.get_pixelv(picture.get_size()/2+marker_offset).is_equal_approx(Color.MAGENTA),"The saved photo excludes overlays outside the HUD")
+	expect(app.ui.visible and app.voyage_return.visible,"Capture restores the UI and return button")
+	expect(app.view.photograph_mode==preserved_photo_mode,"Capture restores the previous camera presentation mode")
+	app.view.photograph_mode=false
+	overlay.queue_free()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture-dir=") and FileAccess.file_exists(path):
 			expect(Image.load_from_file(path).save_png(arg.trim_prefix("--capture-dir=").path_join(file))==OK,"Keep photo evidence: "+file)

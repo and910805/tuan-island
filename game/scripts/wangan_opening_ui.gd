@@ -120,6 +120,7 @@ static func show_arrival(app) -> void:
 ## beside the plot. Away from the starting dock (e.g. a card shown at World.SPAWN)
 ## it says 回 instead of 去.
 static func cta_text(app) -> String:
+	if ChapterOne.starter_plot_free(app.session.snapshot).is_empty():return "先去找空地"
 	var person:Dictionary=app.session.snapshot.get("players",{}).get(app.session.own_id,{})
 	return CTA_AWAY if not person.is_empty() and not ChapterOne.at_starting_dock(person) else CTA_DOCK
 

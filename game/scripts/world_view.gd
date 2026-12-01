@@ -111,6 +111,9 @@ var _edge_rows_n:Dictionary={}
 var _edge_rows_w:Dictionary={}
 var _edge_parse:Dictionary={}
 var _edge_ref=null
+var _overhead_object_ref=null
+var _shelter_keys:Array[String]=[]
+var _arch_keys:Array[String]=[]
 const FEEDBACK_ICONS:={"radish":3,"lettuce":4,"wheat":5,"radish_seed":6,"lettuce_seed":7,"wheat_seed":8,
 	"carrot":18,"potato":19,"tomato":20,"carrot_seed":21,"potato_seed":22,"tomato_seed":23}
 const MACHINES:={"tiller":["till_area","last_till"],"seeder":["seed_area","last_seed"],"harvester":["harvest_area","last_harvest"]}
@@ -562,6 +565,7 @@ func update_snapshot(snapshot:Dictionary,id:String) -> Array:
 	fishing_feedback.update(snapshot,id,elapsed)
 	data=snapshot
 	_index_edges()
+	_overhead_object_ref=null
 	active_market_carts.clear()
 	own_market_cart_open=false
 	occupied_hollow_beds.clear()
@@ -1229,6 +1233,18 @@ func ore_cart_position(stage:int) -> Vector2:
 	var step:=floori(index)
 	return Vector2(World.ORE_ROUTE.TRACK[step]).lerp(Vector2(World.ORE_ROUTE.TRACK[step+1]),index-step)
 
+func _index_overhead_objects(objects:Dictionary) -> void:
+	_overhead_object_ref=objects
+	_shelter_keys.clear()
+	_arch_keys.clear()
+	for key:String in objects:
+		var object:Dictionary=objects[key]
+		var kind:Variant=object.get("type")
+		if kind in Industry.ARCHES and Industry.square_part(object)==0:
+			_arch_keys.append(key)
+		elif (kind==Industry.COAST_AWNING or kind==Industry.IMPERFECT_TEA_PAVILION) and Industry.square_part(object)==0:
+			_shelter_keys.append(key)
+
 func _draw() -> void:
 	chicken_draw_stats={"ground":0,"carried":0}
 	if data.is_empty():return
@@ -1771,17 +1787,17 @@ func _draw() -> void:
 	var canopies:Array[Vector2i]=[]
 	var pavilions:Array[Vector2i]=[]
 	var visible_props:=Rect2i(from,to-from).grow(3)
-	for key:String in data.get("objects",{}):
-		var awning:Dictionary=data.objects[key]
+	if not is_same(objects,_overhead_object_ref):_index_overhead_objects(objects)
+	for key:String in _shelter_keys:
+		var awning:Dictionary=objects[key]
 		var awning_type:String=str(awning.get("type",""))
-		if awning_type==Industry.IMPERFECT_TEA_PAVILION and Industry.square_part(awning)==0:
+		if awning_type==Industry.IMPERFECT_TEA_PAVILION:
 			var shelter_cell:=World.cell(key)
 			# T12: ground, shadow and the lower four posts sit under every walker; the canopy follows later.
 			if visible_props.has_point(shelter_cell):
 				pavilions.append(shelter_cell)
 				PavilionArt.draw_base(self,screen(Vector2(shelter_cell)))
 			continue
-		if awning_type!=Industry.COAST_AWNING or Industry.square_part(awning)!=0:continue
 		var tile:=World.cell(key)
 		if not visible_props.has_point(tile):continue
 		canopies.append(tile)
@@ -3113,12 +3129,10 @@ func _draw() -> void:
 			draw_rect(Rect2(heart,Vector2(4,4)),Color("d98e87"))
 			draw_rect(Rect2(heart+Vector2(5,0),Vector2(4,4)),Color("d98e87"))
 			draw_rect(Rect2(heart+Vector2(2,3),Vector2(5,4)),Color("d98e87"))
-	var arch_view:=Rect2i(from,to-from).grow(3)
-	for arch_key:String in data.get("objects",{}):
-		var arch:Dictionary=data.objects[arch_key]
-		if arch.get("type") not in Industry.ARCHES or Industry.square_part(arch)!=0:continue
+	for arch_key:String in _arch_keys:
+		var arch:Dictionary=objects[arch_key]
 		var tile:=World.cell(arch_key)
-		if arch_view.has_point(tile):
+		if visible_props.has_point(tile):
 			draw_arch(screen(Vector2(tile)),str(arch.type),arch.get("vine_color","pink"),Industry.is_vertical(arch),Color.WHITE,"crown")
 	# Local player only; the body is drawn at display_positions, so occlusion uses that.
 	var local_drawn:Vector2=display_positions.get(player_id,Vector2.INF)
@@ -5307,12 +5321,12 @@ func object_sprite(at:Vector2,kind:String,object_data:Dictionary={}) -> void:
 		if not object_data.is_empty() and focused_label==basket_key:world_label(at+Vector2(16,-6),World.SALT_REVISIT.BASKET_NAME,basket_key)
 		return
 	if kind=="mine_drill":
-		MineDrillArt.draw(self,at,object_data,float(data.get("time",0)),elapsed,reduced_motion)
+		MineDrillArt.draw(self,at,object_data,float(data.get("time",0)),elapsed,reduced_motion or photograph_mode)
 		var device_key:=World.key(draw_cell(at))
 		if focused_label==device_key:world_label(at+Vector2(16,-20),"礦脈採掘機",device_key)
 		return
 	if kind=="waterworks":
-		WaterworksArt.draw(self,at,object_data,float(data.get("time",0)),elapsed,reduced_motion)
+		WaterworksArt.draw(self,at,object_data,float(data.get("time",0)),elapsed,reduced_motion or photograph_mode)
 		var device_key:=World.key(draw_cell(at))
 		if focused_label==device_key:world_label(at+Vector2(16,-27),"水力加工台",device_key)
 		return
@@ -5354,7 +5368,8 @@ func object_sprite(at:Vector2,kind:String,object_data:Dictionary={}) -> void:
 			var person:Dictionary=data.get("players",{}).get(player_id,{})
 			var entry:Vector2i=draw_cell(at)+Industry.mill_entrance_offset(facing)
 			entry_visible=not person.is_empty() and Vector2i(floori(person.x),floori(person.y))==entry
-		var mill_status:Dictionary=BakeryArt.draw_mill_runtime(self,at,object_data,float(data.get("time",0)),elapsed,reduced_motion,facing,entry_visible)
+		var mill_status:Dictionary=BakeryArt.draw_mill_runtime(self,at,object_data,float(data.get("time",0)),elapsed,
+			reduced_motion or photograph_mode,facing,entry_visible)
 		var mill_key:=World.key(draw_cell(at))
 		var focus_on_mill:bool=facing>=0 and data.get("objects",{}).has(focused_label) and World.station_anchor(data.objects,World.cell(focused_label))==draw_cell(at)
 		if focused_label==mill_key or focus_on_mill:

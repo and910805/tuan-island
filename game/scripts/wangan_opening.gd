@@ -17,6 +17,8 @@ static func heading(snapshot:Dictionary) -> String:
 
 static func line_for(snapshot:Dictionary) -> String:
 	var kind:=season_seed(snapshot)
+	if CHAPTER_ONE.starter_plot_free(snapshot).is_empty():
+		return "小栗留的田有人用了。先找格空草地種%s，收成後帶去出貨。"%CHAPTER_ONE.STARTER_CROPS[kind]
 	if kind=="radish":return OPENING_LINE
 	return "小栗在渡口旁留了一塊地給你。先種%s，收成後帶到出貨箱。"%CHAPTER_ONE.STARTER_CROPS[kind]
 

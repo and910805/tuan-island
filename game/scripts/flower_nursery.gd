@@ -129,12 +129,10 @@ static func _garden(state:Dictionary) -> Dictionary:
 	return _data(state).garden
 
 static func unlocked(state:Dictionary,token:String) -> bool:
-	var tea=state.get("tea_ceramics")
-	if not tea is Dictionary or not tea.get("players") is Dictionary:return false
-	return yes(TeaCeramics.own_record(state,token).get("comparison_complete",false))
+	return TeaCeramics.has_flag(state,token,"comparison_complete")
 
 static func route_open(state:Dictionary,token:String) -> bool:
-	return yes(own_record(state,token).letter)
+	return yes(_data(state).players.get(token,FRESH).letter)
 
 static func _visited(player:Variant) -> bool:
 	if not player is Dictionary:return false
@@ -143,7 +141,7 @@ static func _visited(player:Variant) -> bool:
 
 static func phase(state:Dictionary,token:String) -> String:
 	if not unlocked(state,token):return "locked"
-	var record:=own_record(state,token)
+	var record:Dictionary=_data(state).players.get(token,FRESH)
 	if not record.letter:return "letter"
 	if not _visited(state.get("players",{}).get(token)):return "travel"
 	if not record.intro:return "intro"

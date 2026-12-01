@@ -443,9 +443,13 @@ func run()->void:
 	await press("FlowerTab_plan")
 	for kind in Flower.FLOWERS:
 		var plan:=text_of("FlowerPlanText_"+kind)
-		check("目前全年可種" in plan and "約 %d 秒成熟"%int(Flower.CROPS[kind].time) in plan,"Journal shows current planting behavior and duration "+kind)
-	check("目前全年可種" in text_of("FlowerPlanText_bluebell"),"Bluebell does not falsely advertise enforced seasons")
+		check("田尾育苗床全年可種" in plan and "約 %d 秒成熟"%int(Flower.CROPS[kind].time) in plan,"Journal identifies the nursery beds and their growing time "+kind)
 	check("留種方法" in text_of("FlowerDesignSave") and "花園餅乾" in text_of("FlowerDesignCookie") and not "設計選擇" in text_of("FlowerDesignCookie"),"Useful recipe text without developer labels")
+	var saving:=text_of("FlowerDesignSave")
+	check("藍花 %d 朵"%Flower.save_flower_cost("bluebell") in saving and
+		"蜜橙花 %d 朵"%Flower.save_flower_cost("orange_blossom") in saving and
+		"風鈴香草 %d 株"%Flower.save_flower_cost("chime_herb") in saving,
+		"Seed saving lists the inventory quantities for all three plants")
 	check("鈴蘭藍花 %d → 藍色染料 %d"%[int(Flower.DYE.ingredients.bluebell),int(Flower.DYE.yield)] in text_of("FlowerPlanDye"),"Dye recipe shows actual ingredient and yield amounts")
 	await fit("journal-plan")
 	var record_before:=JSON.stringify(record())
@@ -498,7 +502,9 @@ func run()->void:
 		check("不能出售" in InventoryPanel.value_for(id),"Not sellable label "+id)
 	check("染工作服" in InventoryPanel.use_for("blue_dye"),"Blue dye describes its outfit use")
 	check("麵粉、糖、風鈴香草" in InventoryPanel.use_for("garden_cookie") and not "設計選擇" in InventoryPanel.use_for("garden_cookie"),"Garden cookie describes usable ingredients")
-	check("目前全年可種" in InventoryPanel.use_for("bluebell_seed"),"Seed description explains current planting rules")
+	var bluebell_seed:=InventoryPanel.use_for("bluebell_seed")
+	check("田尾育苗床全年生長" in bluebell_seed and "自家露地限春季" in bluebell_seed,
+		"Bluebell seed distinguishes year-round nursery growth from spring at home")
 	check(InventoryPanel.value_for("garden_cookie")=="出售價　%d 鈴幣"%Flower.COOKIE_PRICE,"Garden cookie sell price")
 
 	app.session.shutdown()

@@ -41,7 +41,9 @@ func _initialize()->void:
 	expect(not act(B,"short",Meadow.OFFER,Meadow.TABLES[2]).ok,"Requires a radish from the player's own bag")
 	expect(record(A)==0 and record(B)==0 and bag(A).get(Meadow.ITEM)==3,"Rejection leaves progress and belongings intact")
 
-	expect(act(A,"first",Meadow.OFFER,old_cell).ok and record(A)==1 and bag(A).get(Meadow.ITEM)==2,"First table takes exactly one radish")
+	var first:=act(A,"first",Meadow.OFFER,old_cell)
+	expect(first.ok and not first.has("meadow_awake") and record(A)==1 and bag(A).get(Meadow.ITEM)==2,
+		"First table takes one radish without the awakening cue")
 	expect(act(A,"first",Meadow.OFFER,old_cell).ok and bag(A).get(Meadow.ITEM)==2,"A retried request spends only once")
 	expect(not act(A,"duplicate",Meadow.OFFER,old_cell).ok,"A different request cannot offer twice to the same table")
 	place(A,Vector2(24.4,26.25))
@@ -51,7 +53,8 @@ func _initialize()->void:
 	for index:int in [2,1]:
 		var cell:Vector2i=Meadow.TABLES[index]
 		place(A,Vector2(cell)+Vector2(0.5,1.5))
-		expect(act(A,"offer-%d"%index,Meadow.OFFER,cell).ok,"Table can be completed out of order")
+		var offering:=act(A,"offer-%d"%index,Meadow.OFFER,cell)
+		expect(offering.ok and offering.get("meadow_awake",false)==(index==1),"Only the last offering signals the awakening")
 	expect(record(A)==Meadow.ALL_TABLES and bag(A).get(Meadow.ITEM)==0,"Three tables ready, three radishes spent")
 	expect(not act(A,"distant-claim",Meadow.CLAIM,Meadow.CENTER).ok,"Cannot claim from behind the central table")
 	place(A,Vector2(24.4,26.25))

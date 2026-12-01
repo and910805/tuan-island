@@ -15,6 +15,11 @@ const STATIONS := [
 		"other_bowl":Rect2(12,5,9,3), "footprint":Vector2i(1,2)},
 	{"kind":"small_smelter", "cell":Vector2i(47,41), "recipe":"copper_ingot", "detail":Rect2(18,42,25,6), "footprint":Vector2i(2,2)},
 ]
+const AUTOMATION := [
+	{"kind":"mine_drill", "cell":Vector2i(35,38), "detail":Rect2(-8,-8,48,48)},
+	{"kind":"waterworks", "cell":Vector2i(39,38), "detail":Rect2(-8,-16,48,48)},
+	{"kind":"mill", "cell":Vector2i(46,38), "detail":Rect2(0,-16,32,48)},
+]
 
 var app
 var checks := 0
@@ -39,23 +44,55 @@ func render(label:String="") -> Image:
 		expect(frame.save_png(directory.path_join(label+".png"))==OK,"Screenshot saved")
 	return frame
 
-func shot(label:String="") -> Array[Image]:
+func shot(label:String="", stations:Array=STATIONS) -> Array[Image]:
 	var frame := await render(label)
 	var crops:Array[Image] = []
-	for station:Dictionary in STATIONS:
+	for station:Dictionary in stations:
 		var detail:Rect2 = station.detail
 		var zoom:float = app.view.view_zoom()
 		var screen:Vector2 = app.view.screen(Vector2(station.cell))
 		var box := Rect2i(Rect2((screen+detail.position)*zoom,detail.size*zoom))
 		expect(Rect2i(Vector2i.ZERO,frame.get_size()).encloses(box),"Station detail is inside the screenshot")
 		crops.append(frame.get_region(box))
-	for station:Dictionary in STATIONS:
+	for station:Dictionary in stations:
 		if not station.has("other_bowl"):continue
 		var bowl:Rect2 = station.other_bowl
 		var zoom:float = app.view.view_zoom()
 		var screen:Vector2 = app.view.screen(Vector2(station.cell))
 		crops.append(frame.get_region(Rect2i(Rect2((screen+bowl.position)*zoom,bowl.size*zoom))))
 	return crops
+
+func verify_automation_art() -> void:
+	# Exercise the production renderer with representative replicated job records.
+	# The drill and waterworks gameplay suites cover authoring those jobs in their own regions.
+	app.view.hide_interaction_prompt = true
+	var objects:Dictionary = app.view.data.objects.duplicate(true)
+	app.view.data.objects = objects
+	for station:Dictionary in AUTOMATION:
+		objects[World.key(station.cell)] = {"type":station.kind,"items":{}}
+	var idle := await shot("automation-idle",AUTOMATION)
+	var deadline:float = float(app.view.data.time)+30.0
+	for station:Dictionary in AUTOMATION:
+		objects[World.key(station.cell)].job = {"kind":"flour","owner":"preview","ready":deadline,"yield":1}
+	app.view.elapsed = 0.05
+	var running_a := await shot("automation-working",AUTOMATION)
+	app.view.elapsed = 0.37
+	var running_b := await shot("",AUTOMATION)
+	for index:int in AUTOMATION.size():
+		expect(running_a[index].get_data()!=running_b[index].get_data(),AUTOMATION[index].kind+" animates while working")
+	for mode:String in ["reduced","photograph"]:
+		app.view.reduced_motion = mode=="reduced"
+		app.view.photograph_mode = mode=="photograph"
+		app.view.elapsed = 0.05
+		var still_a := await shot("automation-"+mode,AUTOMATION)
+		app.view.elapsed = 0.37
+		var still_b := await shot("",AUTOMATION)
+		for index:int in AUTOMATION.size():
+			var kind:String = AUTOMATION[index].kind
+			expect(still_a[index].get_data()==still_b[index].get_data(),kind+" is still in "+mode)
+			expect(still_a[index].get_data()!=idle[index].get_data(),kind+" working state remains visible in "+mode)
+	app.view.reduced_motion = false
+	app.view.photograph_mode = false
 
 func run() -> void:
 	app = preload("res://main.tscn").instantiate()
@@ -190,6 +227,10 @@ func run() -> void:
 			if label.id==focus:
 				cleared=not label.has("icon") and not str(label.title).contains("可領取")
 		expect(cleared,"Claim clears the ready prompt")
+	person.x = 41.5
+	person.y = 39.5
+	app.session._send_snapshot(1)
+	await verify_automation_art()
 	app.session.shutdown()
 	print("SMALL_PROCESSING_MOTION checks=%d failures=%d"%[checks,failures])
 	quit(int(failures>0))

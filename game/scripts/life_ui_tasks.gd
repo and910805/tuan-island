@@ -1690,24 +1690,29 @@ static func aru_photo_path(app) -> String:
 	return "user://aru-public-bench-%s.png"%str(app.session.own_id).sha256_text().left(24)
 
 static func capture_island_photo(app,path:String,framing:=1.0) -> bool:
+	if DisplayServer.get_name()=="headless" or app.has_meta(AruParkPhoto.BUSY_META):return false
+	var ui:CanvasLayer=app.ui
+	var view=app.view
+	if not is_instance_valid(ui) or not is_instance_valid(view):return false
 	var viewport:Viewport=app.get_viewport()
-	if DisplayServer.get_name()=="headless":return false
-	var was_visible:bool=app.hud.visible
-	var toast_was_visible:bool=app.toast.visible
-	app.hud.hide()
-	app.toast.hide()
-	app.view.photograph_mode=true
-	app.view.queue_redraw()
+	var ui_was_visible:=ui.visible
+	var was_photographing:bool=view.photograph_mode
+	app.set_meta(AruParkPhoto.BUSY_META,true)
+	ui.hide()
+	view.photograph_mode=true
+	view.queue_redraw()
 	await RenderingServer.frame_post_draw
 	var image:=viewport.get_texture().get_image()
-	if was_visible:app.hud.show()
-	app.toast.visible=toast_was_visible and app.toast_time>0
-	app.view.photograph_mode=false
-	app.view.queue_redraw()
-	if image!=null and framing<1.0:
+	if is_instance_valid(ui):ui.visible=ui_was_visible
+	if is_instance_valid(view):
+		view.photograph_mode=was_photographing
+		view.queue_redraw()
+	if is_instance_valid(app):app.remove_meta(AruParkPhoto.BUSY_META)
+	if image==null or image.is_empty():return false
+	if framing<1.0:
 		var size:=Vector2i(Vector2(image.get_size())*framing)
 		image=image.get_region(Rect2i((image.get_size()-size)/2,size))
-	return image!=null and image.save_png(path)==OK
+	return image.save_png(path)==OK
 
 ## 「拍一張照片」只開預覽：不寫檔、不送進度；確認後才由 AruParkPhoto 流程處理（見 aru_park_photo.gd）。
 static func aru_take_photo(app) -> void:
