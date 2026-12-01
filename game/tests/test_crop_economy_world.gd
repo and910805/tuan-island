@@ -22,8 +22,9 @@ extends SceneTree
 ## - player.x / player.y（站到種子攤或農田旁，act() 有距離檢查）
 ## - state.flower_nursery.players[token]（第三章田尾完成紀錄：letter/intro/planted/
 ##   harvested/saved/shipped/complete；只為了通過 home_seed_allowed，公共花園未寫）
-## 沒有直接寫：鈴幣、背包、作物的 growth/wet/kind、world time。買、整地、播種、澆水、
-## 採收、出售都走 world.act，時間都走 world.step。
+## 買種出售的主路線不寫鈴幣、背包、作物 growth/wet/kind 或 world time。每次採收後，
+## 在複製的世界放一台種子機與兩份木炭，測試實際收成加工和回種，再回主路線出售。
+## 買、整地、播種、澆水、採收、加工、出售皆走 world.act，時間走 world.step。
 
 const World=preload("res://scripts/world.gd")
 const CropEconomy=preload("res://scripts/crop_economy.gd")
@@ -32,6 +33,7 @@ const FlowerNursery=preload("res://scripts/flower_nursery.gd")
 
 const TOKEN:="farmer"
 const STALL:=Vector2i(43,29)
+const SEED_MAKER:=Vector2i(43,37)
 const STALL_STAND:=Vector2(43.5,30.5)
 const PADDY:=Vector2i(32,26)
 const PADDY_STAND:=Vector2(31.5,26.5)
@@ -104,6 +106,7 @@ var checks:=0
 var failures:=0
 var seq:=0
 var looped:=0
+var seed_cycles:=0
 var dir:=""
 var home_cells:Array[Vector2i]=[]
 var refuse_plot:=Vector2i(44,36)
@@ -142,6 +145,7 @@ func _initialize() -> void:
 		if loop_crop(kind,cell):looped+=1
 		else:print("CROP WORLD NOTE %s: the buy-grow-sell loop did not complete (see FAIL lines)"%kind)
 	expect(looped==World.CROPS.size(),"every crop completed the real buy-grow-sell loop (%d/%d)"%[looped,World.CROPS.size()])
+	expect(seed_cycles==World.CROPS.size()-FLOWERS.size(),"every machine crop completes harvest → seed → replant")
 	cleanup()
 	print("CROP WORLD crops=%d looped=%d checks=%d failures=%d"%[World.CROPS.size(),looped,checks,failures])
 	quit(1 if failures else 0)
@@ -432,6 +436,13 @@ func loop_crop(kind:String,home_cell:Vector2i) -> bool:
 	expect(harvested==int(row.lifetime),"%s: total harvested %d == row.lifetime %d"%[kind,harvested,int(row.lifetime)])
 	expect(wet_total==grow+regrow*float(cycles-1),"%s: wet growth %.1f == hand %.1f"%[kind,wet_total,grow+regrow*float(cycles-1)])
 	expect(wet_total==float(row.grow_seconds),"%s: wet growth %.1f == row.grow_seconds %.1f"%[kind,wet_total,float(row.grow_seconds)])
+	if kind not in FLOWERS:
+		var sales_world:World=w
+		var seed_world:=World.new()
+		seed_world.state=sales_world.state.duplicate(true)
+		w=seed_world
+		if replant_harvest(kind,region,cell,stand,harvested,cycles):seed_cycles+=1
+		w=sales_world
 	# 4. Sell the whole harvest back at the stall; seeds cannot be sold.
 	place("home",STALL_STAND)
 	refuse("sell",STALL,seed_item,MSG_NOT_ON_SALE,"%s: sell a seed packet"%kind)
@@ -445,6 +456,41 @@ func loop_crop(kind:String,home_cell:Vector2i) -> bool:
 	expect(held(kind)==0,"%s: harvest stack emptied by the sale"%kind)
 	expect(coins()-coins_start==profit,"%s: net coin change %d == hand profit %d"%[kind,coins()-coins_start,profit])
 	expect(coins()-coins_start==int(row.profit),"%s: net coin change %d == row.profit %d"%[kind,coins()-coins_start,int(row.profit)])
+	return true
+
+## Branch from an actual harvest so the original sale test can use the same crop.
+## Only the already-built station and two charcoal are fixtures in this branch.
+func replant_harvest(kind:String,region:String,cell:Vector2i,stand:Vector2,harvested:int,cycles:int) -> bool:
+	var label:="%s seed cycle"%kind
+	var failures_before:=failures
+	var seed:=kind+"_seed"
+	var packets:=held(seed)
+	var quality:=held("quality_"+kind)
+	var before_coins:=coins()
+	var station_key:=World.key(SEED_MAKER)
+	expect(not w.state.objects.has(station_key),label+": fixture tile is available")
+	w.state.objects[station_key]={"type":"seed_maker","owner":TOKEN,"items":{},"joinery_seed_maker":true}
+	w.state.players[TOKEN].inventory["charcoal"]=2
+	place("home",Vector2(SEED_MAKER)+Vector2(0.5,1.5))
+	expect(held(kind)==harvested,label+": machine receives exactly one real harvest's lifetime yield")
+	var queued:=do_act("queue_processing",SEED_MAKER,seed)
+	expect(queued.ok,label+": queue accepts harvested crop")
+	if not queued.ok:return false
+	expect(held(kind)==0 and held("charcoal")==1 and held("quality_"+kind)==quality,label+": spends normal produce and one fuel")
+	refuse("queue_processing",SEED_MAKER,seed,"",label+": a second batch is refused with fuel still available")
+	refuse("claim_processing",SEED_MAKER,"","",label+": an early claim is refused")
+	if not advance(World.SEED_MAKER.PROCESS_SECONDS,label+": seed finishes"):return false
+	var claimed:=do_act("claim_processing",SEED_MAKER)
+	expect(claimed.ok and held(seed)==packets+1,label+": claim returns exactly one packet")
+	if not claimed.ok:return false
+	refuse("claim_processing",SEED_MAKER,"","",label+": duplicate claim is refused")
+	place(region,stand)
+	var replanted:=do_act("seed",cell,kind)
+	var plot:=plot_at(region,cell)
+	expect(replanted.ok and held(seed)==packets and plot.get("kind")==kind and int(plot.get("remaining",0))==cycles,label+": returned seed restarts one plant")
+	expect(coins()==before_coins,label+": seed conversion did not add coins")
+	if failures!=failures_before:return false
+	print("CROP_SEED_CYCLE kind=%s harvest=%d quality_kept=%d charcoal_spent=1 packets_returned=1 replanted=true"%[kind,harvested,quality])
 	return true
 
 # ---------------------------------------------------------------- cleanup

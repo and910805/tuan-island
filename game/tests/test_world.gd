@@ -145,10 +145,16 @@ func _initialize() -> void:
 	builder.crafting_points=55
 	expect(batch.act("builder","large-batch","build_area",a,"floor|33|44").ok and batch.state.ground.size()==42 and builder.inventory.wood==66,"Level six places all 42 tiles atomically")
 	gatherer.explored_regions={}
-	for region in World.REGIONS.ALL.slice(1,9):gatherer.explored_regions[region]=true
+	var needed_regions:int=World.EXPLORATION_LEVEL_THRESHOLDS[World.SUPPLY_BOX_LEVEL-1]
+	for region in World.REGIONS.ALL.slice(1,needed_regions):gatherer.explored_regions[region]=true
 	gatherer.inventory.plank=4
 	gatherer.inventory.fiber=2
 	var supply:=Vector2i(40,34)
+	gatherer.inventory.supply_box_kit=1
+	expect(not act("craft",workbench,"supply_box_kit").ok and gatherer.inventory.plank==4 and gatherer.inventory.fiber==2,"Below the exploration threshold, crafting remains locked without spending materials")
+	expect(not act("build",supply,"supply_box").ok and gatherer.inventory.supply_box_kit==1,"An existing kit cannot bypass the placement unlock")
+	gatherer.inventory.erase("supply_box_kit")
+	gatherer.explored_regions[World.REGIONS.ALL[needed_regions]]=true
 	expect(act("craft",workbench,"supply_box_kit").ok,"Explorer crafts a portable box")
 	expect(act("build",supply,"supply_box").ok,"Explorer places box")
 	expect(act("deposit",supply,"wood").ok and not act("remove",supply).ok,"Full box cannot be packed")

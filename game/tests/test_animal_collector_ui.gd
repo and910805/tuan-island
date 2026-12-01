@@ -33,6 +33,10 @@ func button(id:String) -> Button:
 
 func press(id:String) -> void:
 	var node:=button(id)
+	var deadline:=Time.get_ticks_msec()+2000
+	while (node==null or node.disabled) and Time.get_ticks_msec()<deadline:
+		await process_frame
+		node=button(id)
 	expect(node!=null and not node.disabled,"Enabled action: "+id)
 	if node!=null and not node.disabled:node.pressed.emit()
 	await process_frame

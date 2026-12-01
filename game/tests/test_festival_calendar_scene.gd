@@ -152,6 +152,36 @@ func toast_flow() -> void:
 	check(not app.toast.visible, "A reloaded notice file still remembers the notice")
 	app.toast.hide()
 
+func same_minute_unlock_flow() -> void:
+	await close_all()
+	var chapter:Dictionary=world.state.chapter_one
+	var previous:=chapter.duplicate(true)
+	chapter.shipped=true
+	chapter.watered=false
+	var day:=Calendar.Sanyi.MAIN_DAY
+	set_time(day,700.0)
+	var paused_time:float=world.state.time
+	app.toast.hide()
+	app.toast_time=0.0
+	refresh()
+	await settle()
+	check(phase_of(Calendar.Sanyi.KEY)=="locked","Sanyi is locked before chapter completion")
+	check(not app.toast.visible or not app.toast.text.contains("三義"),"Locked Sanyi does not announce itself")
+	chapter.watered=true
+	refresh()
+	await settle()
+	check(world.state.time==paused_time and phase_of(Calendar.Sanyi.KEY)=="open","A new snapshot unlocks Sanyi in the same minute")
+	check(app.toast.visible and app.toast.text.contains("三義") and app.toast.text.contains("開場"),"Sanyi announces immediately on the unlocked snapshot")
+	var button:=app.hud.get_node_or_null("FestivalTodayButton") as Button
+	check(button!=null and button.visible and button.get_meta("event_id","")==Calendar.Sanyi.KEY,"Today shortcut updates to the unlocked festival")
+	check(app.festival_notices.has_section_key(app._festival_scope(),"festival:%s:y1:open"%Calendar.Sanyi.KEY),"The newly shown notice is remembered")
+	app.toast.hide()
+	app.toast_time=0.0
+	refresh()
+	await settle()
+	check(not app.toast.visible,"The same minute and access do not repeat the notice")
+	chapter.assign(previous)
+
 func letter_flow() -> void:
 	await close_all()
 	world.state.picnic = true
@@ -413,6 +443,28 @@ func festival_day_flow() -> void:
 		await shot("festival-day-harvest")
 	await close_all()
 
+func festival_makeup_flow() -> void:
+	await close_all()
+	world.state.picnic=true
+	var id:=World.WANGAN_HARVEST_SHOW.KEY
+	set_time(World.WANGAN_HARVEST_SHOW.OPEN_LAST+1,660.0)
+	refresh()
+	await settle()
+	var button:=app.hud.get_node_or_null("FestivalTodayButton") as Button
+	if not check(button!=null and button.is_visible_in_tree() and button.text=="節慶補辦","A missed harvest show is clearly labelled as makeup"):return
+	check(root.get_visible_rect().encloses(button.get_global_rect()),"The makeup shortcut fits the window")
+	await shot("festival-makeup-hud")
+	await mouse_click(button)
+	check(CalendarUI.is_open(app) and selected_id()==id,"Makeup shortcut selects the matching calendar entry")
+	check(chip_text(id)==phase_text("replay"),"Calendar labels the activity as replay")
+	check(ctl("CalendarRoute")!=null,"The makeup entry shows directions")
+	await shot("festival-makeup-detail")
+	await close_all()
+	set_time(World.WANGAN_HARVEST_SHOW.OPEN_LAST+2,660.0)
+	refresh()
+	await settle()
+	check(not button.visible or button.get_meta("event_id","")!=id,"Expired harvest makeup leaves the shortcut")
+
 ## Exercise the real summer dates through mouse and keyboard. Same-day ordering is tested
 ## with synthetic rows because this release does not schedule overlapping main events.
 func day_strip_flow() -> void:
@@ -641,6 +693,7 @@ func run() -> void:
 	if app.WanganUI.card_open(app):
 		await key(KEY_E)
 	await toast_flow()
+	await same_minute_unlock_flow()
 	var sizes: Array[Vector2i] = [Vector2i(1024, 640), Vector2i(1280, 800)]
 	for index in sizes.size():
 		root.size = sizes[index]
@@ -650,6 +703,7 @@ func run() -> void:
 		await settle()
 		app.festival_notices.clear()
 		await festival_day_flow()
+		await festival_makeup_flow()
 		await next_festival_flow()
 		await coastal_programme_flow()
 		await seasonal_programme_flow()

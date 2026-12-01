@@ -641,6 +641,18 @@ func test_snapshot_privacy(w)->void:
 	var beta_snap:Dictionary=session.snapshot
 	expect(same(beta_snap.own_souvenir,w.souvenir_view("beta")) and int(beta_snap.own_souvenir.redeemed_total)==2,"Beta's snapshot carries beta's own view")
 	expect(not same(beta_snap.own_souvenir,snap.own_souvenir),"Beta's view differs from alpha's")
+	# The host counts the visible primary layer and must still include remote layers.
+	var distant:Dictionary=w.state.regions[World.REGIONS.LANYANG].objects
+	var tile:="2,2"
+	expect(not distant.has(tile),"Distant placement fixture uses an empty tile")
+	distant[tile]={"type":"carp_banner","owner":"beta","items":{}}
+	session._send_snapshot(1)
+	expect(int(entry_view(session.snapshot.own_souvenir,"carp_banner").placed)==1,"Host snapshot includes a decoration in another region")
+	w.switch_region(World.REGIONS.LANYANG)
+	session._send_snapshot(1)
+	expect(same(session.snapshot.own_souvenir,w.souvenir_view("beta")),"Host snapshot falls back when the recipient is outside the primary layer")
+	w.switch_region(World.REGIONS.HOME)
+	distant.erase(tile)
 	session.world=null
 	session.queue_free()
 	await process_frame

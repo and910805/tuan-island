@@ -80,6 +80,19 @@ func run() -> void:
 	expect(panel.detail_name.text==World.XIAOLI_SHOP.SCALE_NAME and panel.detail_use.text.contains("渡口小店掛上招牌")
 		and panel.detail_count.text=="持有 1" and panel.slots[scale].artwork.texture!=null,
 		"The brass scale shows its story source, count and icon in the backpack")
+	panel.select_item("sweet_corn")
+	expect(panel.detail_use.text.contains("磨坊") and panel.detail_use.text.contains("鮮奶") and panel.detail_value.text.contains("35 鈴幣"),"Corn details show feed, chowder and the actual sale price")
+	panel.select_item("corn_chowder")
+	expect(panel.detail_use.text.contains("4 份") and panel.detail_use.text.contains("共餐桌"),"Chowder details show the shared table serving size")
+	for flower:String in World.FLOWER_NURSERY.FLOWERS:
+		panel.select_item(flower)
+		var unit:="株" if flower=="chime_herb" else "朵"
+		var need:=World.FLOWER_NURSERY.save_flower_cost(flower)
+		expect(panel.detail_use.text.contains("%d %s換 1 包"%[need,unit]),"%s shows the live seed-saving cost"%flower)
+		panel.select_item(flower+"_seed")
+		var seasons:=World.crop_season_text(flower)
+		var field_note:="自家農田全年生長" if seasons.is_empty() else "自家露地限%s季"%seasons.replace("、","季、")
+		expect(panel.detail_use.text.contains("田尾育苗床") and panel.detail_use.text.contains(field_note),"%s distinguishes nursery and home growing seasons"%flower)
 	panel.select_item("wood")
 	panel.select_category(1)
 	expect(panel.slots.clay.visible and panel.slots.tea_jar.visible and panel.slots.tea_returned_jar.visible and panel.slots.tea_worn_jar.visible and panel.slots.tea_spent_jar.visible and not panel.slots.tea_leaf.visible and not panel.slots.tea_light.visible and not panel.slots.tea_deep.visible, "tea ceramics appear only under materials")

@@ -8,6 +8,7 @@ const Industry=preload("res://scripts/industry.gd")
 const Mines=preload("res://scripts/mine_depths.gd")
 const Tea=preload("res://scripts/tea_ceramics.gd")
 const Flower=preload("res://scripts/flower_nursery.gd")
+const Salt=preload("res://scripts/salt_pan.gd")
 const Market=preload("res://scripts/market_stall.gd")
 
 var checks:=0
@@ -28,6 +29,17 @@ func _initialize() -> void:
 	test_c12_dishes(convs)
 	test_reachability(convs)
 	test_unlock_order(convs)
+	test_first_transfers(convs)
+	test_tianwei_progression(convs)
+	test_salt_progression(convs)
+	test_coastal_progression(convs)
+	test_festival_progression(convs)
+	test_seasonal_sources(convs)
+	test_annual_festivals(convs)
+	test_moon_supper_supply(convs)
+	test_winter_solstice_supply(convs)
+	test_skill_progression(convs)
+	test_supply_box_progression(convs)
 	test_certificate(convs)
 	test_counterfactuals(convs)
 	test_seed_returns()
@@ -227,7 +239,9 @@ func test_c12_dishes(convs:Array) -> void:
 			continue
 		distinct+=1
 		var canonical:Dictionary=by_id.get("cook_c12:"+id,{})
-		expect(not canonical.is_empty() and canonical["in"]==dish.ingredients and canonical.out=={id:int(dish["yield"])} and canonical.needs==[big] and not canonical.timed,"%s is modelled with its canonical C12 numbers on the 2x2 stove"%id)
+		var needs:=[big]
+		if id==World.KITCHEN_STOVE.FESTIVAL_DISH:needs.append(Audit.FESTIVAL_PROJECTS)
+		expect(not canonical.is_empty() and canonical["in"]==dish.ingredients and canonical.out=={id:int(dish["yield"])} and canonical.needs==needs and not canonical.timed,"%s keeps its canonical C12 quantities and prerequisites"%id)
 	expect(distinct>0,"at least one dish differs between the stoves")
 	# Independent of the data tables: D04 bread is one flour (not the early two wheat).
 	var bread:Dictionary=by_id.get("cook_c12:bread",{})
@@ -329,6 +343,346 @@ func test_unlock_order(convs:Array) -> void:
 	expect(not cut.have.has("ochre_earth") and cut.have.has(Audit.built("glass_furnace")),"Ochre remains exclusive to floors 6 and 7; the furnace uses iron instead")
 	expect(Audit.build_cost("glass_furnace")=={"stone":25,"iron_ingot":6},"Glass furnace requires the intended iron and stone")
 	expect(Audit.sale_table().get("ochre_earth")==10,"Surplus ochre earth can be shipped for ten bells")
+
+func test_first_transfers(convs:Array) -> void:
+	var start:=Audit.start_items()
+	for leg:Array in Audit.FIRST_TRANSFERS:
+		var destination:String=leg[2]
+		var point:Dictionary=World.TRANSIT.points(leg[0]).get(leg[1],{})
+		expect(destination in point.get("links",[]),"The first leg to %s uses an actual departure point"%destination)
+		var id:="story:tianwei_visit" if destination==Flower.REGION else "transit:first:"+destination
+		var transfer:=convs.filter(func(entry:Dictionary)->bool:return entry.id==id)
+		expect(transfer.size()==1 and transfer[0]["in"]=={Audit.TIME:1},"No fare for "+destination)
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=id)
+		var cut:Dictionary=Audit.reachable(remaining,start)
+		expect(not cut.have.has(Audit.visited(destination)),"No first-trip shortcut to "+destination)
+		if destination in ["toucheng","ruifang","jiufen","jinguashi"]:
+			expect(not cut.fired.has("gold_panning") and not cut.have.has(Audit.mine(1)),"Gold panning and B1 wait for "+destination)
+		if destination in ["toucheng","ruifang",Tea.MAOKONG,Tea.YINGGE]:
+			expect(not cut.have.has(Audit.TEA_COMPARISON) and not cut.have.has(Audit.TIANWEI_VISIT),"Tea comparison and Tianwei wait for "+destination)
+	for id:String in ["story:first_shipment","story:first_irrigation"]:
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=id)
+		var cut:Dictionary=Audit.reachable(remaining,start)
+		expect(cut.have.has(Audit.PICNIC_DONE) and cut.have.has(Audit.visited("jinguashi")),"Picnic alone opens the mountain branch")
+		expect(not cut.have.has(Audit.TEA_LETTER) and not cut.have.has(Audit.visited(Tea.MAOKONG)),"Tea access also requires "+id)
+
+func test_tianwei_progression(convs:Array) -> void:
+	var ordered_ids:=["story:picnic","story:tea_letter","story:tea_return","story:tea_compare",
+		"story:tianwei_letter","story:tianwei_visit","story:tianwei_intro","flower_order","flower_garden","story:tianwei_report"]
+	var limits:=[Audit.PICNIC_DONE,Audit.TEA_LETTER,Audit.TEA_RETURN,Audit.TEA_COMPARISON,
+		Audit.TIANWEI_LETTER,Audit.TIANWEI_VISIT,Audit.TIANWEI_INTRO,Audit.TIANWEI_ORDER,Audit.GARDEN_DONE,Audit.TIANWEI_COMPLETE]
+	for index in ordered_ids.size():
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=ordered_ids[index])
+		var cut:Dictionary=Audit.reachable(remaining,Audit.start_items())
+		expect(not cut.have.has(limits[index]),"Removing %s removes its progression flag"%ordered_ids[index])
+		expect(not cut.fired.has("buy:bluebell_seed"),"Xiaoli cannot restock flower seeds without %s"%ordered_ids[index])
+		if index<7:
+			expect(not cut.have.has("bluebell_seed") and not cut.fired.has("buy_tianwei:sugar"),"Before reaching Alei, the Tianwei seed and sugar counter stays closed")
+		else:
+			expect(cut.have.has("bluebell_seed") and cut.fired.has("buy_tianwei:bluebell_seed"),"An unfinished report does not close Tianwei's own seed counter")
+	for trial:String in [Audit.TEA_FIBER_TRIAL,Audit.TEA_JAR_TRIAL]:
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:return not entry.out.has(trial))
+		var cut:Dictionary=Audit.reachable(remaining,Audit.start_items())
+		expect(not cut.have.has(Audit.TEA_COMPARISON),"The other tea trial cannot substitute for "+trial)
+	var without_potter:=convs.filter(func(entry:Dictionary)->bool:return entry.id!="story:tea_potter")
+	var before_yingge:Dictionary=Audit.reachable(without_potter,Audit.start_items())
+	expect(before_yingge.have.has(Audit.TEA_FIBER_TRIAL) and not before_yingge.fired.has("tea:fire")
+		and not before_yingge.have.has(Audit.TIANWEI_LETTER),"Without the Yingge introduction, fiber shipments alone do not open Tianwei")
+	for kind:String in Flower.FLOWERS:
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:return entry.id!="flower_save:"+kind)
+		var cut:Dictionary=Audit.reachable(remaining,Audit.start_items())
+		expect(cut.have.has(Flower.SEEDS[kind]) and not cut.have.has(Audit.TIANWEI_ORDER),"Purchasing a seed does not substitute for saving "+kind)
+
+func test_salt_progression(convs:Array) -> void:
+	var start:=Audit.start_items()
+	var reach:Dictionary=Audit.reachable(convs,start)
+	for checkpoint:String in [Audit.SALT_LETTER,Audit.visited(Salt.REGION),Audit.SALT_GATES,Audit.SALT_HAND_RAKED,
+			Audit.SALT_WHEEL_RAKED,Audit.SALT_AUTO_RAKED,Audit.SALT_COMPLETE]:
+		expect(reach.have.has(checkpoint),"An ordinary new player can reach "+checkpoint)
+	var cuts:={
+		"story:tianwei_report":["story:salt_letter","transit:first:beimen","salt_pan"],
+		"story:salt_letter":["transit:first:beimen","story:salt_intro"],
+		"transit:first:beimen":["story:salt_intro","salt_pan"],
+		"story:salt_intro":["salt:repair_gate:0","salt_pan"],
+		"salt_pan":["craft:salt_wheel_kit","salt:claim_lot","salt:install_wheel","memento:salt_basket_kit"],
+		"salt:wheel_harvest":["craft:salt_rake_kit"],
+		"salt:place_chest":["salt:auto_harvest","salt_order"],
+		"salt:auto_harvest":["salt_order","story:salt_report"],
+		"salt_order":["story:salt_report"],
+	}
+	for index in Salt.GATE_ROWS.size():
+		cuts["salt:repair_gate:%d"%index]=["salt:open_gates","salt_pan","craft:salt_wheel_kit"]
+	for removed:String in cuts:
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=removed)
+		var supplied:=start+["salt_wheel_kit","sea_salt","salt_grilled_fish"]
+		var cut:Dictionary=Audit.reachable(remaining,supplied)
+		for blocked:String in cuts[removed]:
+			expect(not cut.fired.has(blocked),"%s cannot substitute carried supplies for %s"%[blocked,removed])
+
+func test_coastal_progression(convs:Array) -> void:
+	var start:=Audit.start_items()
+	var commissions:=["outlying:bamboo_tea_rest","outlying:springs_footbath"]
+	var coastal_actions:=commissions+["transit:jibei","memento:"+World.JIBEI_WEIR.KEEPSAKE]
+	var reach:Dictionary=Audit.reachable(convs,start)
+	for action:String in coastal_actions:
+		expect(reach.fired.has(action),"The coastal journey reaches "+action)
+	for cut_id:String in ["story:chapter_one_complete","flower_garden","dock:repair","dock:fit_boat"]:
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=cut_id)
+		var delivered:=start+["mist_tea","bamboo_ayu","glass_shrimp","plank","copper_joint"]
+		var cut:Dictionary=Audit.reachable(remaining,delivered)
+		for action:String in coastal_actions:
+			expect(not cut.fired.has(action),"%s still requires %s even when materials are supplied"%[action,cut_id])
+	var only_land:=convs.filter(func(entry:Dictionary)->bool:return not str(entry.id).begins_with("transit:boat:"))
+	var land:Dictionary=Audit.reachable(only_land,start)
+	for action:String in commissions:
+		expect(land.fired.has(action),"A traveler who arrives overland can deliver after the boat unlock: "+action)
+	var no_report:=convs.filter(func(entry:Dictionary)->bool:return entry.id!="story:tianwei_report")
+	var shared:Dictionary=Audit.reachable(no_report,start)
+	expect(shared.have.has(Audit.BOAT_READY) and not shared.have.has(Audit.SALT_LETTER),"The public garden opens the dock independently of the player's Tianwei report")
+	var no_watch:=convs.filter(func(entry:Dictionary)->bool:return entry.id!="jibei:watch_weir")
+	var arrived:Dictionary=Audit.reachable(no_watch,start)
+	expect(arrived.have.has(Audit.visited(World.TRANSIT.JIBEI_STOP)) and not arrived.have.has(World.JIBEI_WEIR.KEEPSAKE),"Weir observation is required even after arriving in Jibei")
+
+func test_festival_progression(convs:Array) -> void:
+	var start:=Audit.start_items()
+	var reach:Dictionary=Audit.reachable(convs,start)
+	expect(reach.have.has(Audit.FESTIVAL_OPEN) and reach.have.has(Audit.DEER_SEEN),"A new character can reach the finale and observe the deer")
+	var project_sources:=["bridge_open","lanyang:repair","flower_garden","salt:open_gates","kitchen:open","mine_open:5"]
+	expect(project_sources.size()==World.ISLAND_NOTES.PROJECTS.size(),"The audit covers every public project in the festival checklist")
+	for source:String in project_sources:
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=source)
+		var cut:Dictionary=Audit.reachable(remaining,start)
+		expect(not cut.have.has(Audit.FESTIVAL_PROJECTS) and not cut.have.has(Audit.FESTIVAL_OPEN),"Festival requires "+source)
+		expect(not cut.fired.has("cook_c12:"+World.KITCHEN_STOVE.FESTIVAL_DISH),"C12 festival hotpot requires "+source)
+	for id:String in ["kitchen:register","dock:fit_boat","festival:light_table","festival:open"]:
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=id)
+		var cut:Dictionary=Audit.reachable(remaining,start)
+		expect(not cut.have.has(Audit.FESTIVAL_OPEN) and not cut.have.has(Audit.DEER_SEEN),"The festival and encounter still require "+id)
+	var without_meal:=convs.filter(func(entry:Dictionary)->bool:return not str(entry.id).begins_with("festival:serve:"))
+	var bare_table:Dictionary=Audit.reachable(without_meal,start+World.COMMUNITY.DISHES.values())
+	expect(bare_table.have.has(Audit.FESTIVAL_PROJECTS) and bare_table.have.has(Audit.FESTIVAL_LIGHTS)
+		and not bare_table.have.has(Audit.FESTIVAL_OPEN),"Holding a meal does not set the community table")
+	expect(bare_table.fired.has("cook_c12:"+World.KITCHEN_STOVE.FESTIVAL_DISH),"The completed projects already unlock C12 hotpot before the festival opens")
+	for dish:String in World.COMMUNITY.DISHES:
+		var changed:=convs.filter(func(entry:Dictionary)->bool:return not str(entry.id).begins_with("festival:serve:") or entry.id=="festival:serve:"+dish)
+		var alternate:Dictionary=Audit.reachable(changed,start)
+		expect(alternate.have.has(Audit.FESTIVAL_OPEN),"The shared table can open with "+dish)
+
+func test_seasonal_sources(convs:Array) -> void:
+	var supplied:=Audit.start_items()+[Audit.TIANWEI_INTRO,Audit.mine(5),Audit.visited("jiaoxi"),Audit.visited("bamboo_grove")]
+	for kind:String in World.CROPS:supplied.append(kind+"_seed")
+	var point:=Vector2i(42,33)
+	for index in World.WEATHER.SEASONS.size():
+		var season:String=World.WEATHER.SEASONS[index]
+		var current_season_id:="calendar:"+season
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:
+			return entry.id==current_season_id or not str(entry.id).trim_prefix("calendar:") in World.WEATHER.SEASONS)
+		var available:Dictionary=Audit.reachable(remaining,supplied)
+		var time:float=index*World.WEATHER.DAYS_PER_SEASON*World.WEATHER.DAY_SECONDS
+		for kind:String in World.CROPS:
+			var in_nursery:bool=kind in Flower.FLOWERS
+			var region:=Flower.REGION if in_nursery else World.REGIONS.HOME
+			var tile:Vector2i=Flower.NURSERY_BEDS.position if in_nursery else point
+			var can_grow:=World.crop_grows_in_season(kind,region,tile,time)
+			expect(available.fired.has("farm:"+kind)==can_grow and available.fired.has("farm_quality:"+kind)==can_grow,
+				"Harvest and quality growth for %s follow the region's schedule in %s"%[kind,season])
+		var pity:={"jiaoxi_trout_misses":World.Collections.RARE_FISH_LIMIT-1}
+		var cold_pool:=World.Collections.fishing_result("jiaoxi",season,0,pity,720.0,"upland")
+		expect(available.fired.has("fish:snow_trout")== (cold_pool.id=="snow_trout"),"Snow trout match the cold spring season: "+season)
+	var after_dark:=convs.filter(func(entry:Dictionary)->bool:return entry.id!="calendar:daylight")
+	var night_only:Dictionary=Audit.reachable(after_dark,supplied)
+	expect(not night_only.fired.has("fish:glass_shrimp") and not night_only.fired.has("fish:bamboo_ayu"),"Daylight and morning catches are unavailable overnight")
+	var after_morning:=convs.filter(func(entry:Dictionary)->bool:return entry.id!="calendar:bamboo_morning")
+	var afternoon:Dictionary=Audit.reachable(after_morning,supplied)
+	expect(afternoon.fired.has("fish:glass_shrimp") and not afternoon.fired.has("fish:bamboo_ayu"),"Afternoon daylight retains the shrimp but not the morning ayu")
+	for blocked_season:String in ["summer","winter"]:
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:
+			return entry.id!="calendar:"+blocked_season and (blocked_season!="summer" or entry.id not in ["farm_glass:watermelon","farm_glass_quality:watermelon"]))
+		var alternate:Dictionary=Audit.reachable(remaining,Audit.start_items())
+		var unavailable:="watermelon" if blocked_season=="summer" else "snow_trout"
+		expect(not alternate.have.has(unavailable) and alternate.have.has(Audit.FESTIVAL_OPEN),"An alternate shared dish reaches the finale without "+unavailable)
+		if blocked_season=="summer":
+			expect(alternate.fired.has("farm_glass:tomato") and not alternate.fired.has("farm:tomato"),"Greenhouse tomatoes supply the opening salad without summer")
+	var no_summer_or_glass:=convs.filter(func(entry:Dictionary)->bool:
+		return entry.id!="calendar:summer" and entry.id!="build:"+World.GREENHOUSE_GLASS.LEGACY_ROOF)
+	var blocked:Dictionary=Audit.reachable(no_summer_or_glass,Audit.start_items())
+	expect(blocked.have.has(Audit.BOAT_READY) and not blocked.have.has(Audit.KITCHEN_OPEN),"Without summer or glass, tomatoes for the public kitchen are missing")
+	var stocked:Dictionary=Audit.reachable(no_summer_or_glass,Audit.start_items()+["watermelon","tomato"])
+	expect(stocked.fired.has("festival:serve:watermelon") and stocked.have.has(Audit.FESTIVAL_OPEN),"Stored watermelon and tomatoes can supply both tables after summer")
+
+func test_annual_festivals(convs:Array) -> void:
+	var start:=Audit.start_items()
+	var lantern:=World.HUAZHAI
+	var dragon:=World.DRAGON_BOAT
+	var bank:=World.DRAGON_BANK
+	var annual:=Audit.annual_festival_conversions()
+	var by_id:={}
+	for entry:Dictionary in annual:by_id[entry.id]=entry
+	for year:int in [1,2]:
+		var lantern_start:=((year-1)*lantern.YEAR_DAYS+lantern.FEST_DAY)*World.WEATHER.DAY_SECONDS+lantern.OPEN_START
+		var dragon_start:=((year-1)*dragon.YEAR_DAYS+dragon.OPEN_FIRST)*World.WEATHER.DAY_SECONDS
+		var replay_day:=((year-1)*lantern.YEAR_DAYS+lantern.REPLAY_DAY)*World.WEATHER.DAY_SECONDS
+		expect(not lantern.calendar(lantern_start-1.0).can_start and lantern.calendar(lantern_start).can_start
+			and lantern.calendar(replay_day).replay,"Lantern entry opens at sunset and supports later signups")
+		expect(not dragon.calendar(dragon_start-1.0).can_start and dragon.calendar(dragon_start).phase=="open","Dragon racing waits for the first public date")
+		var phase_after:=dragon_start+(dragon.OPEN_LAST-dragon.OPEN_FIRST+1)*World.WEATHER.DAY_SECONDS
+		expect(dragon.calendar(phase_after).can_start and not bank.is_public({"region_id":dragon.REGION,"picnic":true,"time":phase_after}),"Racing replay does not reopen the riverbank stalls")
+		for item:String in lantern.ALL_STALL_OFFERS:
+			expect(by_id.has("buy:huazhai_stall:%s:%d"%[item,year])==lantern.stall_offers(lantern_start).has(item),"Only the current year's lantern stock can be bought")
+		for item:String in [bank.CRAFT_ODD,bank.CRAFT_EVEN]:
+			expect(by_id.has("dragon_bank:%s:%d"%[item,year])==bank.offers("crafts",dragon_start).has(item),"Only the current year's sachet is on sale")
+	var no_picnic:=convs.filter(func(entry:Dictionary)->bool:return entry.id!="story:picnic")
+	var locked:Dictionary=Audit.reachable(no_picnic,start)
+	expect(not locked.have.has(lantern.KEEPSAKE) and not locked.have.has(dragon.KEEPSAKE),"Neither event reward skips the picnic")
+	var no_public:=convs.filter(func(entry:Dictionary)->bool:
+		return not str(entry.id).begins_with("calendar:huazhai_public:") and not str(entry.id).begins_with("calendar:dragon_public:"))
+	var replays:Dictionary=Audit.reachable(no_public,start)
+	expect(replays.have.has(lantern.KEEPSAKE) and replays.have.has(dragon.KEEPSAKE),"Both rewards can be earned after the public event")
+	expect(replays.have.has(lantern.PLUM_LANTERN) and replays.have.has(lantern.WAVE_LANTERN)
+		and not replays.have.has(bank.SNACK_ITEM) and not replays.have.has(bank.CRAFT_ODD) and not replays.have.has(bank.CRAFT_EVEN),
+		"Lantern replay members may shop but dragon replay has no sales")
+	var no_qualify:=convs.filter(func(entry:Dictionary)->bool:return entry.id!="dragon:finish_qualified")
+	var unqualified:Dictionary=Audit.reachable(no_qualify,start)
+	expect(unqualified.have.has(Audit.DRAGON_JOINED) and not unqualified.have.has(dragon.KEEPSAKE),"Joining a race by itself cannot give a boat model")
+
+func test_moon_supper_supply(convs:Array) -> void:
+	var start:=Audit.start_items()
+	var supply:=World.MADOU_SUPPLY
+	var moon:=World.MOON_SUPPER
+	var delivered:Dictionary=Audit.reachable(convs,start)
+	expect(delivered.have.has(Audit.MADOU_ARRIVED) and delivered.fired.has("moon:orchard:public")
+		and delivered.fired.has("moon:orchard:replay"),"Madou supplies both forms of the supper")
+	var warehouse_cuts:=["story:salt_letter","transit:madou","calendar:madou","madou:pack","madou:dispatch","madou:arrive"]
+	for row in supply.ROWS:warehouse_cuts.append("madou:pick:%d"%row)
+	for id:String in warehouse_cuts:
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=id)
+		var cut:Dictionary=Audit.reachable(remaining,start)
+		expect(not cut.have.has(Audit.MADOU_ARRIVED) and not cut.fired.has("moon:orchard:public")
+			and not cut.fired.has("moon:orchard:replay") and cut.have.has(moon.KEEPSAKE),
+			"Removing %s blocks the crate but the hosted feast still supplies fruit"%id)
+	var without_local:=convs.filter(func(entry:Dictionary)->bool:return entry.id!="moon:pick_at_table")
+	var remote:Dictionary=Audit.reachable(without_local,start)
+	expect(remote.have.has(moon.KEEPSAKE),"Arrived orchard fruit can supply the whole keepsake path")
+	for id:String in ["moon:plate","moon:invite","moon:finish"]:
+		var remaining:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=id)
+		var cut:Dictionary=Audit.reachable(remaining,start)
+		expect(not cut.have.has(moon.KEEPSAKE),"The keepsake requires "+id)
+	var no_public:=convs.filter(func(entry:Dictionary)->bool:return entry.id!="calendar:moon_public")
+	var replay:Dictionary=Audit.reachable(no_public,start)
+	expect(not replay.fired.has("moon:orchard:public") and replay.fired.has("moon:orchard:replay")
+		and replay.have.has(moon.KEEPSAKE),"A late guest can serve the shipped pomelo and earn the memento")
+	var dispatch_time:int=moon.OPEN_FIRST*supply.DAY_MINUTES+600
+	var crate:={}
+	for fruit:int in supply.ripe(1):crate=supply.apply(crate,"pick",str(fruit),dispatch_time).state
+	crate=supply.apply(crate,"pack","",dispatch_time).state
+	crate=supply.apply(crate,"dispatch","",dispatch_time).state
+	var wait_minutes:int=0
+	for entry:Dictionary in Audit.moon_supper_conversions():
+		if entry.id=="madou:arrive":wait_minutes=entry.wait_minutes
+	expect(wait_minutes>0 and not supply.view(crate,dispatch_time+wait_minutes-1).arrived
+		and supply.view(crate,dispatch_time+wait_minutes).arrived,"Crates become usable only after the authority's shipment delay")
+	expect(not supply.view(crate,dispatch_time+supply.DAY_MINUTES*supply.YEAR_DAYS).arrived,"Last year's crate cannot serve this year's supper")
+
+func test_winter_solstice_supply(convs:Array) -> void:
+	var start:=Audit.start_items()
+	var solstice:=World.WINTER_SOLSTICE
+	var reward:String=solstice.KEEPSAKE
+	var cuts:={"public":"solstice:join:replay","replay":"solstice:join:public"}
+	for phase:String in cuts:
+		var without_other:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=cuts[phase])
+		var route:Dictionary=Audit.reachable(without_other,start)
+		expect(route.have.has(reward),"The bowl can be earned in "+phase)
+		var steps:=["roll_red:"+phase,"roll_white:"+phase,"boil:"+phase,"scoop:"+phase]
+		steps.append_array(["take","deliver"] if phase=="public" else ["gift"])
+		for step:String in steps:
+			var remaining:=without_other.filter(func(entry:Dictionary)->bool:return entry.id!="solstice:"+step)
+			var blocked:Dictionary=Audit.reachable(remaining,start)
+			expect(not blocked.have.has(reward),"The %s bowl still requires %s"%[phase,step])
+	var early:=convs.filter(func(entry:Dictionary)->bool:return entry.id!="story:picnic")
+	expect(not Audit.reachable(early,start).have.has(reward),"Neither winter feast is accessible before the picnic")
+	var open:float=solstice.OPEN_FIRST*World.WEATHER.DAY_SECONDS+600.0
+	var record:={}
+	var cook:="seasonal-cook"
+	var courier:="seasonal-courier"
+	expect(solstice.apply(record,cook,"join",open).ok and solstice.apply(record,courier,"join",open).ok,"Cook and courier join the shared table")
+	for color:String in solstice.COLORS:
+		for count in solstice.PER_COLOR:
+			expect(solstice.apply(record,cook,"roll",open,color).ok,"The table supplies the right quantity of each color")
+	expect(solstice.apply(record,cook,"boil",open).ok,"A red-and-white batch begins to cook")
+	var boil_minutes:int=0
+	for entry:Dictionary in Audit.winter_solstice_conversions():
+		if entry.id=="solstice:scoop:public":boil_minutes=entry.wait_minutes
+	expect(boil_minutes>0 and not solstice.apply(record,cook,"scoop",open+boil_minutes-1).ok,"Scoop refuses before the audit's wait time")
+	var ready:=open+boil_minutes
+	expect(solstice.apply(record,cook,"scoop",ready).ok and solstice.apply(record,courier,"take",ready,"milu").ok,"The cooked batch can be portioned and carried")
+	expect(not solstice.apply(record,cook,"claim",ready).ok,"Preparing and carrying bowls alone grants no reward")
+	expect(solstice.apply(record,courier,"deliver",ready,"milu").ok,"The courier serves one bowl")
+	expect(solstice.apply(record,cook,"claim",ready).ok and solstice.apply(record,courier,"claim",ready).ok,"The first delivery qualifies the cook and courier")
+
+func test_skill_progression(convs:Array) -> void:
+	var cases:={
+		Audit.skill("farming",World.SEED_MAKER_LEVEL):["build:seed_maker"],
+		Audit.skill("farming",World.MEDIUM_SPRINKLER_LEVEL):["build:medium_sprinkler","assemble:medium_sprinkler_kit","build:medium_sprinkler_kit"],
+		Audit.skill("farming",World.LARGE_SPRINKLER_LEVEL):["build:large_sprinkler","assemble:large_sprinkler_kit","build:large_sprinkler_kit"],
+		Audit.skill("farming",World.MASTER_FARMING_LEVEL):["build:master_flower_bed"],
+		Audit.skill("crafting",World.WORKSHOP_LEVEL):["workshop_upgrade","build:"+Industry.ASSEMBLY_TABLE],
+		Audit.skill("crafting",10):["build:author_sign","build:author_shelf"],
+		Audit.skill("gathering",World.SAPLING_RECOVERY_LEVEL):["remove:mature_sapling"],
+		Audit.skill("angling",World.Collections.FISH_DISPLAY_LEVEL):["build:fish_display"],
+		Audit.skill("exploration",World.EXPEDITION_TENT_LEVEL):["build:expedition_tent"],
+	}
+	var start:=Audit.start_items()
+	var with_gifted_kits:=start+["medium_sprinkler_kit","large_sprinkler_kit"]
+	for gate:String in cases:
+		var without:=convs.filter(func(entry:Dictionary)->bool:return not entry.out.has(gate))
+		var cut:Dictionary=Audit.reachable(without,with_gifted_kits)
+		for id:String in cases[gate]:
+			expect(not cut.fired.has(id),"%s stays unavailable without %s"%[id,gate])
+	var last_visit:="visit_mine:%d"%World.EXPLORATION_LEVEL_THRESHOLDS[World.EXPEDITION_TENT_LEVEL-1]
+	var revisiting:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=last_visit)
+	var partial:Dictionary=Audit.reachable(revisiting,start)
+	expect(partial.have.has(Audit.mine(15)) and not partial.fired.has("build:expedition_tent"),"Opening a floor without visiting it does not replace the missing exploration point")
+	for entry:Dictionary in Audit.training_conversions():
+		if not entry.has("training_points"):continue
+		var parts:PackedStringArray=entry.id.split(":")
+		var current:int=entry.training_points
+		var level:int=int(parts[2])
+		var lower:int
+		var reached:int
+		match parts[1]:
+			"farming":
+				lower=World.farming_level({"harvests":current-1})
+				reached=World.farming_level({"harvests":current})
+			"crafting":
+				lower=World.crafting_level({"crafting_points":current-1})
+				reached=World.crafting_level({"crafting_points":current})
+			"gathering":
+				lower=World.gathering_level({"gathering_points":current-1})
+				reached=World.gathering_level({"gathering_points":current})
+			"angling":
+				lower=World.Collections.angling_level({"fish_caught":current-1})
+				reached=World.Collections.angling_level({"fish_caught":current})
+			"exploration":
+				lower=World.exploration_level(current-1)
+				reached=World.exploration_level(current)
+		expect(lower==level-1 and reached==level,"%s uses the live game threshold"%entry.id)
+
+func test_supply_box_progression(convs:Array) -> void:
+	var actions:=["craft:supply_box_kit","build:supply_box"]
+	var bobo:="bobo:rest_report"
+	var explorer:="supply_box:exploration"
+	for route:String in [bobo,explorer]:
+		var other_route_removed:=convs.filter(func(entry:Dictionary)->bool:return entry.id!=route)
+		var unlocked:Dictionary=Audit.reachable(other_route_removed,Audit.start_items())
+		for id:String in actions:
+			expect(unlocked.fired.has(id),"%s can be reached independently of %s"%[id,route])
+	var last_visit:="visit_mine:%d"%World.EXPLORATION_LEVEL_THRESHOLDS[World.SUPPLY_BOX_LEVEL-1]
+	for blocked_route:String in ["bobo:daily_talks","bobo:rest_sign","bobo:rest_box",bobo,last_visit]:
+		var other_route:=bobo if blocked_route==last_visit else explorer
+		var cut:=convs.filter(func(entry:Dictionary)->bool:return entry.id not in [blocked_route,other_route])
+		var locked:Dictionary=Audit.reachable(cut,Audit.start_items()+["supply_box_kit"])
+		for id:String in actions:
+			expect(not locked.fired.has(id),"%s remains locked with a borrowed kit when %s and %s are missing"%[id,blocked_route,other_route])
 
 func test_certificate(convs:Array) -> void:
 	var result:Dictionary=Audit.certificate(convs)

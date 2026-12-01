@@ -11,6 +11,7 @@ extends SceneTree
 ## positions / region, state.board, picnic soup 2 / bread 1, wood / stone for the
 ## stove, feed for the cow, sweet_corn counts, chowder / hotpot / watermelon bag
 ## counts for rejection and second-round cases, and the tampered save files.
+## The route comparison also presets stations, ingredients and picnic progress.
 const World=preload("res://scripts/world.gd")
 const Community=preload("res://scripts/community.gd")
 const Coll=preload("res://scripts/collections.gd")
@@ -54,6 +55,7 @@ func _initialize() -> void:
 	var w:=World.new()
 	w.save_path=path
 	main_flow(w,path)
+	verify_corn_economics()
 	for file in temp_files:
 		if FileAccess.file_exists(file):DirAccess.remove_absolute(file)
 	print("CORN_CHOWDER_PRESETS presets=%d"%presets)
@@ -176,6 +178,81 @@ func check_data() -> void:
 	expect(same(Community.DISHES,{"hotpot":"trout_hotpot","watermelon":"watermelon_platter","chowder":"corn_chowder"}),"Community.DISHES has exactly hotpot / watermelon / chowder")
 	expect(Community.ACTIONS==["serve_hotpot","claim_hotpot","serve_watermelon","claim_watermelon","serve_chowder","claim_chowder"] and Community.ACTIONS.size()==6,"Community.ACTIONS has exactly six actions")
 	expect(World.COMMUNITY.DISHES==Community.DISHES and World.COMMUNITY.ACTIONS==Community.ACTIONS,"World routes through the same community module")
+
+# Same fixed ingredient batches across alternative routes; no travel or tool cost.
+func verify_corn_economics() -> void:
+	var prices:=World.SHIPPING.prices(World.CROPS,World.FISH,World.OTHER_SALES)
+	var seed_cost:=int(World.CROPS.sweet_corn.seed_price)
+	var raw:=World.new()
+	raw.add_player(A,"Corn")
+	setinv(raw,A,"sweet_corn",2) # PRESET: a regular plant's yield.
+	var raw_gross:=ship_route(raw,"sweet_corn",2,prices)
+	expect(raw_gross==70 and raw_gross-seed_cost==10,"Raw corn pays 70 gross and 10 after one seed")
+	print("CORN_ROUTE route=raw servings=2 gross=%d seed_cost=%d pending_costs=0"%[raw_gross,seed_cost])
+
+	var station:=Vector2i(40,34)
+	for kind:String in ["stove",World.INDUSTRY.KITCHEN_STOVE]:
+		var w:=World.new()
+		w.add_player(A,"Cook")
+		setinv(w,A,"sweet_corn",2) # PRESET: same plant's yield.
+		setinv(w,A,"milk",1) # PRESET: one milk.
+		w.state.objects[World.key(station)]={"type":kind,"owner":A,"items":{}} # PRESET
+		presets+=1
+		put(w,A,Vector2(station)+Vector2(0.5,2.5))
+		var expected:=4 if kind=="stove" else 3
+		var seconds:=30.0 if kind=="stove" else 90.0
+		if not ok(w,A,"queue_cook",station,DISH,"Cook the same corn on "+kind).ok:continue
+		expect(count(w,A,"sweet_corn")==0 and count(w,A,"milk")==0,"Both recipes take two corn and one milk")
+		expect(w.step(seconds-1.0,true),"Advance to one second before ready")
+		refuse(w,A,"claim_cook",station,"","","Cooked output is not ready early")
+		expect(w.step(1.0,true),"Advance to the expected finishing time")
+		if not ok(w,A,"claim_cook",station,"","Claim from "+kind).ok:continue
+		expect(count(w,A,DISH)==expected,"Cooked yield matches this station's recipe")
+		var gross:=ship_route(w,DISH,expected,prices)
+		var margin:=gross-raw_gross-int(prices.milk)
+		expect(margin==(14 if kind=="stove" else -16),"Processing margin matches the separate sale of corn and milk")
+		print("CORN_ROUTE route=%s servings=%d seconds=%.0f gross=%d margin_over_raw=%d"%[kind,expected,seconds,gross,margin])
+
+	for input:String in ["wheat","sweet_corn"]:
+		var w:=World.new()
+		w.add_player(A,"Rancher")
+		w.state.picnic=true # PRESET: ranch open.
+		var corn:=input=="sweet_corn"
+		var kind:="mill" if corn else "stove"
+		w.state.objects[World.key(station)]={"type":kind,"owner":A,"items":{}} # PRESET
+		presets+=2
+		setinv(w,A,input,1) # PRESET
+		setinv(w,A,"fiber",2) # PRESET
+		put(w,A,Vector2(station)+Vector2(0.5,1.5))
+		var seconds:=60.0 if corn else 5.0
+		var queue:="queue_processing" if corn else "queue_cook"
+		var claim:="claim_processing" if corn else "claim_cook"
+		if not ok(w,A,queue,station,"feed","Prepare feed from "+input).ok:continue
+		expect(count(w,A,input)==0 and count(w,A,"fiber")==0,"Feed consumes one grain and two fiber")
+		expect(w.step(seconds,true),"Feed matures on the world clock")
+		if not ok(w,A,claim,station,"","Collect "+input+" feed").ok:continue
+		expect(count(w,A,"feed")==4,"Both grain routes supply exactly four feed")
+		var cow:Vector2i=World.LIVESTOCK.ANIMALS.cow.cell
+		put(w,A,Vector2(cow)+Vector2(-0.5,0.5))
+		if not ok(w,A,"livestock_adopt",cow,"cow","Adopt the cow").ok:continue
+		for portion in range(4):
+			ok(w,A,"livestock_feed",cow,"cow","Feed the cow")
+			expect(w.step(World.LIVESTOCK.DAY,true),"Advance one milk cycle")
+			ok(w,A,"livestock_collect",cow,"cow","Collect the milk")
+		expect(count(w,A,"milk")==4 and count(w,A,"feed")==0,"Four feed become four milk")
+		var gross:=ship_route(w,"milk",4,prices)
+		var margin:=gross-int(prices[input])-2*int(prices.fiber)
+		expect(gross==144 and margin==(107 if corn else 123),"Milk gross and grain opportunity cost")
+		print("CORN_ROUTE route=%s milk=4 feed_seconds=%.0f milk_seconds=%.0f gross=%d margin_over_raw=%d"%[input,seconds,4.0*World.LIVESTOCK.DAY,gross,margin])
+
+func ship_route(w:World,item:String,quantity:int,prices:Dictionary) -> int:
+	var box:=World.SHIPPING.cell_for(w.state)
+	put(w,A,Vector2(box)+Vector2(0.5,1.5))
+	var before:=int(pl(w,A).coins)
+	var sale:=JSON.stringify([[[item,quantity]],quantity*int(prices[item])])
+	ok(w,A,"ship",box,sale,"Ship the route's "+item)
+	expect(count(w,A,item)==0,"Shipment removed the measured batch")
+	return int(pl(w,A).coins)-before
 
 # --------------------------------------------------------------- main world --
 

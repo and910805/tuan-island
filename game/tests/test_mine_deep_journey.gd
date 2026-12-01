@@ -268,6 +268,9 @@ func trip_three() -> void:
 
 func lantern_hall() -> void:
 	expect(world.player_region(tok)=="mine_15" and int(world.state.mine_depths.unlocked)==15,"arrived on B15 with 15 floors open")
+	for region:String in World.MINES.IDS:
+		expect(person().explored_regions.get(region,false),"Normal mine travel records distinct discovery of %s"%region)
+	expect(World.exploration_level(World.exploration_points(person()))==World.EXPEDITION_TENT_LEVEL,"The real mine route reaches the expedition tent skill threshold")
 	print("MINE_DEEP arrive B15 via %s unlocked=%d energy=%d"%[arrived_by,int(world.state.mine_depths.unlocked),int(person().mine_energy)])
 	refuse_deep("mine_commission",World.MINES.SERVICE,"",NO_WORK,"B15 has no commission (terminus)")
 	expect(str(Catalog.DEPTHS[15].exits.down)=="" and World.MINES.IDS.size()==15 and not World.MINES.IDS.has("mine_16"),"B15 catalog has no down exit and no floor id mine_16 exists")

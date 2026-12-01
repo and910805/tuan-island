@@ -105,12 +105,14 @@ static func record_history(objects:Dictionary,moves:Array,now:float) -> void:
 
 ## `moves` (optional) receives one {box,item,amount,depositing} row per belt move that
 ## touches a wooden chest (belt -> chest = deposit, chest -> belt = withdrawal).
-static func plan(world,now:float,transfer:bool,moves:Array=[]) -> Dictionary:
+## `candidates` can supply the processor and belt keys found during the same tick.
+## Processors retain map order; belts still run in sorted order.
+static func plan(world,now:float,transfer:bool,moves:Array=[],candidates:Variant=null) -> Dictionary:
 	var objects:Dictionary=world.state.objects
 	var changes:Dictionary={}
 	var withdrawals:Dictionary={}
 	if transfer:
-		var keys:=objects.keys()
+		var keys:Array=objects.keys() if candidates==null else candidates.duplicate()
 		keys.sort()
 		for key in keys:
 			var belt:Dictionary=objects[key]
@@ -154,7 +156,8 @@ static func plan(world,now:float,transfer:bool,moves:Array=[]) -> Dictionary:
 				else:source_edit.items[item]=stock-1
 				if source.type=="private_chest":moves.append({"box":rear,"item":item,"amount":1,"depositing":false})
 				edit(objects,changes,key).items[item]=1
-	for key in objects:
+	var processors:Variant=objects if candidates==null else candidates
+	for key in processors:
 		var device:Dictionary=objects[key]
 		if device.type not in PROCESSORS or is_mill_extension(device):continue
 		# Manual queue stations are advanced by World.step_processing only; their

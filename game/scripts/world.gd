@@ -1469,8 +1469,8 @@ static func market_cell(snapshot: Dictionary) -> Vector2i:
 	return MARKET.cell_for(snapshot)
 
 ## T071 只給本人看的攤位摘要（Session 以 data.own_market 送出）。
-func market_view(token: String) -> Dictionary:
-	var view:=MARKET.view(state,token)
+func market_view(token: String,read_only_prices:=false) -> Dictionary:
+	var view:=MARKET.view(state,token,{},read_only_prices)
 	var person:Dictionary=state.players.get(token,{})
 	if view.get("unlocked",false) and person.has("market_decor"):
 		view.decor=MARKET_DECOR.style(person)
@@ -1773,7 +1773,7 @@ static func _advance_idle_region(layers:Dictionary,now:float) -> void:
 
 ## These jobs share one pass over furniture. Keep insertion order and the
 ## live device records. Network routing and logistics still use the full map.
-func _step_devices(objects:Dictionary) -> Dictionary:
+func _step_devices(objects:Dictionary,logistics_candidates:Array[String],logistics_due:bool) -> Dictionary:
 	const ACTIVE_TYPES:=["forester","waterworks","mine_drill"]
 	var devices:Dictionary={}
 	for k:String in objects:
@@ -1781,6 +1781,8 @@ func _step_devices(objects:Dictionary) -> Dictionary:
 		var kind:Variant=obj.get("type")
 		if kind in ACTIVE_TYPES or INDUSTRY.SPRINKLER_CAPACITIES.has(kind) or obj.has("cooking") or obj.has("processing"):
 			devices[k]=obj
+		if kind in LOGISTICS.PROCESSORS or (logistics_due and kind=="conveyor"):
+			logistics_candidates.append(k)
 	return devices
 
 func step_region(dt: float) -> bool:
@@ -1800,10 +1802,11 @@ func step_region(dt: float) -> bool:
 	# mark an unused sprinkler as used, and midnight-dried plots need water now.
 	var crop_start:=float(state.time)
 	var crops_weathered:=step_crop_weather(crop_start,dt)
-	var devices:=_step_devices(state.objects)
+	var logistics_due:=now>=float(state.next_logistics_check)
+	var logistics_candidates:Array[String]=[]
+	var devices:=_step_devices(state.objects,logistics_candidates,logistics_due)
 	var pending:=pending_sprinklers(now,water_plan,devices)
 	var forestry_due:=FORESTRY.due({"objects":devices},now)
-	var logistics_due:=now>=float(state.next_logistics_check)
 	_undo_mark_step_uses(water_plan,pending,forestry_due,logistics_due)
 	state.time += dt
 	for k in state.forest:
@@ -1841,7 +1844,7 @@ func step_region(dt: float) -> bool:
 		state.next_network_check=now+INDUSTRY.INTERVAL
 	if logistics_due:state.next_logistics_check=now+LOGISTICS.INTERVAL
 	var logistics_history:Array=[]
-	var logistics_plan:=LOGISTICS.plan(self,now,logistics_due,logistics_history)
+	var logistics_plan:=LOGISTICS.plan(self,now,logistics_due,logistics_history,logistics_candidates)
 	if not logistics_plan.is_empty():
 		var used_here:Dictionary=_undo_used.get(_region,{})
 		for device_key in logistics_plan:used_here[device_key]=true
@@ -6077,8 +6080,8 @@ var _undo_preview_roof_layers:Dictionary={}
 var _undo_preview_roof_problem:=""
 
 ## Read-only full check of the actor's last record. MUST run oriented to the
-## record's region. Returns {ok, message, entry, prepared, left}.
-func _undo_check(token: String, id: String, preview:=false) -> Dictionary:
+## record's region. Returns {ok, message, entry, prepared}.
+func _undo_check(token: String, id: String) -> Dictionary:
 	var hist:=_history()
 	var entry=null
 	if not hist.is_empty():entry=hist.last.get(token)
@@ -6090,22 +6093,42 @@ func _undo_check(token: String, id: String, preview:=false) -> Dictionary:
 	if _region!=entry.region:return _undo_no(CONSTRUCTION_UNDO.MSG_LAYERS)
 	var timing:=_undo_time(entry)
 	if not timing.ok:return _undo_no(CONSTRUCTION_HISTORY.reason_text(timing.code))
+	return _undo_prepare_entry(token,entry,false)
+
+func _undo_record_revisions(token:String,entry:Dictionary) -> Variant:
 	var record:Dictionary=entry.record
-	if not CONSTRUCTION_UNDO.validate_record(record).ok or record.get("actor")!=token:return _undo_no(CONSTRUCTION_UNDO.MSG_RECORD)
+	if not CONSTRUCTION_UNDO.validate_record(record).ok or record.get("actor")!=token:return null
 	var revisions:={}
 	for k in record.revisions:
-		if not entry.watch.has(k):return _undo_no(CONSTRUCTION_UNDO.MSG_RECORD)
+		if not entry.watch.has(k):return null
 		revisions[k]=0
-	if revisions.size()!=entry.watch.size():return _undo_no(CONSTRUCTION_UNDO.MSG_RECORD)
+	return revisions if revisions.size()==entry.watch.size() else null
+
+func _undo_preview_revisions(token:String,entry:Dictionary) -> Variant:
+	# Reuse only the static record validation. Watched cells, current stock,
+	# player positions and time still go through their live checks.
+	var signature:=var_to_bytes([token,entry.record,entry.watch])
+	var memo:Dictionary=_undo_watch_memos.get_or_add(entry.id,{})
+	if not signature.is_empty() and memo.get("record_signature")==signature:return memo.revisions
+	var revisions:Variant=_undo_record_revisions(token,entry)
+	if revisions is Dictionary and not signature.is_empty():
+		memo.record_signature=signature
+		memo.revisions=revisions
+	return revisions
+
+func _undo_prepare_entry(token:String,entry:Dictionary,preview:bool) -> Dictionary:
+	var revisions:Variant=_undo_preview_revisions(token,entry) if preview else _undo_record_revisions(token,entry)
+	if not revisions is Dictionary:return _undo_no(CONSTRUCTION_UNDO.MSG_RECORD)
 	var unchanged:=_undo_watch_matches(entry) if preview else CONSTRUCTION_HISTORY.watch_matches(_layers_of(entry.region),entry.watch)
 	if not unchanged:return _undo_no(CONSTRUCTION_HISTORY.reason_text("changed"))
+	var record:Dictionary=entry.record
 	var current:={"ground":state.ground,"objects":state.objects,"roofs":state.roofs,"edges":state.edges,"players":state.players}
 	var prepared:=CONSTRUCTION_UNDO.prepare(current,token,record,revisions,_undo_preview_proposal if preview else null)
 	if not prepared.ok:return _undo_no(str(prepared.message))
 	if int(state.players[token].get("builds",0))<int(entry.builds):return _undo_no(UNDO_MSG_STATS)
 	var problem:=_undo_restore_problem(token,record.changes,prepared.layers,preview)
 	if problem!="":return _undo_no(problem)
-	return {"ok":true,"message":CONSTRUCTION_HISTORY.TEXT_READY,"entry":entry,"prepared":prepared,"left":timing.left}
+	return {"ok":true,"message":CONSTRUCTION_HISTORY.TEXT_READY,"entry":entry,"prepared":prepared}
 
 static func _record_snack_shelf_stock(stock:Dictionary,shelf:Variant)->void:
 	if not shelf is Dictionary or shelf.get("type")!=INDUSTRY.TEA_SNACK_SHELF or INDUSTRY.snack_total(shelf)==0:
@@ -6365,7 +6388,7 @@ func undo_summary(token: String) -> Dictionary:
 		return out
 	var previous:=_region
 	switch_region(entry.region)
-	var check:=_undo_check(token,str(entry.id),true)
+	var check:=_undo_prepare_entry(token,entry,true)
 	switch_region(previous)
 	out.available=bool(check.ok)
 	out.reason=str(check.message)

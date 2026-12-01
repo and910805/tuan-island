@@ -5,6 +5,8 @@ const FARM_PLOT := Vector2i(42,35)
 const NETWORK := ["toucheng","ruifang","jiufen","jinguashi"]
 const DEPARTURES := ["rail","bus","shuttle"]
 var trip_clock := 0.0
+var trip_coins := 0
+var trip_inventory := {}
 
 
 func first_mountain_trip() -> void:
@@ -17,6 +19,8 @@ func first_mountain_trip() -> void:
 	var crop_key := World.key(FARM_PLOT)
 	var growth_before := float(world.state.crops[crop_key].growth)
 	trip_clock=float(world.state.time)
+	trip_coins=int(person().coins)
+	trip_inventory=bag().duplicate(true)
 	attempt_locked_hop(World.REGIONS.exit_cell("home"),"jinguashi")
 	act("transit",World.REGIONS.exit_cell("home"),NETWORK[0])
 	assert_leg(NETWORK[0])
@@ -44,6 +48,7 @@ func attempt_locked_hop(station: Vector2i, destination: String) -> void:
 
 func assert_leg(region: String) -> void:
 	expect(world.player_region(TOKEN)==region and float(world.state.time)==trip_clock,"Scheduled connection lands in " + region + " without a world clock jump")
+	expect(int(person().coins)==trip_coins and bag()==trip_inventory,"First trip to "+region+" charges neither coins nor cargo")
 	checkpoint("transit-"+region)
 
 func after_chapter() -> void:

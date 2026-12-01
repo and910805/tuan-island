@@ -101,6 +101,7 @@ func _init() -> void:
 	section_phases()
 	section_locals()
 	section_notice()
+	section_notice_access()
 	section_letters()
 	section_programme()
 	section_magong()
@@ -111,6 +112,7 @@ func _init() -> void:
 	section_sanyi()
 	section_fucheng()
 	section_today()
+	section_makeup_shortcut()
 	section_next_festival()
 	section_annual()
 	section_no_mutation()
@@ -699,6 +701,41 @@ func section_notice() -> void:
 	expect(not Model.notice(snap(t(11), {"region_id": "tianwei", "own_flower_parade": {"available": true}}), "a").is_empty(), "parade notice when eligible in its region")
 	# Huazhai needs the picnic lock lifted.
 	expect(Model.notice(snap(t(9, 1100.0), {"picnic": false}), "a").is_empty(), "no huazhai notice before the picnic")
+
+func section_makeup_shortcut() -> void:
+	var id:=Chishang.KEY
+	var access:={"region_id":Chishang.REGION,"own_festival_access":{id:true}}
+	var day:=Chishang.MAKEUP_DAY
+	var active:=snap(t(day,600.0),access)
+	var entry:=Model.today(active,true)
+	expect(entry.get("id")==id and entry.get("phase")=="replay","Limited makeup receives a dedicated shortcut")
+	expect(Model.today(active).get("id")!=id,"Main-event-only calls still exclude makeup")
+	for minute:float in [539.0,1080.0]:
+		expect(Model.today(snap(t(day,minute),access),true).get("id")!=id,"Chishang makeup is absent outside 09:00–18:00")
+	expect(Model.today(snap(t(day,600.0),{"picnic":false,"own_festival_access":{id:false}}),true).is_empty(),"Locked makeup has no shortcut")
+	var lantern_day:=Model.Huazhai.REPLAY_DAY
+	var home:=snap(t(lantern_day,660.0))
+	expect(Model.today(home,true).get("id")==Model.SeedFair.KEY,"Open main event outranks same-day replay")
+	expect(Model.today(snap(t(lantern_day+3)),true).get("id")!="huazhai","Long-running replay does not occupy the HUD every day")
+	var before:=active.duplicate(true)
+	Model.today(active,true)
+	expect(active==before,"Makeup selection does not mutate game state")
+
+func section_notice_access() -> void:
+	var id:=Sanyi.KEY
+	var snapshot:=snap(t(Sanyi.MAIN_DAY,700.0),{"own_festival_access":{id:false}})
+	var locked:=Model.notice_access(snapshot)
+	snapshot.own_festival_access[id]=true
+	var unlocked:=Model.notice_access(snapshot)
+	expect(locked!=unlocked and locked[Model.IDS.find(id)]==0,"A gate change produces an independent notice state")
+	expect(Model.notice(snapshot).get("key")=="festival:%s:y1:open"%id,"The newly unlocked festival has a notice during its opening")
+	var old_room:=snap(t(5,600.0),{"history_memory":{"plaque":false}})
+	var before:=Model.notice_access(old_room)
+	old_room.history_memory.plaque=true
+	expect(before!=Model.notice_access(old_room),"The old room's waterway plaque fallback changes notice access")
+	var record:=old_room.duplicate(true)
+	Model.notice_access(old_room)
+	expect(record==old_room,"Building notice access does not mutate the snapshot")
 
 func section_next_festival() -> void:
 	var locked := snap(t(0), {"picnic": false})

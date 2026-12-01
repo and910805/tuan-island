@@ -198,7 +198,7 @@ static func stalls_on(state:Dictionary,day_index:int) -> int:
 	return count
 
 ## 只給本人看的攤位摘要（Session 以 data.own_market 送給本人）。
-static func view(state:Dictionary,token:String,prices:Dictionary={}) -> Dictionary:
+static func view(state:Dictionary,token:String,prices:Dictionary={},read_only_prices:=false) -> Dictionary:
 	var table:=_table(prices)
 	var now:=float(state.get("time",0.0))
 	var today:=day(now)
@@ -207,7 +207,7 @@ static func view(state:Dictionary,token:String,prices:Dictionary={}) -> Dictiona
 	var stock:Dictionary=own.get("stock",{}).duplicate(true) if own.get("stock") is Dictionary else {}
 	var opened:=int(own.get("open_day",-1))==today
 	var stalls:=stalls_on(state,today)
-	var price_view:Dictionary=_default_price_view(table,today) if prices.is_empty() else _build_price_view(table,today)
+	var price_view:Dictionary=_default_price_view(table,today,read_only_prices) if prices.is_empty() else _build_price_view(table,today)
 	var report:Dictionary=own.get("report",{}).duplicate(true) if own.get("report") is Dictionary else {}
 	return {"unlocked":unlocked(state),"day":today,"theme":theme_of(today),"next_theme":theme_of(today+1),
 		"open":opened,"pending":own.get("pending",false)==true,"stalls_today":stalls,
@@ -225,16 +225,20 @@ static func _build_price_view(table:Dictionary,today:int) -> Dictionary:
 		price_view[item]=entry
 	return price_view
 
-## 預設價目表的價格視圖只隨主題（三種）變動；快取一份，每次回傳深拷貝，
-## 呼叫端改動結果不會影響快取。自訂價目表一律重新計算。
+## 預設價目表只隨主題（三種）變動。一般呼叫者取得可編輯的副本，
+## 同機快照可共用唯讀價目與所有價目列。自訂價目表一律重新計算。
 ## _table() 在偵測到預設出貨價或品項變更時一起清除快取。
 static var _price_view_cache:Dictionary={}
 
-static func _default_price_view(table:Dictionary,today:int) -> Dictionary:
+static func _default_price_view(table:Dictionary,today:int,read_only_prices:bool) -> Dictionary:
 	var theme:=theme_of(today)
 	if not _price_view_cache.has(theme):
-		_price_view_cache[theme]=_build_price_view(table,today)
-	return _price_view_cache[theme].duplicate(true)
+		var prices:=_build_price_view(table,today)
+		for entry:Dictionary in prices.values():entry.make_read_only()
+		prices.make_read_only()
+		_price_view_cache[theme]=prices
+	var price_view:Dictionary=_price_view_cache[theme]
+	return price_view if read_only_prices else price_view.duplicate(true)
 
 ## 介面用：這樣東西現在還能不能再擺上攤位（不檢查背包數量）。
 static func stockable(market_view:Dictionary,item:String) -> bool:

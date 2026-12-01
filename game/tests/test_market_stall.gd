@@ -142,6 +142,7 @@ func run()->void:
 	test_gates()
 	test_stock_take()
 	test_open_and_view()
+	test_local_catalogue_sharing()
 	test_settlement_counts()
 	test_quality_stock()
 	test_ranch_products()
@@ -154,6 +155,22 @@ func run()->void:
 	test_save_reload_and_schema()
 	await test_snapshot_privacy()
 	finish()
+
+func test_local_catalogue_sharing() -> void:
+	var world:=make_world(["alice","bob"])
+	for day_index in [0,1,2,0]:
+		world.state.time=DAY*day_index+120.0
+		var alice:=world.market_view("alice",true)
+		var bob:=world.market_view("bob",true)
+		var copied:=world.market_view("alice")
+		var item:String=alice.prices.keys().front()
+		expect(alice==copied and is_same(alice.prices,bob.prices),"Local views share the same catalogue with every price preserved")
+		expect(alice.prices.is_read_only() and alice.prices[item].is_read_only(),"The catalogue and its rows are read-only")
+		expect(not copied.prices.is_read_only() and not copied.prices[item].is_read_only(),"General and remote market data remain writable copies")
+		if not copied.prices[item].is_read_only():
+			copied.prices[item].price=-1
+			expect(alice.prices[item].price>0 and world.market_view("alice").prices[item].price>0,"Changing a copy cannot poison the theme cache")
+		expect(bytes_to_var(var_to_bytes(alice))==alice,"Read-only data serializes with the same price values")
 
 # 1. Pure rules: categories, prices, visitors, themes.
 func test_rules()->void:

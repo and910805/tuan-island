@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+import uuid
 
 from build_update_manifest import installer_metadata
 
@@ -29,6 +30,46 @@ class WindowsSetupUpdateTest(unittest.TestCase):
                               "SETUP_UPDATE_KEY": str(helper.parent.parent / "update-release-public.pem")},
         )
         self.assertEqual(run.returncode, 0, run.stderr or run.stdout)
+
+    def test_registered_newer_build_blocks_offline_and_silent_fallback(self):
+        import winreg
+
+        product = "TuanIslandUpdaterTest-" + uuid.uuid4().hex
+        registry_path = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{product}"
+        helper = Path(__file__).with_name("windows_setup_update.ps1").resolve()
+        script = """
+        [Net.WebRequest]::DefaultWebProxy = [Net.WebProxy]::new('http://127.0.0.1:1')
+        $argsForSetup = @{ ProductId=$env:SETUP_TEST_PRODUCT; PublicKey=$env:SETUP_UPDATE_KEY }
+        & $env:SETUP_UPDATE_SCRIPT @argsForSetup -CurrentVersion '0.50-dev r29'
+        if ($LASTEXITCODE -ne 43) { throw 'Offline downgrade was not stopped.' }
+        & $env:SETUP_UPDATE_SCRIPT @argsForSetup -CurrentVersion '0.50-dev r29' -SkipOnline
+        if ($LASTEXITCODE -ne 43) { throw 'Silent downgrade was not stopped.' }
+        foreach ($version in @('0.50-dev r32','0.50-dev r33')) {
+            & $env:SETUP_UPDATE_SCRIPT @argsForSetup -CurrentVersion $version -SkipOnline
+            if ($LASTEXITCODE -ne 0) { throw 'Repair or upgrade was stopped.' }
+        }
+        Remove-Item -LiteralPath (Join-Path $env:SETUP_TEST_INSTALL 'TuanIsland.exe')
+        & $env:SETUP_UPDATE_SCRIPT @argsForSetup -CurrentVersion '0.50-dev r29' -SkipOnline
+        if ($LASTEXITCODE -ne 0) { throw 'Stale registration blocked a fresh installation.' }
+        exit 0
+        """
+        with TemporaryDirectory() as folder:
+            (Path(folder) / "TuanIsland.exe").write_bytes(b"isolated test marker")
+            try:
+                with winreg.CreateKey(winreg.HKEY_CURRENT_USER, registry_path) as registration:
+                    winreg.SetValueEx(registration, "DisplayVersion", 0, winreg.REG_SZ, "0.50-dev r32 local QA")
+                    winreg.SetValueEx(registration, "InstallLocation", 0, winreg.REG_SZ, folder)
+                run = subprocess.run(
+                    ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned",
+                     "-EncodedCommand", base64.b64encode(script.encode("utf-16-le")).decode("ascii")],
+                    capture_output=True, text=True, timeout=30,
+                    env=os.environ | {"SETUP_UPDATE_SCRIPT": str(helper),
+                                      "SETUP_UPDATE_KEY": str(helper.parent.parent / "update-release-public.pem"),
+                                      "SETUP_TEST_PRODUCT": product, "SETUP_TEST_INSTALL": folder},
+                )
+                self.assertEqual(run.returncode, 0, run.stderr or run.stdout)
+            finally:
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, registry_path)
 
     def test_installer_requires_a_newer_authenticated_release(self):
         from cryptography.hazmat.primitives import hashes, serialization

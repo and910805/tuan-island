@@ -1,6 +1,8 @@
 ﻿param(
     [string]$CurrentVersion,
     [string]$PublicKey,
+    [ValidatePattern('^[A-Za-z0-9._-]+$')][string]$ProductId,
+    [switch]$SkipOnline,
     [switch]$CheckOnly
 )
 
@@ -18,6 +20,17 @@ function Convert-ReleaseVersion([string]$Value) {
         return $null
     }
     return [version]('{0}.{1}.{2}' -f $Matches[1], $Matches[2], $Matches[3])
+}
+
+function Get-InstalledReleaseVersion([string]$Id) {
+    if ([string]::IsNullOrEmpty($Id)) { return $null }
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\' + $Id
+    $record = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
+    if ($null -eq $record -or -not $record.PSObject.Properties['InstallLocation'] -or
+        -not $record.PSObject.Properties['DisplayVersion'] -or -not $record.InstallLocation) { return $null }
+    $game = Join-Path -Path $record.InstallLocation -ChildPath 'TuanIsland.exe'
+    if (-not (Test-Path -LiteralPath $game -PathType Leaf)) { return $null }
+    return Convert-ReleaseVersion ([string]$record.DisplayVersion)
 }
 
 function Read-DerValue([IO.BinaryReader]$Reader, [byte]$Tag) {
@@ -256,19 +269,24 @@ function Receive-InstallerWithProgress($Installer) {
 
 if ($MyInvocation.InvocationName -eq '.') { return }
 
+$current = Convert-ReleaseVersion $CurrentVersion
+if ($null -eq $current) { exit 1 }
+$installed = Get-InstalledReleaseVersion $ProductId
+$allowBundled = $null -eq $installed -or $installed -le $current
+$fallbackExit = if ($allowBundled) { 0 } else { 43 }
+if ($SkipOnline) { exit $fallbackExit }
+$comparison = if ($allowBundled) { $current } else { $installed }
 try {
-    $current = Convert-ReleaseVersion $CurrentVersion
-    if ($null -eq $current) { exit 0 }
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $body = [IO.MemoryStream]::new()
     try {
         Copy-TrustedHttps $Feed $body 16384 @('raw.githubusercontent.com') 8
-        $update = Get-VerifiedUpdate ($body.ToArray()) $PublicKey $current
+        $update = Get-VerifiedUpdate ($body.ToArray()) $PublicKey $comparison
     } finally { $body.Dispose() }
 } catch {
     if ($CheckOnly) { Write-Error -ErrorAction Continue $_; exit 1 }
-    # Offline or unverifiable feed: the embedded installer is still available.
-    exit 0
+    # Offline or unverifiable feed: only an equal or newer bundled build may install.
+    exit $fallbackExit
 }
 
 if ($CheckOnly) {
@@ -276,16 +294,17 @@ if ($CheckOnly) {
     else { $update | ConvertTo-Json -Compress }
     exit 0
 }
-if ($null -eq $update) { exit 0 }
+if ($null -eq $update) { exit $fallbackExit }
 
+$decline = if ($allowBundled) { '繼續使用手上的安裝檔' } else { '保留電腦上已安裝的版本' }
 try {
     Add-Type -AssemblyName System.Windows.Forms
     $action = if ($null -eq $update.Installer) { '開啟 GitHub 下載頁' } else { '下載並開啟新版安裝程式' }
     $choice = [Windows.Forms.MessageBox]::Show(
-        "GitHub 已有新版 $($update.Version)。`r`n`r`n選「是」則$action。選「否」可繼續使用手上的安裝檔。",
+        "GitHub 已有新版 $($update.Version)。`r`n`r`n選「是」則$action。選「否」可$decline。",
         '糰糰島安裝程式', 'YesNo', 'Information'
     )
-    if ($choice -ne 'Yes') { exit 0 }
+    if ($choice -ne 'Yes') { exit $fallbackExit }
     if ($null -eq $update.Installer) {
         Start-Process $update.Page
     } else {
@@ -295,12 +314,12 @@ try {
     }
     exit 42
 } catch [OperationCanceledException] {
-    # User cancelled: return to the original installer without a failure alert.
-    exit 0
+    # Cancellation follows the same version guard as an offline launch.
+    exit $fallbackExit
 } catch {
     [void][Windows.Forms.MessageBox]::Show(
-        '無法開啟已驗證的新版。可稍後重試，或繼續使用手上的安裝檔。',
+        "無法開啟已驗證的新版。可稍後重試，也可$decline。",
         '糰糰島安裝程式', 'OK', 'Warning'
     )
-    exit 0
+    exit $fallbackExit
 }

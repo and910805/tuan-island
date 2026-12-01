@@ -220,6 +220,14 @@ static func _pen_take(world,obj:Dictionary,id:String,now:float) -> int:
 static func step(world) -> Array[String]:
 	var changed:Array[String]=[]
 	var now:=float(world.state.time)
+	# A collector can only change the world when at least one product is ready.
+	# Check the animals before scanning all furniture, including empty pens.
+	var has_product:=false
+	for id:String in SPECIES:
+		if _product_ready(world,id,now):
+			has_product=true
+			break
+	if not has_product:return changed
 	var pens:Array[String]=[]
 	var single:Dictionary={}
 	for key:String in world.state.objects:
@@ -247,9 +255,7 @@ static func step(world) -> Array[String]:
 	for id:String in SPECIES:
 		if single.has(id):continue
 		# Cheap readiness test first: the enclosure is only traced when something waits.
-		if id==CHICKEN:
-			if not Livestock.chicken_egg_due(world.state.animal,now):continue
-		elif int(world.state.livestock.get(id,{}).get("ready",0))<=0:continue
+		if not _product_ready(world,id,now):continue
 		var cells:=Livestock.pen_cells(world.state.objects,seed_for(id))
 		if cells.is_empty():continue
 		for key:String in pens:
@@ -257,3 +263,7 @@ static func step(world) -> Array[String]:
 			if _pen_take(world,world.state.objects[key],id,now)>0 and key not in changed:changed.append(key)
 			break
 	return changed
+
+static func _product_ready(world,id:String,now:float) -> bool:
+	if id==CHICKEN:return Livestock.chicken_egg_due(world.state.animal,now)
+	return int(world.state.livestock.get(id,{}).get("ready",0))>0

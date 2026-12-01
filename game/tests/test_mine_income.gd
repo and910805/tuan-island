@@ -26,13 +26,13 @@ func stand(world:World,region:String,cell:Vector2i) -> void:
 	person.x=cell.x-0.5
 	person.y=cell.y+0.5
 
-func measure_mine(depth:int,ore:String,yield_per_hit:int,gross:int) -> void:
+func measure_mine(depth:int,prices:Dictionary) -> void:
 	var world:=World.new()
 	world.add_player(PLAYER,"試算礦工")
 	world.state.mine_depths.unlocked=depth
 	var person:Dictionary=world.state.players[PLAYER]
 	person.inventory.reinforced_pick=1
-	person.inventory.stone=0
+	var initial:Dictionary=person.inventory.duplicate()
 	var node:Vector2i=Mines.NODES[0]
 	stand(world,Mines.IDS[depth-1],node)
 	for i in range(3):
@@ -40,16 +40,44 @@ func measure_mine(depth:int,ore:String,yield_per_hit:int,gross:int) -> void:
 			expect(not action(world,"mine_extract",node).ok,"A depleted node refuses immediate extraction")
 			expect(world.step(Mines.COOLDOWN,true),"Wait for the same node to recover")
 		if not expect(action(world,"mine_extract",node).ok,"Mine extraction succeeds at B%d"%depth):return
-	expect(int(person.inventory.get(ore,0))==3*yield_per_hit,"All three strikes yield the measured ore")
-	expect(int(person.mine_energy)==100-3*Mines.energy_cost(depth),"Energy is charged for each strike")
-	var before:=int(person.coins)
+	var ore:String=Mines.ORES[depth-1]
+	var expected:={ore:3*Mines.YIELDS[depth-1]}
+	for item:String in Mines.finds(depth):expected[item]=int(expected.get(item,0))+3
+	var gained:={}
+	for item:String in person.inventory:
+		var amount:=int(person.inventory[item])-int(initial.get(item,0))
+		if amount!=0:gained[item]=amount
+	expect(gained==expected,"Three strikes yield the exact primary ore and all finds at B%d"%depth)
+	var energy:=100-int(person.mine_energy)
+	expect(energy==3*Mines.energy_cost(depth),"Energy is charged for each strike")
+	var seconds:=float(world.state.time)
+	expect(is_equal_approx(seconds,2.0*Mines.COOLDOWN),"Elapsed clock is the two same-node cooldowns")
+
 	var box:=World.SHIPPING.cell_for(world.state)
 	stand(world,World.REGIONS.HOME,box)
-	var sale:=action(world,"ship",box,JSON.stringify([[[ore,3*yield_per_hit]],gross]))
-	if gross>0:expect(sale.ok and int(person.coins)-before==gross,"Sell the measured stone through the shipping box")
-	else:expect(not sale.ok and int(person.coins)==before and int(person.inventory[ore])==3*yield_per_hit,"Unpriced gold ore stays in inventory")
-	print("MINE_INCOME floor=B%d ore=%s amount=%d energy=%d seconds=%.0f gross=%d"%[
-		depth,ore,3*yield_per_hit,100-int(person.mine_energy),world.state.time,int(person.coins)-before])
+	var coins:=int(person.coins)
+	var lines:=[]
+	var gross:=0
+	var unpriced:=PackedStringArray()
+	for item:String in gained:
+		var quantity:int=gained[item]
+		if prices.has(item):
+			lines.append([item,quantity])
+			gross+=int(prices[item])*quantity
+		else:
+			unpriced.append(item)
+			var before:Dictionary=person.inventory.duplicate()
+			var sale:=action(world,"ship",box,JSON.stringify([[[item,quantity]],0]))
+			expect(not sale.ok and person.coins==coins and person.inventory==before,"Unpriced find %s stays in inventory"%item)
+	if not lines.is_empty():
+		var sale:=action(world,"ship",box,JSON.stringify([lines,gross]))
+		expect(sale.ok and int(person.coins)-coins==gross,"Shipping box pays the measured base value")
+		for line:Array in lines:
+			expect(int(person.inventory.get(line[0],0))==int(initial.get(line[0],0)),"Shipping only deducts the measured %s"%line[0])
+	for item:String in unpriced:
+		expect(int(person.inventory.get(item,0))==int(initial.get(item,0))+int(gained[item]),"Sale keeps unpriced %s"%item)
+	print("MINE_INCOME floor=B%d gains=%s energy=%d seconds=%.0f gross=%d unsold=%s"%[
+		depth,JSON.stringify(gained),energy,seconds,int(person.coins)-coins,JSON.stringify(unpriced)])
 
 func measure_panning() -> void:
 	var world:=World.new()
@@ -69,9 +97,8 @@ func measure_panning() -> void:
 	print("PANNING_INCOME pans=3 actions=%d gold_ore=3 gross=0"%[3*Gold.STEPS.size()])
 
 func _initialize() -> void:
-	measure_mine(1,"stone",2,12)
-	measure_mine(3,"stone",4,24)
-	measure_mine(5,"gold_ore",2,0)
+	var prices:=World.SHIPPING.prices(World.CROPS,World.FISH,World.OTHER_SALES)
+	for depth in range(1,Mines.MAX_DEPTH+1):measure_mine(depth,prices)
 	measure_panning()
 	print("MINE_INCOME_TESTS checks=%d failures=%d"%[checks,failures])
 	quit(int(failures>0))

@@ -9,8 +9,8 @@ extends SceneTree
 ##   World.undo_clock_ticks : Callable -> int monotonic msec
 ## Every World gets both clocks pointed at a mutable FakeClock, so nothing waits 30 s.
 ##
-## History internals are opaque: nothing here reads state.construction. Rejection
-## snapshots exclude only that key; save-failure snapshots compare the whole state.
+## One corruption test edits the private history to verify preview invalidation.
+## Rejection snapshots exclude only that key; save-failure snapshots compare the whole state.
 ## Fixtures are explicitly NOT normal play: inventories, kits and positions are
 ## written directly. Each world saves into a unique per-run user:// directory that
 ## is deleted afterwards; real player saves are never touched.
@@ -69,6 +69,7 @@ func run() -> void:
 	test_dependency_chest_aba()
 	test_dependency_door_aba()
 	test_cached_watch_detects_in_place_edit()
+	test_cached_record_detects_in_place_edit()
 	test_far_friend_build_does_not_block()
 	test_preview_validation_tracks_unrelated_changes()
 	test_occupied_restore()
@@ -671,6 +672,24 @@ func test_cached_watch_detects_in_place_edit() -> void:
 	expect(w.step(0.016,true),"periodic observation records the change")
 	w.state.objects[World.key(site)].open=false
 	expect(not summary(w,A).available,"putting the old value back does not resurrect an invalidated record")
+
+func test_cached_record_detects_in_place_edit() -> void:
+	var w:World=new_world()
+	var site:=find_site(w,HOME,Vector2i.ONE)
+	must(w,A,"build",site,"door","door with a cached undo record")
+	expect(summary(w,A).available and summary(w,A).available,"unchanged record can be previewed twice")
+	var entry:Dictionary=w.state.construction.last[A]
+	var key:String=entry.record.revisions.keys()[0]
+	var value:Variant=entry.record.revisions[key]
+	entry.record.revisions[key]=-1
+	expect(summary(w,A).reason==World.CONSTRUCTION_UNDO.MSG_RECORD,"a malformed cached revision is rejected")
+	entry.record.revisions[key]=value
+	expect(summary(w,A).available,"restoring the exact revision restores the preview")
+	var expected:String=entry.watch[key]
+	entry.watch.erase(key)
+	expect(summary(w,A).reason==World.CONSTRUCTION_UNDO.MSG_RECORD,"a cached valid record still needs every watch key")
+	entry.watch[key]=expected
+	expect(summary(w,A).available,"restoring the watch key restores the preview")
 
 func test_far_friend_build_does_not_block() -> void:
 	var w=new_world()

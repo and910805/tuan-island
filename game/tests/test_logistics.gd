@@ -98,6 +98,10 @@ func check_edges(path:String) -> void:
 	belt("42,33",2,{"wood":1})
 	belt("42,34",2)
 	var objects:Dictionary=w.state.objects
+	var candidates:Array[String]=[]
+	w._step_devices(objects,candidates,true)
+	check(World.LOGISTICS.plan(w,2.0,true,[],candidates)==World.LOGISTICS.plan(w,2.0,true),
+		"Preselected belts produce the same contested delivery as the complete map")
 	check(w.step(2,true) and objects["42,34"].items.wood==1
 		and int(objects["41,34"].items.get("wood",0))+int(objects["42,33"].items.get("wood",0))==1,"contested destination accepts one")
 	obj("44,34","private_chest",{"wood":1})

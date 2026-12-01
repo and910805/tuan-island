@@ -78,8 +78,8 @@ static func entries(snapshot: Dictionary, _actor: String = "") -> Array[Dictiona
 		out.append(_entry(id, snapshot, t))
 	return out
 
-## 正場當天的快捷入口。正開放優先，同狀態優先顯示目前所在地的活動。
-static func today(snapshot: Dictionary) -> Dictionary:
+## 正場開放優先，其次為限期補辦，最後是當天尚未開場的活動。同狀態優先顯示所在地。
+static func today(snapshot: Dictionary, include_makeup:=false) -> Dictionary:
 	var t := _time(snapshot)
 	var day := int(Weather.day_index(t)) % YEAR_DAYS
 	var region := str(snapshot.get("region_id", HOME))
@@ -88,13 +88,18 @@ static func today(snapshot: Dictionary) -> Dictionary:
 	var count := 0
 	for id: String in IDS:
 		var schedule := _schedule(id, t)
-		if schedule.is_empty() or day < int(schedule.first) or day > int(schedule.last):
+		if schedule.is_empty():continue
+		var main_day:=day>=int(schedule.first) and day<=int(schedule.last)
+		var replay_start:=int(schedule.get("replay",-1))
+		# Year-long replay is only advertised on its first day, not for the rest of the year.
+		var makeup_day:=include_makeup and replay_start>=0 and day>=replay_start and day<=int(schedule.get("replay_last",replay_start))
+		if not main_day and not makeup_day:continue
+		var entry:=_entry(id,snapshot,t)
+		var phase:=str(entry.phase)
+		if not ((main_day and phase in ["upcoming","invite","open"]) or (makeup_day and phase=="replay")):
 			continue
-		var entry := _entry(id, snapshot, t)
-		if str(entry.phase) not in ["upcoming", "invite", "open"]:
-			continue
-		count += 1
-		var rank := (2 if entry.phase == "open" else 0) + int(entry.region == region)
+		count+=1
+		var rank: int = {"open":4,"replay":2}.get(phase,0) + int(entry.region==region)
 		if rank > best:
 			best = rank
 			selected = entry
@@ -132,6 +137,15 @@ static func next_festival(snapshot: Dictionary) -> Dictionary:
 		selected = entry
 		best_day = event_day
 	return selected
+
+## Use the same gate as the calendar, including fallbacks for snapshots from older rooms.
+## Copy the results so a later snapshot cannot mutate the previous announcement state.
+static func notice_access(snapshot:Dictionary) -> PackedByteArray:
+	var unlocked:=PackedByteArray()
+	unlocked.resize(IDS.size())
+	for index in IDS.size():
+		unlocked[index]=int(_unlocked(IDS[index],snapshot))
+	return unlocked
 
 ## 目前玩家所在區域裡、真的開放（open）優先、其次邀請（invite）的季節活動提醒；一次只回一則。
 ## 回傳 {key, text}；沒有符合的回 {}。key 以「活動／遊戲年／階段」唯一，同一階段內不變。
@@ -592,13 +606,13 @@ static func _schedule(id: String, time: float = 0.0) -> Dictionary:
 				"replay": Parade.OPEN_LAST + 1, "invite_name": "收請帖"}
 		Chime.KEY:
 			return {"first": Chime.OPEN_FIRST, "last": Chime.OPEN_LAST, "invite": Chime.INVITE_DAY,
-				"replay": Chime.OPEN_LAST + 1, "invite_name": "收請帖"}
+				"replay": Chime.OPEN_LAST + 1, "replay_last": Chime.OPEN_LAST + Chime.REPLAY_DAYS, "invite_name": "收請帖"}
 		HarvestShow.KEY:
 			return {"first": HarvestShow.OPEN_FIRST, "last": HarvestShow.OPEN_LAST, "invite": HarvestShow.INVITE_DAY,
-				"replay": HarvestShow.OPEN_LAST + 1, "invite_name": "收請帖"}
+				"replay": HarvestShow.OPEN_LAST + 1, "replay_last": HarvestShow.OPEN_LAST + HarvestShow.REPLAY_DAYS, "invite_name": "收請帖"}
 		NewYear.KEY:
 			return {"first": NewYear.OPEN_FIRST, "last": NewYear.OPEN_LAST, "invite": NewYear.INVITE_DAY,
-				"replay": NewYear.OPEN_LAST + 1, "invite_name": "收請帖"}
+				"replay": NewYear.REPLAY_DAY, "replay_last": NewYear.REPLAY_DAY, "invite_name": "收請帖"}
 		Oyster.KEY:
 			return {"first": Oyster.OPEN_FIRST, "last": Oyster.OPEN_LAST, "invite": Oyster.INVITE_DAY,
 				"replay": Oyster.REPLAY_FIRST, "replay_last": Oyster.REPLAY_LAST, "invite_name": "收請帖"}

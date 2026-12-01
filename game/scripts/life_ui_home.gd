@@ -94,6 +94,7 @@ static func make_menu(app) -> void:
 	identity.focus_neighbor_bottom=identity.get_path_to(toggle)
 	toggle.focus_neighbor_top=toggle.get_path_to(identity)
 	mail.add_child(room)
+	room.add_child(app.label("手把選取欄位後按 A 輸入。",14))
 	room.add_child(app.label("房間密碼",15))
 	app.key_input=field("","至少四個字")
 	app.key_input.secret=true
@@ -107,7 +108,13 @@ static func make_menu(app) -> void:
 	room.add_child(app.label("朋友的伺服器位址",15))
 	app.address_input=field("127.0.0.1","IP 或完整 wss:// 網址")
 	room.add_child(app.address_input)
-	room.add_child(app.button("加入朋友的小島",app._join))
+	var join:Button=app.button("加入朋友的小島",app._join)
+	join.name="TitleJoinFriend"
+	room.add_child(join)
+	app.room_join_status=app.label("",16)
+	app.room_join_status.name="RoomJoinStatus"
+	app.room_join_status.hide()
+	room.add_child(app.room_join_status)
 	room.visibility_changed.connect(func():toggle.text="朋友房間  ▾" if room.visible else "朋友房間  ▸")
 	content.add_child(app.title_build_label())
 

@@ -133,7 +133,19 @@ func run() -> void:
 	app._close_modal()
 	stand(World.MINES.REST)
 	expect(not world.act(token,"no-trust",Goals.REST_KIT_ACTION,World.MINES.REST,"sign").ok,"Unmet trust blocks both jobs")
-	person.bonds={"bobo":{"points":14,"talk_day":-1,"gift_day":-1}}
+	stand(World.MINES.UP)
+	expect(world.act(token,"return-for-trust","mine_travel",World.MINES.UP,"jinguashi").ok,"Return to Bobo to earn trust")
+	stand(bobo)
+	var bond:=World.RESIDENT_BOND
+	var talk_days:=ceili(float(bond.THRESHOLDS[2])/bond.TALK_POINTS)
+	for day:int in range(talk_days):
+		expect(world.act(token,"trust-talk-%d"%day,"resident_talk",bobo,"bobo").ok,"Bobo grants trust once a day")
+		if day==0:
+			expect(not world.act(token,"repeat-trust-talk","resident_talk",bobo,"bobo").ok,"Repeating a chat on the same day grants no trust")
+		expect((bond.stage(person,"bobo")>=3)==(day==talk_days-1),"Daily chats reach the rest-station tier at its real boundary")
+		if day<talk_days-1:world.state.time+=World.Village.DAY
+	stand(World.MINES.ENTRY)
+	expect(world.act(token,"enter-with-trust","mine_travel",World.MINES.ENTRY,"mine_1").ok,"Return to the station with earned trust")
 	person.inventory.merge({"wood":2,"plank":0,"fiber":0},true)
 	stand(World.MINES.REST)
 	app._interact()

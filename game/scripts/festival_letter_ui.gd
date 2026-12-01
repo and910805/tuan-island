@@ -168,7 +168,7 @@ static func refresh_hud(app) -> void:
 static func _refresh_today(app) -> void:
 	var entry: Dictionary = {}
 	if app.playing and app.session != null and not str(app.session.own_id).is_empty():
-		entry = Model.today(app.session.snapshot)
+		entry = Model.today(app.session.snapshot,true)
 	var chip := app.hud.get_node_or_null(TODAY) as Button
 	if chip == null:
 		if entry.is_empty():return
@@ -189,9 +189,10 @@ static func _refresh_today(app) -> void:
 	var was_visible := chip.visible
 	if not entry.is_empty():
 		chip.set_meta("event_id", str(entry.id))
-		var caption := "節慶開場" if entry.phase == "open" else "今日節慶"
+		var caption: String = {"open":"節慶開場","replay":"節慶補辦"}.get(entry.phase,"今日節慶")
 		if chip.text != caption:chip.text = caption
 		var tip := "%s\n%s" % [entry.title, entry.place]
+		if entry.phase=="replay":tip+="\n"+str(entry.window)
 		if int(entry.count) > 1:tip += "\n另有 %d 場，點開節慶曆查看" % (int(entry.count) - 1)
 		if chip.tooltip_text != tip:chip.tooltip_text = tip
 	Shell.set_note_visible(app, chip, not entry.is_empty())
@@ -208,7 +209,7 @@ static func layout_hud(app,_bounds:Vector2) -> void:
 		icon.position = Vector2(right - ICON_SIZE, y)
 		if icon.visible:right -= ICON_SIZE + 6.0
 	if chip != null:
-		chip.size = chip.get_combined_minimum_size()
+		chip.size = chip.get_combined_minimum_size() + Vector2(12.0,0.0)
 		chip.position = Vector2(right - chip.size.x, y)
 	var shortcuts:=app.hud.get_node_or_null("LifeShortcuts") as Control
 	if shortcuts == null:return

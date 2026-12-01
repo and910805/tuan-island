@@ -514,12 +514,20 @@ static func use_for(id: String, key_name:Callable=Callable()) -> String:
 		"egg_basket": return "到渡口找糯米雞，從照料面板裝設收集籃。"
 		"feed": return "靠近糯米雞，從照料面板餵食。"
 		"soup", "bread": return "可交給渡口野餐，也可以在小栗的攤位出售。"
-		"bluebell": return "田尾育苗床種出的鈴蘭藍花。%d 朵可在染色桌製成藍色染料 %d 份；在留種台 1 朵換 1 包種子。" % [int(Flower.DYE.ingredients.bluebell), int(Flower.DYE.yield)]
-		"orange_blossom": return "田尾育苗床種出的蜜橙花。可交付花圃訂單、捐給公共花園，或在留種台換 1 包種子。"
-		"chime_herb": return "田尾育苗床種出的風鈴香草。花園餅乾的香料，也可交付訂單、捐給公共花園或留種。"
+		"sweet_corn":
+			var feed:Dictionary=World.INDUSTRY.PROCESS.feed.ingredients
+			var chowder:Dictionary=World.RECIPES.corn_chowder.ingredients
+			return "磨坊飼料\n甜玉米 %d 份、纖維 %d 份\n玉米濃湯\n甜玉米 %d 份、鮮奶 %d 份" % [feed.sweet_corn,feed.fiber,chowder.sweet_corn,chowder.milk]
+		"corn_chowder": return "可食用或出售。\n渡口共餐桌需 %d 份。" % World.COMMUNITY.HOTPOT_PORTIONS
+		"bluebell":
+			return "染色桌\n%d 朵換 %d 份藍色染料\n田尾留種台\n%d 朵換 1 包種子" % [int(Flower.DYE.ingredients.bluebell), int(Flower.DYE.yield), Flower.save_flower_cost(id)]
+		"orange_blossom": return "可交訂單或捐給花園。\n田尾留種台\n%d 朵換 1 包種子" % Flower.save_flower_cost(id)
+		"chime_herb": return "可烤餅乾、交訂單\n也能捐給公共花園。\n田尾留種台\n%d 株換 1 包種子" % Flower.save_flower_cost(id)
 		"bluebell_seed", "orange_blossom_seed", "chime_herb_seed":
 			var kind: String = id.trim_suffix("_seed")
-			return "在田尾育苗床或自家農田播種並澆水。目前全年可種，澆水後約 %d 秒成熟。不能出售。" % int(Flower.CROPS[kind].time)
+			var seasons:=World.crop_season_text(kind)
+			var field:="自家農田全年生長" if seasons.is_empty() else "自家露地限%s季" % seasons.replace("、","季、")
+			return "田尾育苗床全年生長\n%s\n澆水後約 %d 秒成熟" % [field,int(Flower.CROPS[kind].time)]
 		"animal_collector_kit": return "在家園工坊放置。裝上收集籃後，可綁定一隻動物或整座圍好的圈舍。"
 		"field_sprinkler_kit","medium_sprinkler_kit","large_sprinkler_kit": return "到家園工坊的生活分類，選擇對應的灑水器就能放置。拆除時會收回組件。"
 		"orange_dye": return "用蜜橙花做成，可替家園家具染成暖橙色。"

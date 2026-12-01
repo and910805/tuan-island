@@ -157,8 +157,16 @@ func complete_outlying_commissions() -> void:
 	travel(World.REGIONS.exit_cell("jinguashi"),"home")
 	for joint in range(joint_count):act("craft",bench,"copper_joint")
 	check_managed_dock(board)
+	var jibei:String=World.TRANSIT.JIBEI_STOP
+	expect(not travel_has("home",FERRY,jibei),"Jibei is closed before dock construction")
+	refuse("dock_repair",board,"1","工程進度有更新，請重新查看。")
 	act("dock_repair",board,"0")
+	expect(not travel_has("home",FERRY,jibei),"First-stage dock still cannot reach Jibei")
+	for destination in [World.OUTLYING_COMMISSIONS.REGION_BAMBOO,World.OUTLYING_COMMISSIONS.REGION_SPRINGS]:
+		var offered:=World.TRANSIT.route_options(world.state,tok,"ferry")
+		expect(not offered.any(func(option):return option.region==destination and option.mode==World.OUTLYING_COMMISSIONS.BOAT_MODE),"First-stage dock cannot launch the shared boat to "+destination)
 	act("dock_repair",board,"1")
+	expect(travel_has("home",FERRY,jibei),"Second-stage boat unlocks the free Jibei connection")
 	for id:String in World.OUTLYING_COMMISSIONS.ids():
 		if failed:return
 		var definition:Dictionary=World.OUTLYING_COMMISSIONS.DEFS[id]
@@ -432,6 +440,8 @@ func flower_a() -> void:
 	expect(F.phase(world.state,tok)=="complete","phase complete")
 	expect(reload("chapter-complete"),"reload after the report")
 	if failed:return
+	verify_flower_seed_generations()
+	if failed:return
 	visit_star_garden()
 	if failed:return
 	# Home: 小栗 now sells flower seeds; home planting does not touch chapter progress.
@@ -451,6 +461,20 @@ func flower_a() -> void:
 	harvest(home_plot)
 	expect_bag("home flower harvested")
 	expect_same(F.own_record(world.state,tok),record_before,"home planting leaves the chapter-3 record unchanged")
+
+## Two generations using one existing packet per species, on the actual nursery beds.
+func verify_flower_seed_generations() -> void:
+	var plants:Array=F.FLOWERS
+	var beds:Array=plots_a.slice(0,plants.size())
+	var initial:Dictionary=ledger[tok].duplicate()
+	for generation in range(2):
+		for i in plants.size():plant(beds[i],plants[i])
+		grow(beds)
+		for i in plants.size():harvest(beds[i])
+		for kind:String in plants:save_seed(kind)
+		expect_bag("seed loop generation %d"%[generation+1])
+		expect(ledger[tok]==initial,"saving an entire plant restored each original seed and left no extra stock")
+	if not failed:print("FLOWER_SEED_CYCLE species=%s generations=2 net_packets=0 net_flowers=0"%str(plants))
 
 func late_joiner() -> void:
 	var garden_before:Dictionary=world.state.flower_nursery.garden.duplicate(true)
@@ -761,8 +785,11 @@ func refuse(action:String,target:Vector2i,extra:String,message:String) -> void:
 	expect(world.state==before,"%s refusal changed nothing"%action)
 
 func travel(gate:Vector2i,destination:String) -> void:
+	var coins_before:=int(person().coins)
+	var inventory_before:=bag().duplicate(true)
 	act("transit",gate,destination)
 	expect(world.player_region(tok)==destination,"arrived in "+destination)
+	expect(int(person().coins)==coins_before and bag()==inventory_before,"No fare or item charge to "+destination)
 
 func person() -> Dictionary:
 	return world.state.players[tok]

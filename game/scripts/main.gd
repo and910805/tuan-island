@@ -206,6 +206,8 @@ var avatar_setup_queued := false
 var address_input:LineEdit
 var key_input:LineEdit
 var port_input:LineEdit
+var room_join_status:Label
+var room_join_pending:=false
 var toast_time:=0.0
 var toast_success:=true
 var selected:="hoe"
@@ -676,6 +678,7 @@ func _apply_font_scale_node(node:Node,factor:float,themes:Dictionary) -> void:
 	for child:Node in node.get_children():_apply_font_scale_node(child,factor,themes)
 
 func _open_identity() -> void:
+	_clear_room_join_status()
 	if not is_instance_valid(identity_entry):
 		identity_entry=IdentityEntry.new()
 		menu.add_child(identity_entry)
@@ -1350,6 +1353,10 @@ func _layout_preview() -> void:
 			modal.size=Vector2(minf(920,bounds.x-48),minf(500,bounds.y-64))
 			modal.position=(bounds-modal.size)/2
 		match str(modal.get_meta("life_modal_layout","")):
+			"room_text_entry":
+				var numeric:bool=modal.get_meta("room_text_numeric",false)
+				modal.size=Vector2(minf(500 if numeric else 736,bounds.x-48),minf(366 if numeric else 494,bounds.y-48))
+				modal.position=(bounds-modal.size)/2
 			"wangan_repair_story":
 				preload("res://scripts/wangan_repair_story.gd").layout(self,bounds)
 			"locked_shared_chest":
@@ -1923,6 +1930,7 @@ func _world_pointer_allowed(point:Vector2) -> bool:
 	return true
 
 func _host(lan:bool,mode:="life") -> void:
+	_clear_room_join_status()
 	# Ordinary solo play only needs a private loopback connection. Let the OS
 	# choose its port so a friend's room cannot prevent opening a local save.
 	var requested_port:=port_input.text if lan else arg_value("port","")
@@ -1939,26 +1947,64 @@ func _host(lan:bool,mode:="life") -> void:
 	session.host(port,name_input.text,path,key_input.text if lan else "","0.0.0.0" if lan else "127.0.0.1",false,"enet",not lan,mode)
 
 func _join() -> void:
+	_clear_room_join_status()
 	var address:=address_input.text.strip_edges()
 	var websocket:=address.begins_with("ws://") or address.begins_with("wss://")
 	if address.is_empty() or (address.contains("://") and not websocket):
-		_notice("請填伺服器 IP 或完整的 wss:// 網址。",false)
+		_room_join_error("請填伺服器 IP 或完整的 wss:// 網址。",address_input)
 		return
 	var port:=0
 	if not websocket:
 		var port_text:=port_input.text.strip_edges()
 		port=int(port_text)
 		if not port_text.is_valid_int() or port<1024 or port>65535:
-			_notice("區網連接埠請填 1024 到 65535。",false)
+			_room_join_error("區網連接埠請填 1024 到 65535。",port_input)
 			return
 	local_mode=false
-	_notice("正在連進朋友的小島…",true)
+	_room_join_message("正在連進朋友的小島…",address_input,true)
 	blueprint_join_scope=_blueprint_address_scope(address,port)
 	var err:int=session.join(address,port,name_input.text,key_input.text)
-	if err!=OK:_notice("無法建立連線，請檢查位址。",false)
+	room_join_pending=err==OK
+	if err!=OK:_room_join_error("無法建立連線，請檢查位址。",address_input)
+
+func _clear_room_join_status() -> void:
+	if room_join_pending:_retire_room_attempt(session.multiplayer.multiplayer_peer)
+	room_join_pending=false
+	if is_instance_valid(room_join_status):room_join_status.hide()
+
+func _retire_room_attempt(peer:MultiplayerPeer) -> void:
+	if peer==null or playing or session.multiplayer.multiplayer_peer!=peer:return
+	session.multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
+	peer.close()
+
+func _room_join_error(message:String,field:LineEdit) -> void:
+	_room_join_message(message,field,false)
+	if is_instance_valid(field):_focus_room_join_field.call_deferred(field,message)
+
+func _room_join_message(message:String,field:LineEdit,success:bool) -> void:
+	_notice(message,success)
+	if not is_instance_valid(room_join_status) or not is_instance_valid(field):return
+	var form:=room_join_status.get_parent()
+	var index:=field.get_index()
+	if room_join_status.get_index()>index:index+=1
+	form.move_child(room_join_status,index)
+	room_join_status.text=message
+	room_join_status.add_theme_color_override("font_color",Color("3e664b") if success else Color("853e2b"))
+	room_join_status.show()
+	toast.hide()
+	toast_time=0.0
+
+func _focus_room_join_field(field:LineEdit,message:String) -> void:
+	if playing or is_instance_valid(modal) or not is_instance_valid(field) or not field.is_visible_in_tree():return
+	if is_instance_valid(room_join_status) and (not room_join_status.visible or room_join_status.text!=message):return
+	field.grab_focus()
+	var parent:Node=field.get_parent()
+	while parent!=null and not parent is ScrollContainer:parent=parent.get_parent()
+	if parent is ScrollContainer:parent.ensure_control_visible(room_join_status)
 
 func _entered() -> void:
 	playing=true
+	_clear_room_join_status()
 	_try_avatar_setup()
 	if sound:sound.set_world(session.snapshot,session.own_id)
 	# Scope must be read before join_result clears the identity world being joined.
@@ -2423,6 +2469,14 @@ func _action_completed(sequence:int,action:String,result:Dictionary) -> void:
 		modal.complete(result)
 
 func _notice(message:String,success:bool) -> void:
+	if room_join_pending and not playing and not success:
+		room_join_pending=false
+		_retire_room_attempt.call_deferred(session.multiplayer.multiplayer_peer)
+		if message==session.VERSION_MISMATCH_NOTICE:
+			if is_instance_valid(room_join_status):room_join_status.hide()
+		else:
+			_room_join_error(message,key_input if message==session.ROOM_PASSWORD_NOTICE else address_input)
+			return
 	if not success and is_instance_valid(modal) and modal.has_meta("festival_open_requested"):modal.remove_meta("festival_open_requested")  # failed own 開幕 click must not autoplay a later remote open
 	if not success and not playing and message==session.VERSION_MISMATCH_NOTICE:
 		if not is_instance_valid(room_update_dialog):
@@ -3212,7 +3266,9 @@ func _input(event:InputEvent) -> void:
 				var solo:=get_viewport().gui_get_focus_owner() as Button
 				if solo!=null and solo.name=="TitleSolo" and not solo.disabled:solo.pressed.emit()
 			return
-	if not playing:return
+	if not playing:
+		if preload("res://scripts/room_text_entry.gd").handle(self,event):get_viewport().set_input_as_handled()
+		return
 	if event is InputEventJoypadButton and event.pressed:
 		if DragonBoatUI.handle_gamepad(self,event.button_index):
 			get_viewport().set_input_as_handled()
@@ -5243,6 +5299,7 @@ func _close_modal(keep_epilogue_music:=false) -> void:
 		sound.music.set_epilogue(false)
 		if playing:sound.set_world(session.snapshot,session.own_id)
 	bindings_panel=null
+	var room_text_return:=modal.get_meta("room_text_return") as LineEdit if is_instance_valid(modal) and modal.has_meta("room_text_return") else null
 	if modal:modal.hide();modal.queue_free();modal=null
 	if is_instance_valid(modal_shade):modal_shade.hide();modal_shade.queue_free()
 	modal_shade=null
@@ -5253,6 +5310,7 @@ func _close_modal(keep_epilogue_music:=false) -> void:
 	if village_art_preview and toast:toast.visible=toast_time>0
 	map_view=null
 	get_viewport().gui_release_focus()
+	if is_instance_valid(room_text_return) and room_text_return.is_visible_in_tree():room_text_return.grab_focus()
 	if huazhai_caption_until>0:_update_activity_caption(0.0)
 	if village_art_preview:_layout_preview.call_deferred()
 	if session.local_paused:_resume_island_when_ready.call_deferred()
@@ -6098,10 +6156,7 @@ func _announce_festival()->void:
 	var snapshot:Dictionary=session.snapshot
 	var scope:=_festival_scope()
 	var minute:=floori(float(snapshot.get("time",0.0)))
-	var flower_ready:bool=snapshot.get("own_festival_access",{}).get("flower_parade",false)
-	var oyster_ready:bool=snapshot.get("own_festival_access",{}).get("dongshi_oyster_day",false)
-	var tasting_ready:bool=snapshot.get("own_festival_access",{}).get(World.BEIMEN_TASTING.KEY,false)
-	var stamp:=[scope,minute,snapshot.get("region_id"),snapshot.get("picnic"),snapshot.get("community",{}).get("table",""),flower_ready,oyster_ready,tasting_ready]
+	var stamp:=[scope,minute,snapshot.get("region_id"),FestivalCalendar.notice_access(snapshot)]
 	if festival_notice_stamp==stamp:return
 	festival_notice_stamp=stamp
 	var seen:=festival_notices.get_section_keys(scope) if festival_notices.has_section(scope) else PackedStringArray()

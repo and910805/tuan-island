@@ -405,6 +405,12 @@ func lamps_and_open() -> void:
 	if failed:return
 	var plan:=world.festival_story_view()
 	expect(plan.boat_ready and plan.meal and int(plan.lights)>=2 and int(plan.projects)==World.ISLAND_NOTES.project_mask() and not plan.opened,"festival plan complete before opening: "+JSON.stringify(plan))
+	if int(plan.lights)==2 and not lamp_cells.is_empty():
+		var lamp:Vector2i=lamp_cells.back()
+		act("remove",lamp)
+		expect(int(world.festival_story_view().lights)==1,"Removing a table lamp leaves only one lamp")
+		frefuse("festival_story_open",BOARD,"",MSG_GATE)
+		act("build",lamp,"lamp")
 	var events:int=world.state.events.size()
 	var portions:=int(world.state.community.watermelon.portions)
 	act("festival_story_open",BOARD)

@@ -110,6 +110,53 @@ func _initialize()->void:
 	bad=world.state.duplicate(true)
 	bad.regions.mine_3.objects["28,24"]=machine()
 	expect(not valid(bad),"Save enforces global owner cap")
+	measure_output_by_floor()
 	for suffix in ["",".bak",".tmp"]:DirAccess.remove_absolute(path+suffix)
 	print("MINE_DRILL_TESTS checks=%d failures=%d"%[checks,failures])
 	quit(int(failures>0))
+
+# Isolated reached-floor fixture. Compare two batches from the same node without travel.
+func measure_output_by_floor()->void:
+	var initial_world:=world
+	var prices:=World.SHIPPING.prices(World.CROPS,World.FISH,World.OTHER_SALES)
+	for floor_index in Drill.REGIONS.size():
+		var region:String=Drill.REGIONS[floor_index]
+		var ore:String=World.MINES.ORES[floor_index]
+		var manual_count:int=2*World.MINES.YIELDS[floor_index]
+		var drilled_count:int=2*Drill.output(region).quantity
+		for automated:bool in [false,true]:
+			world=World.new()
+			world.add_player("alpha","Alpha")
+			world.state.mine_depths.unlocked=5
+			world.state.mine_depths.pumped=24
+			stand("alpha",region)
+			var person:Dictionary=world.state.players.alpha
+			person.inventory.merge({"reinforced_pick":1,"charcoal":2,"mine_drill_kit":1},true)
+			var energy:int=person.mine_energy
+			var initial:int=person.inventory.get(ore,0)
+			var elapsed:=0.0
+			if automated:
+				expect(act("bench-place","build","mine_drill"),"%s benchmark places a drill at the node"%region)
+				expect(act("bench-feed","mine_drill_feed","5") and person.inventory.charcoal==0,"%s loads exactly two charcoal"%region)
+				expect(act("bench-enable","mine_drill_toggle"),"%s enables the drill"%region)
+				var drill:Dictionary=world.state.regions[region].objects.get(World.key(CELL),{})
+				expect(world.step(1,true) and drill.has("job"),"%s starts the first batch"%region)
+				var started:=float(world.state.time)
+				expect(world.step(Drill.DURATION,true),"%s advances to first completion"%region)
+				expect(int(drill.get("items",{}).get(ore,0))==drilled_count/2,"%s produces one batch"%region)
+				expect(world.step(World.MINES.COOLDOWN,true) and drill.has("job"),"%s starts the second batch after cooldown"%region)
+				expect(world.step(Drill.DURATION,true),"%s advances to second completion"%region)
+				elapsed=float(world.state.time)-started
+				expect(act("bench-collect","mine_drill_collect") and person.inventory.get(ore,0)==initial+drilled_count,"%s collects both ore batches"%region)
+			else:
+				expect(act("bench-pick-first","mine_extract","",Drill.NODE),"%s mines first batch by hand"%region)
+				var started:=float(world.state.time)
+				expect(world.step(World.MINES.COOLDOWN,true),"%s advances manual cooldown"%region)
+				expect(act("bench-pick-second","mine_extract","",Drill.NODE) and person.inventory.get(ore,0)==initial+manual_count,"%s has two manual batches"%region)
+				elapsed=float(world.state.time)-started
+			var consumed:=energy-int(person.mine_energy)
+			var quantity:=drilled_count if automated else manual_count
+			expect(consumed==(0 if automated else 2*World.MINES.BASE_ENERGY_COST),"%s expected effort for both batches"%region)
+			print("DRILL_OUTPUT region=%s mode=%s ore=%s quantity=%d span_s=%.1f energy=%d charcoal=%d shipping_gross=%d"%[
+				region,"drill" if automated else "manual",ore,quantity,elapsed,consumed,2 if automated else 0,quantity*int(prices.get(ore,0))])
+	world=initial_world

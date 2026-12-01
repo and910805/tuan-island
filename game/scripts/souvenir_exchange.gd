@@ -232,8 +232,9 @@ static func _shortfall_text(short:Dictionary) -> String:
 		if short.has(activity):parts.append("%s的紀念票 %d 張"%[ACTIVITY_NAMES[activity],int(short[activity])])
 	return "、".join(parts)
 
-static func _object_layers(state:Dictionary) -> Array:
-	var layers:=[state.get("objects",{})]
+static func _object_layers(state:Dictionary,include_primary:=true) -> Array:
+	var layers:=[]
+	if include_primary:layers.append(state.get("objects",{}))
 	var regions:Variant=state.get("regions",{})
 	if regions is Dictionary:
 		for region in regions:
@@ -241,10 +242,10 @@ static func _object_layers(state:Dictionary) -> Array:
 			if local is Dictionary:layers.append(local.get("objects",{}))
 	return layers
 
-## 一次掃過所有地區，統計本人擺出的各兌換品件數。
-static func _placed_counts(state:Dictionary,token:String) -> Dictionary:
-	var counts:={}
-	for layer:Variant in _object_layers(state):
+## 統計本人擺出的各兌換品。primary_counts 若已掃過 state.objects，僅補算其他地區。
+static func placed_for_owner(state:Dictionary,token:String,primary_counts:Variant=null) -> Dictionary:
+	var counts:Dictionary=primary_counts.duplicate() if primary_counts is Dictionary else {}
+	for layer:Variant in _object_layers(state,not primary_counts is Dictionary):
 		if not layer is Dictionary:continue
 		for obj:Variant in layer.values():
 			if not obj is Dictionary:continue
@@ -286,7 +287,7 @@ static func view(state:Dictionary,token:String,placements:Variant=null) -> Dicti
 	var inv:Variant=person.get("inventory",{})
 	var redeemed:Variant=own.get("redeemed")
 	var entries:=[]
-	var placed:Dictionary=placements.get(token,{}) if placements is Dictionary else _placed_counts(state,token)
+	var placed:Dictionary=placements.get(token,{}) if placements is Dictionary else placed_for_owner(state,token)
 	var total:=0
 	for entry:String in ENTRY_ORDER:
 		var short:=_shortfall(entry,balance)

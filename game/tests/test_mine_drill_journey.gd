@@ -11,6 +11,9 @@ const EXTRA_FIELD := Vector2i(53,27)
 func after_chapter() -> void:
 	super.after_chapter()
 	if failed:return
+	var before_actions:int=actions
+	var before_walking:int=walking
+	var before_time:=float(world.state.time)
 	prepare_drill_materials()
 	if failed:return
 	act("transit",World.REGIONS.exit_cell("home"),"jinguashi")
@@ -24,6 +27,9 @@ func after_chapter() -> void:
 	for unit in range(2):act("deposit",FUEL_BOX,"charcoal")
 	if failed:return
 	checkpoint("mine-drill-before")
+	var start_drilling:=float(world.state.time)
+	var setup_actions:int=actions-before_actions
+	var setup_walking:int=walking-before_walking
 	act("mine_drill_toggle",DRILL)
 	for tick in range(6):
 		expect(world.step(World.LOGISTICS.INTERVAL,true),"Fuel conveyor advances on the world clock")
@@ -36,6 +42,7 @@ func after_chapter() -> void:
 		expect(world.step(World.LOGISTICS.INTERVAL,true),"Unattended drilling and output belt advance")
 		if int(mine_object(DRILL_OUT_BOX).items.get("copper_ore",0))==8:break
 	expect(world.player_region(TOKEN)=="mine_5" and int(mine_object(DRILL_OUT_BOX).items.get("copper_ore",0))==8 and not mine_object(DRILL).has("job"),"Two automatic batches complete in floor four while the resident is in floor five")
+	var belt_time:=float(world.state.time)-start_drilling
 	act("mine_travel",World.MINES.UP,"mine_4")
 	if failed:return
 	checkpoint("mine-drill-output")
@@ -65,6 +72,7 @@ func after_chapter() -> void:
 	world=reopened
 	expect(mine_object(DRILL).type=="mine_drill" and output_count()==2 and world.state.crops[World.key(EXTRA_FIELD)].wet,"Reload preserves the drill, two remaining joints and new irrigated field")
 	checkpoint("mine-drill-reloaded")
+	print("MINE_DRILL_CHAIN setup_actions=%d setup_walk_steps=%d setup_world_s=%.1f coal=2 copper=8 ore_ready_s=%.1f joints=4 expansion_s=%.1f"%[setup_actions,setup_walking,start_drilling-before_time,belt_time,float(world.state.time)-start_drilling])
 	print("MINE_DRILL_NATURAL_LOOP actions=%d walking=%d no_fixture_grants=true accelerated_world_seconds=%.1f" % [actions,walking,world.state.time])
 
 func ship_drill_output() -> void:

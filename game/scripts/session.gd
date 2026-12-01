@@ -35,6 +35,8 @@ const ViewProjection = preload("res://scripts/view_projection.gd")
 ## 48: cow care actor marker, redacted to public ID in snapshots.
 const PROTOCOL := 53
 const VERSION_MISMATCH_NOTICE := "遊戲版本過舊或不相容，請更新遊戲後再加入。"
+const ROOM_PASSWORD_NOTICE := "房間密碼不正確，無法加入。"
+const ROOM_CONNECTION_NOTICE := "連不上這個房間。請確認位址、連接埠與房間是否開啟。"
 const ROOM_CAPACITY := Membership.LIMIT
 const CONNECTION_CAPACITY := ROOM_CAPACITY + 4
 const KITCHEN_REGISTER := "kitchen_register"
@@ -436,7 +438,7 @@ func _connected() -> void:
 
 func _failed() -> void:
 	blueprint_welcomed = false
-	notice.emit("連不上這個房間。請確認位址、連接埠與房間是否開啟。",false)
+	notice.emit(ROOM_CONNECTION_NOTICE,false)
 	disconnected_world.emit()
 
 func _lost() -> void:
@@ -532,7 +534,7 @@ func register_player(version:int,token:String,nickname:String,key_value:String) 
 		_send_notice(id,VERSION_MISMATCH_NOTICE,false)
 		return
 	if token.length()<12 or token.length()>64 or key_value!=room_key:
-		_send_notice(id,"房間密碼不正確，無法加入。",false)
+		_send_notice(id,ROOM_PASSWORD_NOTICE,false)
 		return
 	_register(id,token,nickname.left(12))
 
@@ -1613,7 +1615,7 @@ func _year_greenhouse_snapshot() -> Dictionary:
 
 ## `view`: see World.region_snapshot. Rows it leaves out are never copied or redacted
 ## here; every row that is sent goes through the same redaction as without it.
-func public_state(region:String="home",recipient:String="",view:Dictionary={},goal_facts:Dictionary={}) -> Dictionary:
+func public_state(region:String="home",recipient:String="",view:Dictionary={},object_facts:Dictionary={}) -> Dictionary:
 	var public_ids:Dictionary={} # per-call only; never cache owner tokens across calls
 	var out:Dictionary=world._region_snapshot_source(region,true,recipient,view)
 	# These records are either private or replaced below with public projections.
@@ -1814,18 +1816,23 @@ func public_state(region:String="home",recipient:String="",view:Dictionary={},go
 	# A subscribed box can be sent outside the viewport for its owner. Use
 	# the region's actual floor policy even when ground rows were filtered.
 	var plot_ground:Dictionary=world._layers_of(region).ground
-	# The resident goal reads world.state.objects. A projected or different
-	# region's layer cannot answer whether the player has a bed there.
-	var observe_bed:bool=goal_facts.has("own_bed") and region==world._region and view.is_empty() and not recipient.is_empty()
-	if observe_bed:goal_facts.own_bed=false
+	# Both observers need all of state.objects and the original owner tokens.
+	var complete_primary:bool=region==world._region and view.is_empty() and not recipient.is_empty()
+	var observe_bed:bool=complete_primary and object_facts.has("own_bed")
+	if observe_bed:object_facts.own_bed=false
+	var placed:Variant={} if complete_primary and object_facts.has("souvenir_placed") else null
+	if placed is Dictionary:object_facts.souvenir_placed=placed
 	for field in ["objects","ground","roofs","forest","crops"]:
 		var record_bed:bool=observe_bed and field=="objects"
+		var count_souvenir:bool=placed is Dictionary and field=="objects"
 		for cell_key in out[field]:
 			var obj:Dictionary=out[field][cell_key]
 			var kind:Variant=obj.get("type")
 			if record_bed and kind=="bed" and str(obj.get("owner",""))==recipient:
-				goal_facts.own_bed=true
+				object_facts.own_bed=true
 				record_bed=false
+			if count_souvenir and World.SOUVENIR.ENTRIES.has(kind) and str(obj.get("owner",""))==recipient:
+				placed[kind]=int(placed.get(kind,0))+1
 			if field=="ground" and obj.has("visit_guest"):
 				var visitor:String=obj.visit_guest
 				if recipient in [obj.owner,visitor]:obj.visit_guest=_public_actor(visitor)
@@ -1982,8 +1989,9 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 	if early:
 		view={"rect":plan.interest,"own":peers[id],"layers":ViewProjection.layers(plan.level)}
 		if _bcast_active:view.positions=_bcast_cell_positions
-	var goal_facts:={"own_bed":null}
-	var data:=public_state(world.player_region(peers[id]),peers[id],view,goal_facts)
+	var object_facts:={"own_bed":null}
+	if id==1:object_facts.souvenir_placed=null
+	var data:=public_state(world.player_region(peers[id]),peers[id],view,object_facts)
 	_t090_end("public",public_started)
 	var personal_started:=_t090_begin()
 	data["edge_construction"]=data.region_id==World.REGIONS.HOME
@@ -2061,7 +2069,7 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 	data.resident_memories=preload("res://scripts/resident_story_catalog.gd").available_beats(world.state,route_actor)
 	# T066: relationship progress is personal; only the recipient's own summary is sent.
 	data.resident_bonds=World.RESIDENT_BOND.view(world.state.players[route_actor],float(world.state.time))
-	data.resident_goals=World.RESIDENT_GOALS.view(world.state.players[route_actor],world.state,route_actor,data.resident_bonds,goal_facts.own_bed) # T066「一起做的事」本人摘要。
+	data.resident_goals=World.RESIDENT_GOALS.view(world.state.players[route_actor],world.state,route_actor,data.resident_bonds,object_facts.own_bed) # T066「一起做的事」本人摘要。
 	var xiaoli_done:=World.RESIDENT_GOALS.done(world.state.players[route_actor],"xiaoli")
 	if xiaoli_done.has(4):
 		var patron:Dictionary=world.state.players[route_actor]
@@ -2112,7 +2120,7 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 	data[World.MILU_SUPPER.VIEW_KEY]=World.MILU_SUPPER.view(world.state.players[route_actor])
 	data.own_achao_route_marks=int(world.state.players[route_actor].get(World.RESIDENT_GOALS.ROUTE_KEY,0))
 	data.own_crop_sketches=world.state.players[route_actor].get(World.RESIDENT_GOALS.SKETCH_KEY,{}).duplicate()
-	data.own_market=world.market_view(route_actor) # T071：攤位庫存、裝飾、錢箱、結算只給本人。
+	data.own_market=world.market_view(route_actor,id==1) # 本機畫面共用唯讀價目；庫存、錢箱與結算各自建立。
 	if data.region_id==World.REGIONS.HOME:
 		data.market_plaza=_shared("market_plaza",func():
 			if not World.MARKET.unlocked(world.state):return {}
@@ -2142,33 +2150,37 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 		data.huazhai_fit_stops=_shared("huazhai_fit_stops",world.huazhai_fit_stops)
 		data.huazhai_public_show=world.state.get("picnic",false) and huazhai_raw is Dictionary and World.HUAZHAI.public_finale(huazhai_raw,now)
 	# Each calendar needs its owner's unlocks even while the player is away from the venue.
+	var picnic_open:bool=world.state.get("picnic",false)
+	var salt_routes_open:=World.SALT_PAN.route_open(world.state,route_actor)
+	var tea_routes_open:=World.TRANSIT.tea_unlocked(world.state)
+	var flower_routes_open:=World.FLOWER_NURSERY.route_open(world.state,route_actor)
 	data.own_festival_access={
 		World.LANYANG_CANAL_DAY.KEY:World.LANYANG_CANAL_DAY_VENUE.unlocked(world.state),
-		World.QIGU_BIRD_DAY.KEY:world.state.get("picnic",false) and World.SALT_PAN.route_open(world.state,route_actor),
-		World.XINGANG_TILE_DAY.KEY:world.state.get("picnic",false) and World.SALT_PAN.route_open(world.state,route_actor),
-		World.PINGLIN_WINTER_TEA.KEY:World.TRANSIT.tea_unlocked(world.state),
+		World.QIGU_BIRD_DAY.KEY:picnic_open and salt_routes_open,
+		World.XINGANG_TILE_DAY.KEY:picnic_open and salt_routes_open,
+		World.PINGLIN_WINTER_TEA.KEY:tea_routes_open,
 		"flower_parade":World.FLOWER_PARADE_VENUE.available(world.state,route_actor),
 		"salt_mirror":World.SALT_MIRROR_VENUE.enough_experience(world.state,route_actor),
 		"mine_lantern":World.MINE_LANTERN_VENUE.available(world.state,route_actor),
 		"tea_exhibit":World.TEA_EXHIBIT_VENUE.available(world.state,route_actor),
-		"jibei":world.state.get("picnic",false) and World.TRANSIT.boat_open(world.state),
-		World.DONGSHI_OYSTER.KEY:World.SALT_PAN.route_open(world.state,route_actor),
-		World.BEIMEN_TASTING.KEY:World.SALT_PAN.route_open(world.state,route_actor),
-		World.XINSHE_FAIR.KEY:World.FLOWER_NURSERY.route_open(world.state,route_actor),
-		World.MEINONG_DAY.KEY:World.SALT_PAN.route_open(world.state,route_actor),
-		World.NANLIAO_KITE.KEY:World.TRANSIT.tea_unlocked(world.state),
-		World.NANLIAO_TIDE.KEY:world.state.get("picnic",false) and World.TRANSIT.tea_unlocked(world.state),
-		World.XINPU_DAY.KEY:World.TRANSIT.tea_unlocked(world.state),
-		World.YUANLI_DAY.KEY:world.state.get("picnic",false) and World.TRANSIT.tea_unlocked(world.state),
-		World.HAIKOU_WIND.KEY:world.state.get("picnic",false) and World.SALT_PAN.route_open(world.state,route_actor),
-		World.MAGONG_FIREWORKS.KEY:world.state.get("picnic",false),
-		World.WANGAN_REPAIR_DAY.KEY:world.state.get("picnic",false),
-		World.WANGAN_LATE_STALLS.KEY:world.state.get("picnic",false),
-		World.CHISHANG_FEAST.KEY:world.state.get("picnic",false),
-		World.SANYI_DAY.KEY:world.state.get("picnic",false) and World.TRANSIT.tea_unlocked(world.state),
-		World.FUCHENG_QIXI.KEY:world.state.get("picnic",false) and World.SALT_PAN.route_open(world.state,route_actor),
-		World.LUKANG_EGG_DAY.KEY:World.FLOWER_NURSERY.route_open(world.state,route_actor),
-		World.DONGGANG_SHIPWRIGHT.KEY:world.state.get("picnic",false) and World.SALT_PAN.route_open(world.state,route_actor),
+		"jibei":picnic_open and World.TRANSIT.boat_open(world.state),
+		World.DONGSHI_OYSTER.KEY:salt_routes_open,
+		World.BEIMEN_TASTING.KEY:salt_routes_open,
+		World.XINSHE_FAIR.KEY:flower_routes_open,
+		World.MEINONG_DAY.KEY:salt_routes_open,
+		World.NANLIAO_KITE.KEY:tea_routes_open,
+		World.NANLIAO_TIDE.KEY:picnic_open and tea_routes_open,
+		World.XINPU_DAY.KEY:tea_routes_open,
+		World.YUANLI_DAY.KEY:picnic_open and tea_routes_open,
+		World.HAIKOU_WIND.KEY:picnic_open and salt_routes_open,
+		World.MAGONG_FIREWORKS.KEY:picnic_open,
+		World.WANGAN_REPAIR_DAY.KEY:picnic_open,
+		World.WANGAN_LATE_STALLS.KEY:picnic_open,
+		World.CHISHANG_FEAST.KEY:picnic_open,
+		World.SANYI_DAY.KEY:picnic_open and tea_routes_open,
+		World.FUCHENG_QIXI.KEY:picnic_open and salt_routes_open,
+		World.LUKANG_EGG_DAY.KEY:flower_routes_open,
+		World.DONGGANG_SHIPWRIGHT.KEY:picnic_open and salt_routes_open,
 	}
 	# 第 19 章宜蘭端午：只在宜蘭快照送本人 view（含 race.start 浮點供時序視覺）；raw 紀錄與 token 不出伺服器。
 	if data.region_id==World.DRAGON_BOAT.REGION:
@@ -2391,6 +2403,8 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 	# T071：紀念票餘額、兌換目錄與紀錄只給本人。專服共用全島的擺設計數。
 	var souvenir_placements:Variant=null
 	if _bcast_active:souvenir_placements=_shared("souvenir_placements",func():return World.SOUVENIR.placed_by_owner(world.state))
+	elif object_facts.get("souvenir_placed") is Dictionary:
+		souvenir_placements={route_actor:World.SOUVENIR.placed_for_owner(world.state,route_actor,object_facts.souvenir_placed)}
 	data.own_souvenir=world.souvenir_view(route_actor,souvenir_placements)
 	data[World.MEMORY_EXHIBIT.OWN_KEY]=World.MEMORY_EXHIBIT.own(world.state,route_actor) # 第 40 章記憶展：本人看過哪些、分水與木牌狀態。
 	if _bcast_active:
