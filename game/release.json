@@ -1,6 +1,6 @@
 {
   "version": "0.50-dev",
-  "build": 36,
+  "build": 37,
   "protocol": 53,
   "engine": "4.7.2",
   "tests": [
@@ -383,6 +383,7 @@
     "test_modal_controller_rescue",
     "test_input_bindings_ui",
     "test_farm_feedback",
+    "test_farm_snapshot_batch",
     "test_tool_action_feedback",
     "test_tool_action_session",
     "test_harvester",

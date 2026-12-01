@@ -162,6 +162,9 @@ var save_clock:=0.0
 const T090_WINDOW_MS:=5000
 const T090_SLOW_TICK_USEC:=50000
 const T090_LEAF_PHASES:=["step","move","public","personal","encode","send","save"]
+# Remote actions normally arrive between physics ticks. Report their world
+# work and broadcast separately so tick attribution excludes these costs.
+const T090_ACTION_PHASES:=["world_act","world_blueprint","action_bcast","farm_actor","farm_observers"]
 const T090_GAP_USEC:=1000000
 const T090_SLOW_PHASES:=["step","move","public","personal","encode","send","save","rpoll"]
 var t090_last_end_usec:=0
@@ -612,7 +615,7 @@ func _t090_end(phase:String,started:int) -> void:
 	row[1]+=spent
 	row[2]=maxi(int(row[2]),spent)
 	t090_stats[phase]=row
-	t090_tick_usec[phase]=int(t090_tick_usec.get(phase,0))+spent
+	if t090_in_tick:t090_tick_usec[phase]=int(t090_tick_usec.get(phase,0))+spent
 
 func _t090_text(phase:String) -> String:
 	var row:Array=t090_stats.get(phase,[0,0,0])
@@ -675,7 +678,7 @@ func _t090_finish_tick(spent:int) -> void:
 	for phase:String in t090_slow_by:slow.append("%s:%d"%[phase,t090_slow_by[phase]])
 	# Fields are count/total_ms/max_ms. Broadcast includes all snapshot phases.
 	var fields:=PackedStringArray()
-	for phase:String in ["tick","bcast"]+T090_LEAF_PHASES:fields.append(_t090_text(phase))
+	for phase:String in ["tick","bcast"]+T090_LEAF_PHASES+T090_ACTION_PHASES:fields.append(_t090_text(phase))
 	print("SERVER_T090 window_ms=%d peers=%d %s slow50=%d slow_by=%s share=%s %s gap1000=%d/%.2f"%[now-t090_window_start,peers.size()," ".join(fields),t090_slow_ticks,",".join(slow) if not slow.is_empty() else "-",",".join(shares),_t090_text("rpoll"),t090_gap_count,float(t090_gap_max_usec)/1000.0])
 	t090_gap_count=0
 	t090_gap_max_usec=0
@@ -1073,7 +1076,9 @@ func _action(id:int,sequence:int,action:String,p:Vector2i,extra:String) -> void:
 		for member:String in world.gather_assist_candidates(actor,p):
 			var helper:Dictionary=world.state.players[member]
 			earlier_assists[member]={"count":int(helper.get("gathering_assists",0)),"levels":SkillBook.core_levels(helper)}
+	var action_started:=Time.get_ticks_usec() if t090_enabled and headless and not t090_in_tick else -1
 	var result:Dictionary=world.act(actor,request_id,action,p,extra)
+	_t090_end("world_act",action_started)
 	if action==CHEST_HISTORY_READ:
 		_complete_shipping(id,sequence,action,result)
 		return
@@ -1109,7 +1114,11 @@ func _action(id:int,sequence:int,action:String,p:Vector2i,extra:String) -> void:
 	if action in [World.WALL_FIXTURES.WATER_CHIME_RING,World.INDUSTRY.PAVILION_INSPECT]:
 		_complete_shipping(id,sequence,action,result)
 		return
-	_broadcast_snapshots(id)
+	var batch_farm_observers:=(action_success and headless and peers.size()>1 and not peers.has(1)
+		and action in ["hoe","seed","water","harvest"] and not result.has("shy"))
+	if batch_farm_observers:
+		_publish_farm_snapshot(id)
+	else:_broadcast_snapshots(id)
 	if action=="news_note":_reply_island_note(id,sequence,result.ok)
 	_complete_shipping(id,sequence,action,result)
 
@@ -1476,7 +1485,9 @@ func _handle_blueprint_apply(id:int,nonce:String,design_json:String,origin:Vecto
 	if not refusal.is_empty():
 		_reply_blueprint_result(id,reply_nonce,refusal)
 		return
+	var action_started:=Time.get_ticks_usec() if t090_enabled and headless and not t090_in_tick else -1
 	var result=world.apply_blueprint(peers[id],nonce,parsed.raw,origin,turns,expected_hash)
+	_t090_end("world_blueprint",action_started)
 	# Snapshots first (same reliable channel 3), then the completion.
 	if result is Dictionary and result.get("ok")==true:
 		_broadcast_snapshots(id)
@@ -1588,26 +1599,47 @@ static func _cooking_done_at(entry:Dictionary) -> float:
 var _bcast_active:=false
 var _bcast_shared:Dictionary={}
 var _bcast_cell_positions:Dictionary={}
+var _pending_farm_actor:=0
 var _road_project_stamp:Array=[]
 var _road_project_cached:Dictionary={}
 var _year_greenhouse_stamp:Array=[]
 var _year_greenhouse_cached:Dictionary={}
 
-func _broadcast_snapshots(requester:=0,defer_solo:=false) -> void:
+func _publish_farm_snapshot(id:int) -> void:
+	# The actor needs the result immediately. Remote observers can share the
+	# latest state once the current network poll has dispatched its actions.
+	if _pending_farm_actor==0:_flush_farm_observers.call_deferred()
+	_pending_farm_actor=id
+	var started:=Time.get_ticks_usec() if t090_enabled and not t090_in_tick else -1
+	_send_snapshot(id)
+	_t090_end("farm_actor",started)
+
+func _flush_farm_observers() -> void:
+	if _pending_farm_actor==0:return
+	var current:=_pending_farm_actor
+	_pending_farm_actor=0
+	if world==null or shutting_down or not multiplayer.is_server():return
+	_broadcast_snapshots(0,false,current)
+
+func _broadcast_snapshots(requester:=0,defer_solo:=false,already_current:=0) -> void:
+	# An ordinary full broadcast can satisfy the pending observer update.
+	_pending_farm_actor=0
 	_begin_broadcast_share()
 	# On a dedicated server, queue the acting player's state before preparing
 	# the other recipients' views. Keep listen-host callback ordering intact.
 	var first:=requester if _bcast_active and peers.has(requester) else 0
+	var action_started:=Time.get_ticks_usec() if (first!=0 or already_current!=0) and t090_enabled and headless and not t090_in_tick else -1
 	if first!=0:_send_snapshot(first)
 	for id in peers:
-		if id==first:continue
+		if id==first or id==already_current:continue
 		if defer_solo and id==1 and _solo_defer_allowed():_solo_defer_snapshot()
 		else:_send_snapshot(id)
 	_end_broadcast_share()
-	if first!=0:
+	if first!=0 or already_current!=0:
 		# The action already queued a fresh snapshot for the room. Count it
 		# as the latest broadcast before scheduling the next periodic update.
 		broadcast_clock=0.0
+	_t090_end("farm_observers" if already_current!=0 else "action_bcast",action_started)
 
 func _begin_broadcast_share() -> void:
 	_bcast_active=not peers.has(1)
@@ -1644,9 +1676,47 @@ func _year_greenhouse_snapshot() -> Dictionary:
 		_year_greenhouse_cached=world.year_greenhouse_view()
 	return _year_greenhouse_cached.duplicate(true)
 
+static func _strip_other_player_private(person:Dictionary) -> void:
+	person.erase("inventory")
+	person.erase(World.MILL_RESTORATION.JOB)
+	person.erase(World.SAVE_SCHEMA.FLOUR_STALL_KEY)
+	person.erase(World.SAVE_SCHEMA.SUGAR_STALL_KEY)
+	person.erase("mud_alcove")
+	person.erase("mud_duel")
+	person.erase(World.GUARDIAN_FIELD)
+	person.erase(World.SHY_FIELD)
+	person.erase(World.CRAB_FIELD)
+	person.erase(World.PORTER.FIELD)
+	person.erase(World.MEADOW.FIELD)
+	person.erase("crop_care")
+	person.erase("collection_donations")
+	person.erase("collection_acquired")
+	person.erase(World.Collections.SEEN_FIELD)
+	person.erase("fox_tracks")
+	person.erase("squirrel_day")
+	person.erase("seal_seen")
+	person.erase("windbell_deer_seen")
+	person.erase("hedgehog_visit_day")
+	person.erase("hedgehog_observed_day")
+	person.erase("fox_hint_until")
+	for field:String in World.Rabbit.PET_FIELDS:
+		if person.has(field):
+			var companion:Dictionary=person[field]
+			var visible_pet:={"following":companion.following}
+			if field==World.Dog.FIELD or field==World.Cat.FIELD:
+				visible_pet.last_play=companion.get("last_play","")
+			if field==World.Cat.FIELD:
+				visible_pet.last_pet=companion.get("last_pet",-30.0)
+			person[field]=visible_pet
+	person.erase("coins")
+	person.erase("orders")
+	person.erase(World.WARM_SPRINGS.WARMTH_FIELD)
+	person.erase(World.MEAL_BUFF.FIELD)
+	person.erase(World.MEAL_BUFF.FRAC_FIELD)
+
 ## `view`: see World.region_snapshot. Rows it leaves out are never copied or redacted
 ## here; every row that is sent goes through the same redaction as without it.
-func public_state(region:String="home",recipient:String="",view:Dictionary={},object_facts:Dictionary={}) -> Dictionary:
+func public_state(region:String="home",recipient:String="",view:Dictionary={},object_facts:Dictionary={},wire_privacy:=false) -> Dictionary:
 	var public_ids:Dictionary={} # per-call only; never cache owner tokens across calls
 	var out:Dictionary=world._region_snapshot_source(region,true,recipient,view)
 	# These records are either private or replaced below with public projections.
@@ -1821,6 +1891,9 @@ func public_state(region:String="home",recipient:String="",view:Dictionary={},ob
 		person.erase(World.MEMORY_EXHIBIT.RECORD_KEY) # 第 40 章記憶展補看紀錄只給本人
 		person.erase("outlying_boat_arrival")
 		person["peer"]=id
+		# This row still has references to the world's nested data. Private keys
+		# can be removed from the shallow row before copying the rest for the wire.
+		if wire_privacy and token!=recipient:_strip_other_player_private(person)
 		visible[_public_actor_memo(public_ids,token)]=person.duplicate(true)
 	out.players=visible
 	var contributors:Dictionary={}
@@ -2022,7 +2095,7 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 		if _bcast_active:view.positions=_bcast_cell_positions
 	var object_facts:={"own_bed":null}
 	if id==1:object_facts.souvenir_placed=null
-	var data:=public_state(world.player_region(peers[id]),peers[id],view,object_facts)
+	var data:=public_state(world.player_region(peers[id]),peers[id],view,object_facts,true)
 	_t090_end("public",public_started)
 	var personal_started:=_t090_begin()
 	data["edge_construction"]=data.region_id==World.REGIONS.HOME
@@ -2501,44 +2574,6 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 			# capability hint; only the owner may see it (protocol 40).
 			obj.erase("box_id")
 			obj.locked=true
-	for visible_id in data.players:
-		if visible_id!=player_id:
-			data.players[visible_id].erase("inventory")
-			data.players[visible_id].erase(World.MILL_RESTORATION.JOB)
-			data.players[visible_id].erase(World.SAVE_SCHEMA.FLOUR_STALL_KEY)
-			data.players[visible_id].erase(World.SAVE_SCHEMA.SUGAR_STALL_KEY)
-			data.players[visible_id].erase("mud_alcove")
-			data.players[visible_id].erase("mud_duel")
-			data.players[visible_id].erase(World.GUARDIAN_FIELD)
-			data.players[visible_id].erase(World.SHY_FIELD)
-			data.players[visible_id].erase(World.CRAB_FIELD)
-			data.players[visible_id].erase(World.PORTER.FIELD)
-			data.players[visible_id].erase(World.MEADOW.FIELD)
-			data.players[visible_id].erase("crop_care")
-			data.players[visible_id].erase("collection_donations")
-			data.players[visible_id].erase("collection_acquired")
-			data.players[visible_id].erase(World.Collections.SEEN_FIELD)
-			data.players[visible_id].erase("fox_tracks")
-			data.players[visible_id].erase("squirrel_day")
-			data.players[visible_id].erase("seal_seen")
-			data.players[visible_id].erase("windbell_deer_seen")
-			data.players[visible_id].erase("hedgehog_visit_day")
-			data.players[visible_id].erase("hedgehog_observed_day")
-			data.players[visible_id].erase("fox_hint_until")
-			for field:String in World.Rabbit.PET_FIELDS:
-				if data.players[visible_id].has(field):
-					var companion:Dictionary=data.players[visible_id][field]
-					var visible_pet:={"following":companion.following}
-					if field==World.Dog.FIELD or field==World.Cat.FIELD:
-						visible_pet.last_play=companion.get("last_play","")
-					if field==World.Cat.FIELD:
-						visible_pet.last_pet=companion.get("last_pet",-30.0)
-					data.players[visible_id][field]=visible_pet
-			data.players[visible_id].erase("coins")
-			data.players[visible_id].erase("orders")
-			data.players[visible_id].erase(World.WARM_SPRINGS.WARMTH_FIELD)
-			data.players[visible_id].erase(World.MEAL_BUFF.FIELD)
-			data.players[visible_id].erase(World.MEAL_BUFF.FRAC_FIELD)
 	var interest:Rect2i=plan.interest
 	if plan.home:
 		data.view_interest=true

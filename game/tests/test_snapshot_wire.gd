@@ -92,6 +92,9 @@ func _initialize() -> void:
 	expect(probe._t090_note_gap(2000000,1000000) and probe.t090_gap_count==1 and probe.t090_gap_max_usec==1000000,"A gap of exactly 1000 ms is recorded")
 	expect(probe._t090_note_gap(4500000,1000000) and probe.t090_gap_count==2 and probe.t090_gap_max_usec==3500000,"The largest gap is retained")
 	expect(probe._t090_begin()==-1,"Phase timing is inactive outside a tick")
+	probe._t090_end("world_act",Time.get_ticks_usec())
+	expect(int(probe.t090_stats.get("world_act",[0])[0])==1,"Out-of-tick world work reaches the reporting window")
+	expect(not probe.t090_tick_usec.has("world_act"),"Out-of-tick world work stays out of physics-tick attribution")
 	probe.t090_in_tick=true
 	probe._t090_end("rpoll",probe._t090_begin())
 	expect(int(probe.t090_stats.get("rpoll",[0])[0])==1 and probe._t090_text("rpoll").begins_with("rpoll=1/"),"Recovery poll phase is recorded inside a tick")

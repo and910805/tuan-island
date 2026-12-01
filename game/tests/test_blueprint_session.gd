@@ -761,7 +761,14 @@ func test_apply_and_receipts() -> void:
 	var builds0:=int(w.state.players[A].get("builds",0))
 	var committed0:=int(w.state.committed)
 	var bytes0:=FileAccess.get_file_as_bytes(w.save_path)
+	var previous_headless:bool=s.headless
+	var previous_profiling:bool=s.t090_enabled
+	s.headless=true
+	s.t090_enabled=true
 	var got:Array=await ha(1,n,base,site2,0,h,c[0],c[1])
+	s.headless=previous_headless
+	s.t090_enabled=previous_profiling
+	expect(int(s.t090_stats.get("world_blueprint",[0])[0])==1,"Blueprint world work was measured outside the physics loop")
 	var r:=one(got,"apply")
 	if not got.is_empty():expect(got[0][1]==n,"apply reply carries the nonce")
 	expect(r.get("ok")==true and r.get("hash")==h and r.get("pieces")==2 and ints(r.get("cost"))==ints(q.get("cost")),"apply succeeds with the quoted hash and cost: "+str(r.get("message")))
