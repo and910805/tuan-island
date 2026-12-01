@@ -14,6 +14,9 @@ const ITEMS:={"pumpkin":Vector2i(0,0),"pumpkin_seed":Vector2i(1,0),"flour":Vecto
 const MILL_SIZE:=Vector2i(32,48)
 const ICON_SIZE:=Vector2i(32,32)
 const MillFeedback=preload("res://scripts/mill_feedback.gd")
+const IndustryArt=preload("res://scripts/industry_art.gd")
+const SEED_MAKER:=preload("res://assets/bakery/seed-maker.png")
+const LOOM:=preload("res://assets/bakery/loom.png")
 static var cache:Dictionary={}
 
 static func source_image(path:String) -> Image:
@@ -72,6 +75,18 @@ static func draw_mill(canvas:CanvasItem,at:Vector2) -> bool:
 	if texture==null:return false
 	canvas.draw_texture_rect(texture,Rect2(at+Vector2(0,-16),Vector2(MILL_SIZE)),false)
 	return true
+
+static func draw_small_processing(canvas:CanvasItem,at:Vector2,kind:String,obj:Dictionary,world_time:float,clock:float,still:bool,wide:bool) -> void:
+	var loom:=kind=="loom"
+	var art:=LOOM if loom else SEED_MAKER
+	var scale_factor:=2.0 if wide else 1.0
+	var origin:=at+Vector2(0,-16)*scale_factor
+	canvas.draw_texture_rect(art,Rect2(origin,art.get_size()*scale_factor),false)
+	if not IndustryArt.processing_active(obj,world_time):return
+	# Highlight the existing thread bed or seed tray. Only the local animation
+	# clock moves the highlight; the queue remains the source of activity.
+	var detail:=Rect2(10,28,12,3) if loom else Rect2(11,30,9,3)
+	IndustryArt.draw_processing_sweep(canvas,art,origin,detail,clock,still,0.9 if loom else 1.3,scale_factor)
 
 static func mill_label_bounds(at:Vector2,facing:int) -> Rect2:
 	var size:=Vector2(MILL_SIZE)

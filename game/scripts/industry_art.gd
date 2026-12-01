@@ -33,6 +33,24 @@ static func processing_active(obj:Dictionary,time:float) -> bool:
 	var job:Dictionary=obj.get("job",{})
 	return not job.is_empty() and float(job.get("ready",0.0))>time
 
+## Sample an existing part of the station PNG so highlights retain its pixel edges.
+static func draw_processing_sweep(canvas:CanvasItem,art:Texture2D,origin:Vector2,detail:Rect2,
+	clock:float,still:bool,pace:float,scale_factor:=1.0) -> void:
+	canvas.draw_texture_rect_region(art,Rect2(origin+detail.position*scale_factor,detail.size*scale_factor),
+		detail,Color(1.18,1.18,1.10))
+	if still:return
+	var sweep:=0.5+0.5*sin(clock*TAU*pace)
+	var highlight:=Rect2(detail.position+Vector2(roundf(sweep*(detail.size.x-3.0)),1),Vector2(3,2))
+	canvas.draw_texture_rect_region(art,Rect2(origin+highlight.position*scale_factor,highlight.size*scale_factor),
+		highlight,Color(1.63,1.51,1.23))
+
+static func draw_processing_heat(canvas:CanvasItem,art:Texture2D,origin:Vector2,detail:Rect2,
+	clock:float,still:bool,scale_factor:=1.0) -> void:
+	var glow:=Color(1.25,1.3,1.25)
+	if not still:
+		glow=glow.lerp(Color(1.5,1.6,1.5),0.5+0.5*sin(clock*TAU/1.2))
+	canvas.draw_texture_rect_region(art,Rect2(origin+detail.position*scale_factor,detail.size*scale_factor),detail,glow)
+
 static func finished_output(obj:Dictionary,kind:String,time:float) -> String:
 	var item:="plank" if kind=="sawmill" else "charcoal"
 	if int(obj.get("items",{}).get(item,0))>0:return item

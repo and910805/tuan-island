@@ -1,6 +1,6 @@
 {
   "version": "0.50-dev",
-  "build": 33,
+  "build": 34,
   "protocol": 53,
   "engine": "4.7.2",
   "tests": [
@@ -701,6 +701,7 @@
     "test_nearby_tools_audio",
     "test_notice_lane",
     "test_loom_ui",
+    "test_small_processing_motion",
     "test_salt_pan_scene",
     "test_weather_scene",
     "test_night_ground_scene",

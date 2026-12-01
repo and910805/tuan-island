@@ -5054,6 +5054,12 @@ func object_sprite(at:Vector2,kind:String,object_data:Dictionary={}) -> void:
 		else:
 			art=preload("res://assets/automation/assembly-table-vertical.png") if vertical else preload("res://assets/automation/assembly-table.png")
 		draw_texture(art,at+Vector2(0,-16))
+		if kind==Industry.DYE_TABLE and IndustryArt.processing_active(object_data,float(data.get("time",0))):
+			var job:Dictionary=object_data.get("processing",{}).get("active",object_data.get("job",{}))
+			var detail:=Rect2(12,21,9,3)
+			if job.get("kind")=="orange_dye":detail.position+=Vector2(0,25) if vertical else Vector2(29,0)
+			IndustryArt.draw_processing_sweep(self,art,at+Vector2(0,-16),detail,elapsed,
+				reduced_motion or photograph_mode,0.8)
 		if kind==Industry.LUGGAGE_RACK:
 			var items:Dictionary=object_data.get("items",{})
 			var slot:=0
@@ -5074,19 +5080,22 @@ func object_sprite(at:Vector2,kind:String,object_data:Dictionary={}) -> void:
 		if kind==Industry.POT_RACK:
 			draw_rack_pots(at,vertical,object_data.get("rack_pots",[]))
 		if data.get("objects",{}).has(focused_label) and World.station_anchor(data.objects,World.cell(focused_label))==draw_cell(at):
-			world_label(at+Vector2(art.get_width()/2.0,-20),World.BUILD[kind].name,focused_label)
+			var label_at:=at+Vector2(art.get_width()/2.0,-20)
+			if kind==Industry.DYE_TABLE:processing_label(label_at,object_data,focused_label)
+			else:world_label(label_at,World.BUILD[kind].name,focused_label)
 		return
 	if kind==Industry.CLAY_KILN:
 		var part:=Industry.square_part(object_data)
 		if part>0:return
-		draw_texture(preload("res://assets/bakery/clay-kiln.png"),at+Vector2(0,-16))
-		if not object_data.get("processing",{}).get("active",{}).is_empty():
-			var glow:=0.65 if reduced_motion else 0.56+0.16*sin(elapsed*3.8)
-			draw_rect(Rect2(at+Vector2(25,43),Vector2(14,4)),Color(1.0,0.52,0.18,glow))
+		var origin:=at+Vector2(0,-16)
+		draw_texture(POTTERY_KILN_ART,origin)
+		if IndustryArt.processing_active(object_data,float(data.get("time",0))):
+			IndustryArt.draw_processing_heat(self,POTTERY_KILN_ART,origin,Rect2(23,58,18,6),elapsed,
+				reduced_motion or photograph_mode)
 		var device_key:=World.key(draw_cell(at))
 		var focus_in_footprint:bool=data.get("objects",{}).has(focused_label) and World.station_anchor(data.objects,World.cell(focused_label))==draw_cell(at)
 		if focused_label==device_key or focus_in_footprint:
-			world_label(at+Vector2(32,-19),"陶窯",focused_label)
+			processing_label(at+Vector2(32,-19),object_data,focused_label)
 		return
 	if kind==World.INDUSTRY.KITCHEN_STOVE:
 		# Drawn once from the anchor; the other three cells only carry collision / interaction.
@@ -5099,10 +5108,14 @@ func object_sprite(at:Vector2,kind:String,object_data:Dictionary={}) -> void:
 		return
 	if kind==World.INDUSTRY.SMELTER:
 		if int(object_data.get("smelter_part",0))==0:
-			draw_texture(preload("res://assets/industry/small-smelter.png"),at+Vector2(0,-12))
-			if not object_data.get("processing",{}).get("active",{}).is_empty():
-				var intensity:=0.75 if reduced_motion else 0.68+sin(elapsed*3.5)*0.12
-				draw_rect(Rect2(at+Vector2(17,32),Vector2(23,7)),Color(1.0,0.54,0.20,intensity))
+			var art:=preload("res://assets/industry/small-smelter.png")
+			var origin:=at+Vector2(0,-12)
+			draw_texture(art,origin)
+			if IndustryArt.processing_active(object_data,float(data.get("time",0))):
+				IndustryArt.draw_processing_heat(self,art,origin,Rect2(18,54,25,6),elapsed,
+					reduced_motion or photograph_mode)
+			if data.get("objects",{}).has(focused_label) and World.station_anchor(data.objects,World.cell(focused_label))==draw_cell(at):
+				processing_label(at+Vector2(32,-18),object_data,focused_label)
 		return
 	if kind==World.RESIDENT_GOALS.MASTER_BENCH:
 		if not object_data.get("bench_end",false):
@@ -5306,29 +5319,32 @@ func object_sprite(at:Vector2,kind:String,object_data:Dictionary={}) -> void:
 	if kind in ["seed_maker","loom"]:
 		var part:=Industry.square_part(object_data)
 		if part>0:return
-		var art:=preload("res://assets/bakery/loom.png") if kind=="loom" else preload("res://assets/bakery/seed-maker.png")
-		if part==0:
-			draw_texture_rect(art,Rect2(at+Vector2(0,-32),Vector2(64,96)),false)
-		else:
-			draw_texture(art,at+Vector2(0,-16))
+		BakeryArt.draw_small_processing(self,at,kind,object_data,float(data.get("time",0)),elapsed,
+			reduced_motion or photograph_mode,part==0)
 		var device_key:=World.key(draw_cell(at))
 		var focus_on_loom:bool=part==0 and data.get("objects",{}).has(focused_label) and World.station_anchor(data.objects,World.cell(focused_label))==draw_cell(at)
 		if focused_label==device_key or focus_on_loom:
-			world_label(at+Vector2(32,-20) if part==0 else at+Vector2(16,-20),World.BUILD[kind].name,focused_label)
+			processing_label(at+Vector2(32 if part==0 else 16,-20),object_data,focused_label)
 		return
 	if kind=="glass_furnace":
 		var part:=Industry.square_part(object_data)
 		if part>0:return
-		preload("res://scripts/glass_furnace_art.gd").draw(self,at,object_data,float(data.get("time",0)),reduced_motion,part==0)
+		preload("res://scripts/glass_furnace_art.gd").draw(self,at,object_data,float(data.get("time",0)),elapsed,
+			reduced_motion or photograph_mode,part==0)
 		var device_key:=World.key(draw_cell(at))
 		var focus_on_furnace:bool=part==0 and data.get("objects",{}).has(focused_label) and World.station_anchor(data.objects,World.cell(focused_label))==draw_cell(at)
 		if focused_label==device_key or focus_on_furnace:
-			world_label(at+Vector2(32,-20) if part==0 else at+Vector2(16,-20),World.BUILD[kind].name,focused_label)
+			processing_label(at+Vector2(32 if part==0 else 16,-20),object_data,focused_label)
 		return
 	if kind=="jam_pot":
-		draw_texture(preload("res://assets/bakery/jam-pot.png"),at+Vector2(0,-16))
+		var pot:=preload("res://assets/bakery/jam-pot.png")
+		var origin:=at+Vector2(0,-16)
+		draw_texture(pot,origin)
+		if IndustryArt.processing_active(object_data,float(data.get("time",0))):
+			IndustryArt.draw_processing_sweep(self,pot,origin,Rect2(8,18,9,3),elapsed,
+				reduced_motion or photograph_mode,1.1)
 		var device_key:=World.key(draw_cell(at))
-		if focused_label==device_key:world_label(at+Vector2(16,-20),"果醬鍋",device_key)
+		if focused_label==device_key:processing_label(at+Vector2(16,-20),object_data,device_key)
 		return
 	if kind=="mill":
 		if Industry.is_mill_extension(object_data):return
@@ -6234,7 +6250,7 @@ func draw_flower_cart(at:Vector2,blooms:Dictionary,extent:int)->void:
 			draw_texture_rect(icon,Rect2(center-Vector2(sprig,sprig)*0.5,Vector2(sprig,sprig)),false)
 		index+=1
 
-const INTERACTIVE_OBJECTS:=[World.DONGGANG_SHIPWRIGHT.REWARD,World.WANGAN_STAR_NIGHT.REWARD,World.FLOWER_PARADE.KEEPSAKE,World.WALL_FIXTURES.BARK_FRAME,World.WALL_FIXTURES.HOME_SIGN,World.WALL_FIXTURES.TOOL_BOARD,"chest","private_chest","supply_box",Industry.ACORN_CABINET,Industry.TEA_SNACK_SHELF,"bench","bed",Industry.CEDAR_BED,"inn_quilt_bed","inn_stone_footbath","door","stove","sprinkler","medium_sprinkler","large_sprinkler","water_tank","water_pump","sawmill","charcoal_kiln","forester","conveyor","waterworks","mine_drill","mill","seed_maker","loom","glass_furnace","small_smelter",Industry.KITCHEN_STOVE,"clay_kiln","dye_table","assembly_table","animal_collector","sketch_easel","guest_wardrobe","inn_lattice_wardrobe",World.RESIDENT_GOALS.COAST_WARDROBE,World.RESIDENT_GOALS.FOREST_WARDROBE,"wood_mailbox",Industry.MUSHROOM_POST,"rope_rack",World.POSTCARDS.RACK,World.OAR_SIGN.KIND,"fish_display","author_sign","author_shelf","expedition_tent","diversion_gate","water_tower","water_share_plaque","mine_lantern","tea_ware","salt_basket","long_bench","master_bench","spring_stone_bench",World.RESIDENT_GOALS.COTTON_SOFA,World.RESIDENT_GOALS.BAMBOO_BENCH,"sign","festival_memorial_bell","keepsake_lingpopo_memorial","ceramic_eave_chime","shell_chime","inn_welcome_sign","inn_tea_table","inn_luggage_rack","crop_observation_desk",Industry.LEAF_DESK,World.RESIDENT_GOALS.GARDEN_CHAIR,Industry.MUSHROOM_STOOL,Industry.WOOD_CHAIR,Industry.INDIGO_CUSHION,Industry.SEED_CABINET,Industry.AQUARIUM,Industry.VINE_ARCH,Industry.POT_RACK,Industry.NURSERY_BOX,Industry.COAST_FISH_COUNTER,Industry.COAST_REGISTER,Industry.COAST_CART,Industry.HOLLOW_BED,Industry.MUSHROOM_TABLE,Industry.BAMBOO_TEA_TABLE,Industry.TEA_DISPLAY_CABINET,Industry.BEACH_CHAIR,Industry.RIVERSIDE_SCREEN,Industry.BAMBOO_LOUNGER,Industry.SHELL_TABLE,Industry.ROUNDED_TABLE,Industry.GRID_BOOKCASE,"table",Industry.STONE_WORKBENCH]
+const INTERACTIVE_OBJECTS:=[World.DONGGANG_SHIPWRIGHT.REWARD,World.WANGAN_STAR_NIGHT.REWARD,World.FLOWER_PARADE.KEEPSAKE,World.WALL_FIXTURES.BARK_FRAME,World.WALL_FIXTURES.HOME_SIGN,World.WALL_FIXTURES.TOOL_BOARD,"chest","private_chest","supply_box",Industry.ACORN_CABINET,Industry.TEA_SNACK_SHELF,"bench","bed",Industry.CEDAR_BED,"inn_quilt_bed","inn_stone_footbath","door","stove","sprinkler","medium_sprinkler","large_sprinkler","water_tank","water_pump","sawmill","charcoal_kiln","forester","conveyor","waterworks","mine_drill","mill","seed_maker","loom","glass_furnace","small_smelter","jam_pot",Industry.KITCHEN_STOVE,"clay_kiln","dye_table","assembly_table","animal_collector","sketch_easel","guest_wardrobe","inn_lattice_wardrobe",World.RESIDENT_GOALS.COAST_WARDROBE,World.RESIDENT_GOALS.FOREST_WARDROBE,"wood_mailbox",Industry.MUSHROOM_POST,"rope_rack",World.POSTCARDS.RACK,World.OAR_SIGN.KIND,"fish_display","author_sign","author_shelf","expedition_tent","diversion_gate","water_tower","water_share_plaque","mine_lantern","tea_ware","salt_basket","long_bench","master_bench","spring_stone_bench",World.RESIDENT_GOALS.COTTON_SOFA,World.RESIDENT_GOALS.BAMBOO_BENCH,"sign","festival_memorial_bell","keepsake_lingpopo_memorial","ceramic_eave_chime","shell_chime","inn_welcome_sign","inn_tea_table","inn_luggage_rack","crop_observation_desk",Industry.LEAF_DESK,World.RESIDENT_GOALS.GARDEN_CHAIR,Industry.MUSHROOM_STOOL,Industry.WOOD_CHAIR,Industry.INDIGO_CUSHION,Industry.SEED_CABINET,Industry.AQUARIUM,Industry.VINE_ARCH,Industry.POT_RACK,Industry.NURSERY_BOX,Industry.COAST_FISH_COUNTER,Industry.COAST_REGISTER,Industry.COAST_CART,Industry.HOLLOW_BED,Industry.MUSHROOM_TABLE,Industry.BAMBOO_TEA_TABLE,Industry.TEA_DISPLAY_CABINET,Industry.BEACH_CHAIR,Industry.RIVERSIDE_SCREEN,Industry.BAMBOO_LOUNGER,Industry.SHELL_TABLE,Industry.ROUNDED_TABLE,Industry.GRID_BOOKCASE,"table",Industry.STONE_WORKBENCH]
 
 ## Beimen focus: SaltWorldArt.focus plus the 第 40 章儲滷槽 cell ("salt:brine_tank"),
 ## same rule (strict nearest within SaltWorldArt.RADIUS; ties keep the earlier site).
@@ -6973,9 +6989,26 @@ func _draw_repair_overlay(pub:Dictionary,size:Vector2) -> void:
 	if str(pub.get("phase",""))=="gust" and elapsed-repair_gust_at<RepairArt.GUST_SECONDS:
 		RepairArt.draw_gust(self,Rect2(Vector2.ZERO,size),elapsed-repair_gust_at,calm)
 
-func world_label(anchor:Vector2,title:String,id:String,side:=false,fixed_position:=false,show_badge:=true) -> void:
+func processing_label(anchor:Vector2,obj:Dictionary,id:String) -> void:
 	if photograph_mode:return
-	world_labels.append({"anchor":anchor.round(),"title":title,"id":id,"side":side,"fixed_position":fixed_position,"show_badge":show_badge})
+	var title:String=World.BUILD[obj.type].name
+	var icon:Texture2D
+	if not player_id.is_empty() and obj.get("owner","")==player_id:
+		var now:=float(data.get("time",0))
+		var station:=ProcessingQueueUI.model(obj,now,player_id)
+		var product:Dictionary={}
+		if not station.ready.is_empty():product=station.ready[0]
+		elif not station.active.is_empty() and float(station.active.finish)<=now:product=station.active
+		if not product.is_empty():
+			title+=" · 可領取 ×%d"%int(product.yield)
+			icon=MarketItemArt.icon(str(product.kind))
+	world_label(anchor,title,id,false,false,true,icon)
+
+func world_label(anchor:Vector2,title:String,id:String,side:=false,fixed_position:=false,show_badge:=true,icon:Texture2D=null) -> void:
+	if photograph_mode:return
+	var entry:={"anchor":anchor.round(),"title":title,"id":id,"side":side,"fixed_position":fixed_position,"show_badge":show_badge}
+	if icon:entry.icon=icon
+	world_labels.append(entry)
 
 func draw_farm_feedback(operation:Dictionary) -> void:
 	var progress:=clampf((elapsed-float(operation.started))/FarmFeedback.DURATION,0.0,1.0)
@@ -7158,9 +7191,10 @@ func world_label_placements(viewport:Rect2) -> Array[Dictionary]:
 				if Vector2(entry.anchor).distance_to(local_foot)>160.0:continue
 				if entry.id=="" and Vector2(entry.anchor).distance_to(local_foot+Vector2(0,-40))<2.0:continue
 			if compact and not active and (data.get("objects",{}).has(entry.id) or entry.id==""):continue
-			var title:String=farm_label_title(entry) if compact and active else entry.title
+			var icon:Texture2D=entry.get("icon")
+			var title:String=farm_label_title(entry) if compact and active and icon==null else entry.title
 			var show_badge:bool=active and entry.get("show_badge",true)
-			var width:float=world_label_title_width(title)+(interaction_badge_width()+3 if show_badge else 0)
+			var width:float=world_label_title_width(title)+(interaction_badge_width()+3 if show_badge else 0)+(height if icon else 0.0)
 			var anchor:Vector2=entry.anchor
 			var at:=Vector2(anchor.x if entry.side else roundf(anchor.x-width/2.0),anchor.y-height)
 			var box:=Rect2(at,Vector2(width,height))
@@ -7238,7 +7272,9 @@ func world_label_placements(viewport:Rect2) -> Array[Dictionary]:
 					box=spot.rect
 				if hidden_under_card(box):continue
 			placed.append(box)
-			result.append({"id":entry.id,"rect":box,"title":title,"active":active,"show_badge":show_badge})
+			var placement:={"id":entry.id,"rect":box,"title":title,"active":active,"show_badge":show_badge}
+			if icon:placement.icon=icon
+			result.append(placement)
 	return result
 
 func hidden_under_card(box:Rect2) -> bool:
@@ -7372,6 +7408,8 @@ func draw_world_labels() -> void:
 		var source_box:Rect2=entry.rect
 		var box:=Rect2((source_box.position*scale_value).round(),(source_box.size*scale_value).round())
 		var pos:=(box.position+Vector2(4*scale_value,(box.size.y-nameplate_font.get_height(font_size))/2.0+baseline)).round()
+		var icon:Texture2D=entry.get("icon")
+		if icon:pos.x+=box.size.y
 		if entry.active:
 			draw_rect(box.grow(2),Color("624730"))
 			draw_rect(box,Color("fff0ce"))
@@ -7381,6 +7419,10 @@ func draw_world_labels() -> void:
 			draw_rect(box.grow_individual(-2,0,-2,0),ink)
 			draw_rect(box.grow_individual(0,-2,0,-2),ink)
 			draw_string(nameplate_font,pos,entry.title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color("fff6de"))
+		if icon:
+			var size:=Vector2.ONE*roundf(box.size.y-4*scale_value)
+			var at:=(box.position+Vector2(3*scale_value,(box.size.y-size.y)/2.0)).round()
+			draw_texture_rect(icon,Rect2(at,size),false)
 		if entry.show_badge:
 			var key_width:=interaction_badge_width()*scale_value
 			var key_font_size:=interaction_badge_font_size()
