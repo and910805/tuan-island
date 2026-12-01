@@ -64,6 +64,8 @@ func run()->void:
 		return
 	var hint:=app.modal.find_child("StallPadHint",true,false) as Label
 	expect(hint!=null and hint.is_visible_in_tree(),"The shortcut is explained when opened with a pad")
+	app._refresh_hud()
+	expect(app.view.hide_interaction_prompt,"The open shop suppresses the world interaction key prompt")
 	var before:Dictionary=person.inventory.duplicate(true)
 	var coins:=int(person.coins)
 	await tap(JOY_BUTTON_X)
@@ -79,8 +81,16 @@ func run()->void:
 		var expected:=before.duplicate(true)
 		expected.radish_seed=int(expected.get("radish_seed",0))+1
 		expect(person.inventory==expected and int(person.coins)==coins-int(World.CROPS.radish.seed_price),"A buys exactly one selected seed for its published cost")
+		person.inventory.radish_seed=World.ITEM_CATALOG.saved_count_limit("radish_seed")
+		app.session._send_snapshot(1)
+		app.life_panels.refresh(app)
+		expect(offer.disabled and offer.text=="背包已達上限","A full bag disables the sale and explains the limit")
+		person.inventory.radish_seed=expected.radish_seed
+		app.session._send_snapshot(1)
 	await tap(JOY_BUTTON_B)
 	expect(not is_instance_valid(app.modal),"B leaves the shop")
+	app._refresh_hud()
+	expect(not app.view.hide_interaction_prompt,"Closing the shop restores the world interaction prompt")
 	await verify_sell(person)
 	person.coins=0
 	app.session._send_snapshot(1)
@@ -94,6 +104,17 @@ func run()->void:
 		await tap(JOY_BUTTON_X)
 		expect(root.gui_get_focus_owner()==focus and person.inventory==before and int(person.coins)==0,"X leaves focus and stock alone when the purchase is unavailable")
 		await tap(JOY_BUTTON_B)
+	person.coins=100
+	person.inventory.lettuce_seed=0
+	app.session._send_snapshot(1)
+	app.crop="lettuce"
+	app._select_tool("seed")
+	await tap(JOY_BUTTON_A)
+	if is_instance_valid(app.modal):
+		var lettuce:=app.modal.find_child("StallBuy_lettuce",true,false) as Button
+		expect(lettuce!=null and lettuce.button_pressed,"The stand opens on the equipped crop when restocking")
+		await tap(JOY_BUTTON_B)
+	else:expect(false,"The seed stand opens from the equipped planting tool")
 	finish()
 
 func verify_sell(person:Dictionary)->void:

@@ -52,6 +52,7 @@ older:
   SetErrorLevel 43
   Quit
 handoff:
+  SetErrorLevel 0
   Quit
 done:
 FunctionEnd

@@ -164,6 +164,44 @@ class WindowsSetupUpdateTest(unittest.TestCase):
         }
         $cached = Receive-VerifiedInstaller $update.Installer { throw 'A verified cache hit must not download again.' }
         if ($cached -ne $download) { throw 'Expected the same verified cache path.' }
+
+        function Receive-InstallerWithProgress($Installer) { Receive-VerifiedInstaller $Installer }
+        $script:attempts = 0
+        $script:retries = 0
+        $script:launches = 0
+        function Copy-TrustedHttps($Address, $Destination, $Limit, $Hosts, $Seconds, $Progress) {
+            $script:attempts++
+            if ($script:attempts -eq 1) {
+                $Destination.WriteByte(97)
+                throw [IO.IOException]::new('Simulated disconnect.')
+            }
+            $data = [Text.Encoding]::ASCII.GetBytes($(if ($script:attempts -eq 2) { 'xyz' } else { 'abc' }))
+            $Destination.Write($data, 0, $data.Length)
+        }
+        function Start-Process($FilePath) {
+            if (-not (Test-InstallerFile $FilePath $update.Installer)) { throw 'Unverified installer reached launch.' }
+            $script:launches++
+        }
+        $env:LOCALAPPDATA = Join-Path $root 'retried-update'
+        $opened = Open-SetupUpdate $update.Installer {
+            $script:retries++
+            if (@(Get-ChildItem $env:LOCALAPPDATA -Recurse -File).Count -ne 0) {
+                throw 'Failed attempt left unverified data in the cache.'
+            }
+            $script:retries -le 2
+        }
+        if (-not $opened -or $script:attempts -ne 3 -or $script:retries -ne 2 -or $script:launches -ne 1) {
+            throw 'Setup did not recover from a disconnect and then a checksum mismatch.'
+        }
+        $env:LOCALAPPDATA = Join-Path $root 'declined-retry'
+        $script:attempts = 0
+        if ((Open-SetupUpdate $update.Installer { $false }) -or $script:attempts -ne 1 -or $script:launches -ne 1) {
+            throw 'Declining a retry must return control without launching a newer installer.'
+        }
+        function Receive-InstallerWithProgress($Installer) { throw [OperationCanceledException]::new() }
+        if (Open-SetupUpdate $update.Installer { throw 'User cancellation opened the retry prompt.' }) {
+            throw 'Cancellation must return control without starting another installer.'
+        }
         """
             check = folder / "check.ps1"
             check.write_text(script, encoding="utf-8-sig")

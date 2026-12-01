@@ -282,18 +282,27 @@ func shop(app) -> void:
 				catalog.description.text += "\n第一章出貨請用渡口出貨箱。"
 			if id in ["radish","wheat"] and not snapshot.get("picnic",false):
 				catalog.description.text += "\n這裡會出售全部。野餐需留蘿蔔和小麥各兩份。"
-		var return_to_item:bool=not buying and held==0 and app.controller_navigation and offer.has_focus()
-		offer.disabled = int(person.get("coins", 0)) < price or (is_flour and flour_left <= 0) or (is_sugar and sugar_left <= 0) if buying else held == 0
-		offer.text = ("今日售完" if (is_flour and flour_left <= 0) or (is_sugar and sugar_left <= 0) else "鈴幣不足" if offer.disabled else "買 1 份 · %d 鈴幣" % price) if buying else "出售全部 %d 件 · 共 %d 鈴幣" % [held, held * price]
+		var sold_out:bool=(is_flour and flour_left<=0) or (is_sugar and sugar_left<=0)
+		var bag_full:bool=buying and not World.ITEM_CATALOG.can_hold(item,held+1)
+		var cannot_afford:bool=int(person.get("coins",0))<price
+		var unavailable:bool=(sold_out or bag_full or cannot_afford) if buying else held==0
+		var return_to_item:bool=unavailable and not locked and app.controller_navigation and offer.has_focus()
+		offer.disabled=unavailable
+		if not buying:offer.text="出售全部 %d 件 · 共 %d 鈴幣"%[held,held*price]
+		elif sold_out:offer.text="今日售完"
+		elif bag_full:offer.text="背包已達上限"
+		elif cannot_afford:offer.text="鈴幣不足"
+		else:offer.text="買 1 份 · %d 鈴幣"%price
 		if return_to_item:
-			var sold_entry:Button=catalog.entries[1].get(id)
-			if sold_entry!=null:
-				sold_entry.grab_focus()
+			var entry:Button=catalog.entries[catalog.page].get(id)
+			if entry!=null:
+				entry.grab_focus()
 				var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
-				if scroll!=null:scroll.ensure_control_visible(sold_entry)
+				if scroll!=null:scroll.ensure_control_visible(entry)
 	)
 	var starter_step := World.CHAPTER_ONE.first_crop_step(app.session.snapshot, app.session.own_id)
-	var seed := str(starter_step.get("seed", "radish")) if starter_step.get("id") == "buy_seed" else "radish"
+	var seed:String=app.crop if app.selected in ["seed","seed_area"] else "radish"
+	if starter_step.get("id")=="buy_seed":seed=str(starter_step.get("seed",seed))
 	select_entry(app, catalog, 0, seed)
 
 func focus_stall_offer(app) -> bool:
@@ -491,7 +500,7 @@ func catalog_shell(app, parent: VBoxContainer, labels: Array, tab_icons: Array =
 	description.custom_minimum_size.x = 210
 	details.add_child(description)
 	var catalog := {"pages": [], "buttons": [], "entries": [], "selected": "", "page": 0,
-		"details": details, "icon": icon, "title": title, "description": description, "bar":bar,"body":body}
+		"details": details, "icon": icon, "title": title, "description": description, "bar":bar,"body":body,"scroll":scroll}
 	var colors := [Color("edce8d"), Color("b6c39a"), Color("dcae92"), Color("a4bdc2")]
 	var outer := parent.get_parent() as ScrollContainer
 	if outer != null:
@@ -603,6 +612,7 @@ func seed_menu(app) -> void:
 	var seed_action:="seed_area" if app.selected=="seed_area" else "seed"
 	var content := begin(app, "選擇種子")
 	var catalog := catalog_shell(app, content, ["種子與樹苗"])
+	catalog.description.name="SeedDescription"
 	catalog.bar.hide()
 	catalog.icon.custom_minimum_size = Vector2(64, 64)
 	app.modal.set_meta("shop_catalog", true)
@@ -643,6 +653,10 @@ func seed_menu(app) -> void:
 	catalog.details.add_child(choose)
 	catalog.details.move_child(choose, 2)
 	var footer: Label = app.modal_feedback
+	var site:Vector2i=app.target
+	var snapshot:Dictionary=app.session.snapshot
+	var region:=str(snapshot.get("region_id",World.REGIONS.HOME))
+	var covered:=World.GREENHOUSE_GLASS.covered(snapshot,World.key(site))
 	updates.append(func(person):
 		if is_instance_valid(footer):
 			footer.text = "A 選取 · X 移到確認 · B 返回" if app.controller_navigation else "Esc 回到島上"
@@ -657,7 +671,10 @@ func seed_menu(app) -> void:
 			badge.modulate = Color("d6c7b6") if amount == 0 else Color.WHITE
 		var timing := "種在空地，三分鐘長成，不需澆水。" if tree else "先鋤地、播種與澆水，約 %d 秒成熟。" % World.CROPS[catalog.selected].time
 		if not tree:
-			timing += "\n"+crop_season_hint(catalog.selected)
+			var terrain:=World.crop_terrain_problem(catalog.selected,site,region)
+			if not terrain.is_empty():timing=terrain
+			elif covered:timing+="\n這格有溫室，可跨季生長。"
+			else:timing+="\n"+crop_season_hint(catalog.selected)
 		catalog.title.text = World.NAMES[id]
 		catalog.icon.texture = item_icon(id)
 		catalog.description.text = "持有 %d\n%s" % [held, timing]
@@ -673,10 +690,32 @@ func seed_menu(app) -> void:
 	)
 	var tutorial:=World.CHAPTER_ONE.first_crop_step(app.session.snapshot,app.session.own_id)
 	var initial:String=tutorial.get("seed",app.crop) if tutorial.get("id")=="sow" else app.crop
+	var inventory:Dictionary=snapshot.get("players",{}).get(app.session.own_id,{}).get("inventory",{})
+	if int(inventory.get(initial+"_seed",0))<=0:
+		var first_stocked:=""
+		var first_suitable:=""
+		var now:=float(snapshot.get("time",0.0))
+		for kind:String in World.CROPS:
+			if int(inventory.get(kind+"_seed",0))<=0:continue
+			if first_stocked.is_empty():first_stocked=kind
+			if not World.crop_terrain_problem(kind,site,region).is_empty():continue
+			if first_suitable.is_empty():first_suitable=kind
+			if covered or World.crop_grows_in_season(kind,region,site,now):
+				first_suitable=kind
+				break
+		if not first_suitable.is_empty():initial=first_suitable
+		elif not first_stocked.is_empty():initial=first_stocked
 	select_entry(app, catalog, 0, initial)
+	var selected_slot:Button=catalog.entries[0][initial]
+	var scroll:ScrollContainer=catalog.scroll
+	await app.get_tree().process_frame
+	if not is_instance_valid(selected_slot) or not selected_slot.is_visible_in_tree():return
 	if app.controller_navigation:
-		var selected_slot: Button = catalog.entries[0][initial]
-		selected_slot.grab_focus.call_deferred()
+		selected_slot.grab_focus()
+	# The catalog resizes its tray when the outer modal finishes laying out.
+	await app.get_tree().process_frame
+	if not is_instance_valid(selected_slot) or not selected_slot.is_visible_in_tree() or not selected_slot.button_pressed:return
+	if not app.controller_navigation or selected_slot.has_focus():scroll.ensure_control_visible(selected_slot)
 
 func focus_seed_confirm(app) -> bool:
 	if not is_instance_valid(app.modal) or not app.modal.has_meta("seed_catalog"):return false

@@ -267,6 +267,22 @@ function Receive-InstallerWithProgress($Installer) {
     }
 }
 
+function Open-SetupUpdate($Installer, [scriptblock]$Retry) {
+    do {
+        try {
+            $target = Receive-InstallerWithProgress $Installer
+            if (-not (Test-InstallerFile $target $Installer)) { throw 'Installer checksum mismatch.' }
+            Start-Process -FilePath $target
+            return $true
+        } catch [OperationCanceledException] {
+            return $false
+        } catch {
+            # Receive-VerifiedInstaller disposes the stream and removes the partial file before retry.
+        }
+    } while (& $Retry)
+    return $false
+}
+
 if ($MyInvocation.InvocationName -eq '.') { return }
 
 $current = Convert-ReleaseVersion $CurrentVersion
@@ -307,14 +323,15 @@ try {
     if ($choice -ne 'Yes') { exit $fallbackExit }
     if ($null -eq $update.Installer) {
         Start-Process $update.Page
-    } else {
-        $target = Receive-InstallerWithProgress $update.Installer
-        if (-not (Test-InstallerFile $target $update.Installer)) { throw 'Installer checksum mismatch.' }
-        Start-Process -FilePath $target
+        exit 42
     }
-    exit 42
-} catch [OperationCanceledException] {
-    # Cancellation follows the same version guard as an offline launch.
+    $opened = Open-SetupUpdate $update.Installer {
+        [Windows.Forms.MessageBox]::Show(
+            "下載、驗證或開啟新版時發生問題。`r`n`r`n可以重試，或取消並$decline。",
+            '糰糰島安裝程式', 'RetryCancel', 'Warning'
+        ) -eq 'Retry'
+    }
+    if ($opened) { exit 42 }
     exit $fallbackExit
 } catch {
     [void][Windows.Forms.MessageBox]::Show(

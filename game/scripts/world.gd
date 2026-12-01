@@ -2168,6 +2168,8 @@ static func crop_terrain_problem(kind:String,tile:Vector2i,region:String)->Strin
 		return "月牙稻米要種在宜蘭水圳旁的水田"
 	if kind=="star_mushroom" and region!="mine_5":
 		return "星夜菇要種在金瓜石第五層的洞內菌床"
+	if region==FLOWER_NURSERY.REGION and kind not in FLOWER_NURSERY.FLOWERS:
+		return "田尾育苗床只種花卉：鈴蘭藍花、蜜橙花或風鈴香草。"
 	return ""
 
 func greenhouse_covers(tile_key:String,memo:Variant=null) -> bool:
@@ -8512,6 +8514,7 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		if p!=Vector2i(43,29): return fail("請靠近小栗的種子攤")
 		if action=="buy" and extra=="sapling":
 			if player.coins<20:return fail("樹苗需要 20 鈴幣")
+			if not ITEM_CATALOG.can_hold("sapling",int(inv.get("sapling",0))+1):return fail("背包中的樹苗已達上限")
 			player.coins-=20
 			give(inv,"sapling",1)
 			return ok("買到一棵樹苗，按 C 選樹苗，再點空地種下")
@@ -8728,7 +8731,6 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		if not CROPS.has(extra):return fail("請選擇種子")
 		var crop_problem:=planting_problem(extra,p)
 		if not crop_problem.is_empty():return fail(crop_problem)
-		if _region==FLOWER_NURSERY.REGION and extra not in FLOWER_NURSERY.FLOWERS:return fail("田尾育苗床只種花卉：鈴蘭藍花、蜜橙花或風鈴香草。")
 		if not state.crops.has(k):return fail("先用鋤頭開墾一格農田")
 		var permission:=PLOT_PERMISSIONS.can_place(self,token,p,"seed:"+extra)
 		if not permission.ok:return fail(permission.message)

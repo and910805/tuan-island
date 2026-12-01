@@ -2710,7 +2710,8 @@ func _update_world_label_obstacles() -> void:
 	if not is_instance_valid(view):return
 	var workshop_panel_open:bool=is_instance_valid(modal) and modal.is_visible_in_tree() and str(modal.get_meta("life_modal_layout","")) in ["forestry_device","automation_workbench","processing_queue","industry_device","automation_device","logistics_device","workshop_guide","livestock_card"]
 	var shortcuts_open:=is_instance_valid(modal) and modal.has_meta("controller_shortcuts")
-	view.hide_interaction_prompt=_seed_catalog_open() or shortcuts_open or workshop_panel_open or modal is InventoryPanel or modal is ShippingPanel or (is_instance_valid(modal) and modal.get_meta("life_modal_layout","") in ["leaf_mat","acorn_cabinet","tea_snack_shelf","bark_frame","leaf_desk","mushroom_mail","bookcase","bookcase_compact","forest_wardrobe","cedar_bed","bobo_rest_pattern","milu_first_soup","milu_recipe_book","milu_tasting","milu_tasting_folio","milu_supper_plan","milu_supper_book","mianmian_notes","mianmian_journal","chacha_tea_gathering","chacha_handwritten_menu","xinghe_growth_notebook","sheep_comfort_project"]) or SaltUI.suppress_world_prompts(self) or TowerUI.is_open(self) or GateUI.is_open(self)
+	var shop_catalog_open:=is_instance_valid(modal) and modal.has_meta("shop_catalog")
+	view.hide_interaction_prompt=shop_catalog_open or shortcuts_open or workshop_panel_open or modal is InventoryPanel or modal is ShippingPanel or (is_instance_valid(modal) and modal.get_meta("life_modal_layout","") in ["leaf_mat","acorn_cabinet","tea_snack_shelf","bark_frame","leaf_desk","mushroom_mail","bookcase","bookcase_compact","forest_wardrobe","cedar_bed","bobo_rest_pattern","milu_first_soup","milu_recipe_book","milu_tasting","milu_tasting_folio","milu_supper_plan","milu_supper_book","mianmian_notes","mianmian_journal","chacha_tea_gathering","chacha_handwritten_menu","xinghe_growth_notebook","sheep_comfort_project"]) or SaltUI.suppress_world_prompts(self) or TowerUI.is_open(self) or GateUI.is_open(self)
 	var regions:Array[Rect2]=[]
 	if is_instance_valid(hud) and hud.is_visible_in_tree():
 		for child in hud.get_children():
@@ -3094,7 +3095,12 @@ func _refresh_seed_stock_hint(inventory:Dictionary) -> void:
 	if selected not in ["seed","seed_area"]:return
 	var stock:=int(inventory.get(crop+"_seed",0))
 	if stock<=0:
-		selected_label.text="%s種子 ×0 · 已用完"%World.CROPS[crop].name
+		var next_step:="向小栗補貨"
+		for kind:String in World.CROPS:
+			if int(inventory.get(kind+"_seed",0))<=0:continue
+			next_step="選單換種子" if controller_navigation else binding_text("{seeds} 換種子")
+			break
+		selected_label.text="%s種子 ×0 · %s"%[World.CROPS[crop].name,next_step]
 	elif selected=="seed" and _carried_range_tool().is_empty():
 		var change:="選單可換種子" if controller_navigation else binding_text("{seeds} 換種子")
 		selected_label.text="%s種子 ×%d · %s"%[World.CROPS[crop].name,stock,change]
