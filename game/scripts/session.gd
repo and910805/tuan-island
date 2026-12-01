@@ -42,12 +42,15 @@ const CONNECTION_CAPACITY := ROOM_CAPACITY + 4
 const KITCHEN_REGISTER := "kitchen_register"
 const KITCHEN_CONTRIBUTE := "kitchen_contribute"
 const CHEST_HISTORY_READ := World.SAVE_SCHEMA.CHEST_HISTORY.READ_ACTION
+const CHEST_TRANSFER_CONFIRMATION := "chest_transfer_confirmation"
+const STRUCTURE_ACTIONS := ["build","remove","build_area","build_edge","remove_edge"]
+const STRUCTURE_RESULT := "construction_receipt"
 ## Actions whose result is returned to the requester with its exact sequence via
 ## action_completed (a festival/world notice is never an acknowledgement).
 const CORRELATED_ACTIONS := ["ship", "undo_build", "cook", "queue_cook", "claim_cook", "cancel_cook", "cancel_queued_cook",
 	"order_accept", World.AVATAR.WARDROBE,
 	World.HUAZHAI.ACTION, World.HUAZHAI_SHADES.ACTION, World.PORT_ERRAND.ACTION, World.DRAGON_BOAT.ACTION, World.DRAGON_BANK.ACTION, World.MOON_SUPPER.ACTION, World.WANGAN_CHIME_FAIR.ACTION, World.WANGAN_DRIFT_POST.ACTION, World.WANGAN_HARVEST_SHOW.ACTION, World.WANGAN_SEED_FAIR.ACTION, World.WANGAN_LIGHTHOUSE.ACTION, World.WANGAN_STAR_NIGHT.ACTION, World.LANYANG_CANAL_DAY.ACTION, World.QIGU_BIRD_DAY.ACTION, World.XINGANG_TILE_DAY.ACTION, World.PINGLIN_WINTER_TEA.ACTION, World.DADAOCHENG_NEW_YEAR.ACTION, World.WINTER_SOLSTICE.ACTION, World.SALT_MIRROR.ACTION, World.MINE_LANTERN.ACTION, World.TEA_EXHIBIT.ACTION, World.FLOWER_PARADE.ACTION, World.JIBEI_WEIR.ACTION, World.DONGSHI_OYSTER.ACTION, World.BEIMEN_TASTING.ACTION, World.MADOU_SUPPLY.ACTION, World.MEINONG_DAY.ACTION, World.XINPU_DAY.ACTION, World.YUANLI_DAY.ACTION, World.HAIKOU_WIND.ACTION, World.MAGONG_FIREWORKS.ACTION, World.LUKANG_EGG_DAY.ACTION, World.WANGAN_REPAIR_DAY.ACTION, World.WANGAN_LATE_STALLS.ACTION, World.CHISHANG_FEAST.ACTION, World.SANYI_DAY.ACTION, World.FUCHENG_QIXI.ACTION, World.DONGGANG_SHIPWRIGHT.ACTION, World.NANLIAO_KITE.ACTION, World.NANLIAO_TIDE.ACTION, World.PINGXI_WISH.ACTION, World.XINSHE_FAIR.ACTION, World.XINSHE_MUSHROOM_WORKSHOP.ACTION,
-	"axe", "pick", "night_vote", "till_area", "seed_area", "harvest_area",
+	"axe", "pick", "harvest", "night_vote", "till_area", "seed_area", "harvest_area",
 	"start_processing", "queue_processing", "claim_processing", "cancel_processing", "cancel_processing_job",
 	"feed_processing", "unload_processing_input", "toggle_auto_processing", "collect_processing_output",
 	"assemble", "pet", "feed", "egg", "chicken_hug", "chicken_release", "livestock_pet", "livestock_brush", "livestock_feed", "livestock_collect", "livestock_adopt", "collector_collect",
@@ -803,11 +806,7 @@ func _server_tick(dt:float) -> void:
 	if broadcast_clock>=0.1-0.000001:
 		broadcast_clock=fposmod(maxf(0.0,broadcast_clock-0.1),0.1)
 		var broadcast_started:=_t090_begin()
-		_begin_broadcast_share()
-		for id in peers:
-			if id==1 and _solo_defer_allowed():_solo_defer_snapshot()
-			else:_send_snapshot(id)
-		_end_broadcast_share()
+		_broadcast_snapshots(0,true)
 		_t090_end("bcast",broadcast_started)
 	if save_clock>=10.0:
 		save_clock=0
@@ -935,6 +934,10 @@ func request_action(sequence:int,action:String,p:Vector2i,extra:String,region:St
 		_action(id,sequence,action,p,extra)
 	elif action in ["night_vote",World.RESIDENT_GOALS.ARU_PARK_PHOTO,World.HUAZHAI_SHADES.ACTION, World.PORT_ERRAND.ACTION,World.DRAGON_BANK.ACTION,World.MOON_SUPPER.ACTION, World.WANGAN_CHIME_FAIR.ACTION, World.WANGAN_DRIFT_POST.ACTION, World.WANGAN_HARVEST_SHOW.ACTION, World.WANGAN_SEED_FAIR.ACTION, World.WANGAN_LIGHTHOUSE.ACTION, World.WANGAN_STAR_NIGHT.ACTION, World.LANYANG_CANAL_DAY.ACTION, World.QIGU_BIRD_DAY.ACTION, World.XINGANG_TILE_DAY.ACTION, World.PINGLIN_WINTER_TEA.ACTION, World.DADAOCHENG_NEW_YEAR.ACTION,World.WINTER_SOLSTICE.ACTION, World.SALT_MIRROR.ACTION, World.MINE_LANTERN.ACTION, World.TEA_EXHIBIT.ACTION, World.FLOWER_PARADE.ACTION, World.JIBEI_WEIR.ACTION, World.DONGSHI_OYSTER.ACTION, World.BEIMEN_TASTING.ACTION, World.MADOU_SUPPLY.ACTION, World.MEINONG_DAY.ACTION, World.XINPU_DAY.ACTION, World.YUANLI_DAY.ACTION, World.HAIKOU_WIND.ACTION, World.MAGONG_FIREWORKS.ACTION, World.LUKANG_EGG_DAY.ACTION, World.WANGAN_REPAIR_DAY.ACTION, World.WANGAN_LATE_STALLS.ACTION, World.CHISHANG_FEAST.ACTION, World.SANYI_DAY.ACTION, World.FUCHENG_QIXI.ACTION, World.DONGGANG_SHIPWRIGHT.ACTION, World.NANLIAO_KITE.ACTION, World.NANLIAO_TIDE.ACTION, World.PINGXI_WISH.ACTION, World.XINSHE_FAIR.ACTION, World.XINSHE_MUSHROOM_WORKSHOP.ACTION] and peers.has(id):
 		_complete_shipping(id,sequence,action,{"ok":false})
+	elif peers.has(id) and action in World.CHEST_MOVES:
+		_complete_shipping(id,sequence,action,{"ok":false,"message":"位置已變更，請靠近木箱再試。"})
+	elif peers.has(id) and action in STRUCTURE_ACTIONS:
+		_complete_shipping(id,sequence,action,{"ok":false})
 
 func context_matches(id:int,region:String,epoch:int) -> bool:
 	if world==null or not peers.has(id):return false
@@ -944,6 +947,10 @@ func context_matches(id:int,region:String,epoch:int) -> bool:
 func _action(id:int,sequence:int,action:String,p:Vector2i,extra:String) -> void:
 	if not peers.has(id):return
 	if not accepting or not identity_allows_play(id):
+		if action in World.CHEST_MOVES:
+			_complete_shipping(id,sequence,action,{"ok":false,"message":"目前無法存取木箱，請確認連線。"})
+		elif action in STRUCTURE_ACTIONS:
+			_complete_shipping(id,sequence,action,{"ok":false})
 		if action in ["night_vote", World.RESIDENT_GOALS.ARU_PARK_PHOTO, World.HUAZHAI.ACTION, World.HUAZHAI_SHADES.ACTION, World.PORT_ERRAND.ACTION, World.DRAGON_BOAT.ACTION, World.DRAGON_BANK.ACTION, World.MOON_SUPPER.ACTION, World.WANGAN_CHIME_FAIR.ACTION, World.WANGAN_DRIFT_POST.ACTION, World.WANGAN_HARVEST_SHOW.ACTION, World.WANGAN_SEED_FAIR.ACTION, World.WANGAN_LIGHTHOUSE.ACTION, World.WANGAN_STAR_NIGHT.ACTION, World.LANYANG_CANAL_DAY.ACTION, World.QIGU_BIRD_DAY.ACTION, World.XINGANG_TILE_DAY.ACTION, World.PINGLIN_WINTER_TEA.ACTION, World.DADAOCHENG_NEW_YEAR.ACTION, World.WINTER_SOLSTICE.ACTION, World.SALT_MIRROR.ACTION, World.MINE_LANTERN.ACTION, World.TEA_EXHIBIT.ACTION, World.FLOWER_PARADE.ACTION, World.JIBEI_WEIR.ACTION, World.DONGSHI_OYSTER.ACTION, World.BEIMEN_TASTING.ACTION, World.MADOU_SUPPLY.ACTION, World.MEINONG_DAY.ACTION, World.XINPU_DAY.ACTION, World.YUANLI_DAY.ACTION, World.HAIKOU_WIND.ACTION, World.MAGONG_FIREWORKS.ACTION, World.LUKANG_EGG_DAY.ACTION, World.WANGAN_REPAIR_DAY.ACTION, World.WANGAN_LATE_STALLS.ACTION, World.CHISHANG_FEAST.ACTION, World.SANYI_DAY.ACTION, World.FUCHENG_QIXI.ACTION, World.DONGGANG_SHIPWRIGHT.ACTION, World.NANLIAO_KITE.ACTION, World.NANLIAO_TIDE.ACTION, World.PINGXI_WISH.ACTION, World.XINSHE_FAIR.ACTION, World.XINSHE_MUSHROOM_WORKSHOP.ACTION]:_complete_shipping(id,sequence,action,{"ok":false})
 		return
 	if sequence<=int(sequences[id]) or sequence>int(sequences[id])+1000:return
@@ -960,6 +967,10 @@ func _action(id:int,sequence:int,action:String,p:Vector2i,extra:String) -> void:
 		if action=="controller_hold" and not _is_visitor(id) and not night_vote.is_empty():_end_night_vote("有島民的手把已斷線，已取消休息投票。")
 		return
 	if controller_holds.has(id):
+		if action in World.CHEST_MOVES:
+			_complete_shipping(id,sequence,action,{"ok":false,"message":"請重新連接手把或按鍵後再試。"})
+		elif action in STRUCTURE_ACTIONS:
+			_complete_shipping(id,sequence,action,{"ok":false})
 		if action in ["night_vote", World.RESIDENT_GOALS.ARU_PARK_PHOTO, World.HUAZHAI.ACTION, World.HUAZHAI_SHADES.ACTION, World.PORT_ERRAND.ACTION, World.DRAGON_BOAT.ACTION, World.DRAGON_BANK.ACTION, World.MOON_SUPPER.ACTION, World.WANGAN_CHIME_FAIR.ACTION, World.WANGAN_DRIFT_POST.ACTION, World.WANGAN_HARVEST_SHOW.ACTION, World.WANGAN_SEED_FAIR.ACTION, World.WANGAN_LIGHTHOUSE.ACTION, World.WANGAN_STAR_NIGHT.ACTION, World.LANYANG_CANAL_DAY.ACTION, World.QIGU_BIRD_DAY.ACTION, World.XINGANG_TILE_DAY.ACTION, World.PINGLIN_WINTER_TEA.ACTION, World.DADAOCHENG_NEW_YEAR.ACTION, World.WINTER_SOLSTICE.ACTION, World.SALT_MIRROR.ACTION, World.MINE_LANTERN.ACTION, World.TEA_EXHIBIT.ACTION, World.FLOWER_PARADE.ACTION, World.JIBEI_WEIR.ACTION, World.DONGSHI_OYSTER.ACTION, World.BEIMEN_TASTING.ACTION, World.MADOU_SUPPLY.ACTION, World.MEINONG_DAY.ACTION, World.XINPU_DAY.ACTION, World.YUANLI_DAY.ACTION, World.HAIKOU_WIND.ACTION, World.MAGONG_FIREWORKS.ACTION, World.LUKANG_EGG_DAY.ACTION, World.WANGAN_REPAIR_DAY.ACTION, World.WANGAN_LATE_STALLS.ACTION, World.CHISHANG_FEAST.ACTION, World.SANYI_DAY.ACTION, World.FUCHENG_QIXI.ACTION, World.DONGGANG_SHIPWRIGHT.ACTION, World.NANLIAO_KITE.ACTION, World.NANLIAO_TIDE.ACTION, World.PINGXI_WISH.ACTION, World.XINSHE_FAIR.ACTION, World.XINSHE_MUSHROOM_WORKSHOP.ACTION]:_complete_shipping(id,sequence,action,{"ok":false})
 		return
 	var now:=Time.get_ticks_msec()
@@ -1098,7 +1109,7 @@ func _action(id:int,sequence:int,action:String,p:Vector2i,extra:String) -> void:
 	if action in [World.WALL_FIXTURES.WATER_CHIME_RING,World.INDUSTRY.PAVILION_INSPECT]:
 		_complete_shipping(id,sequence,action,result)
 		return
-	for peer_id in peers:_send_snapshot(peer_id)
+	_broadcast_snapshots(id)
 	if action=="news_note":_reply_island_note(id,sequence,result.ok)
 	_complete_shipping(id,sequence,action,result)
 
@@ -1282,7 +1293,11 @@ func _complete_shipping(id: int, sequence: int, action: String, result: Dictiona
 	# not an acknowledgement of a queued dish or cancellation. Processing queue
 	# operations (protocol 39) use the same correlated path; no new RPC.
 	# 害羞菇: an ordinary `water` routed to the mushroom carries `shy`, so the actor gets its cue too.
-	if action in CORRELATED_ACTIONS or result.has("shy") or action in World.COMMUNITY.ACTIONS or action in [World.WALL_FIXTURES.WATER_CHIME_RING,World.INDUSTRY.PAVILION_INSPECT,CHEST_HISTORY_READ]:
+	if action in STRUCTURE_ACTIONS:
+		if id!=1 and _can_send(id):
+			receive_action_completed.rpc_id(id,sequence,STRUCTURE_RESULT,{"ok":result.get("ok",false)})
+		return
+	if action in CORRELATED_ACTIONS or action in World.CHEST_MOVES or result.has("shy") or action in World.COMMUNITY.ACTIONS or action in [World.WALL_FIXTURES.WATER_CHIME_RING,World.INDUSTRY.PAVILION_INSPECT,CHEST_HISTORY_READ]:
 		if id == 1:receive_action_completed(sequence,action,result)
 		elif _can_send(id):receive_action_completed.rpc_id(id,sequence,action,result)
 
@@ -1464,7 +1479,7 @@ func _handle_blueprint_apply(id:int,nonce:String,design_json:String,origin:Vecto
 	var result=world.apply_blueprint(peers[id],nonce,parsed.raw,origin,turns,expected_hash)
 	# Snapshots first (same reliable channel 3), then the completion.
 	if result is Dictionary and result.get("ok")==true:
-		for peer_id in peers:_send_snapshot(peer_id)
+		_broadcast_snapshots(id)
 	_reply_blueprint_result(id,reply_nonce,BlueprintProtocol.sanitize(result,World.NAMES))
 
 func _reply_blueprint_quote(id:int,request_id:int,result:Dictionary) -> void:
@@ -1566,8 +1581,8 @@ static func _cooking_done_at(entry:Dictionary) -> float:
 		if entry.has(field):return float(entry[field])
 	return 0.0
 
-## Periodic-broadcast reuse of recipient- AND region-independent computations.
-## Only active inside the periodic loop on a dedicated server. A listen host
+## Reuse of snapshot computations within one synchronous broadcast.
+## Only active on a dedicated server. A listen host
 ## can run callbacks synchronously during delivery, so its snapshots build fresh.
 ## Each recipient receives its own copy of any reusable data.
 var _bcast_active:=false
@@ -1577,6 +1592,22 @@ var _road_project_stamp:Array=[]
 var _road_project_cached:Dictionary={}
 var _year_greenhouse_stamp:Array=[]
 var _year_greenhouse_cached:Dictionary={}
+
+func _broadcast_snapshots(requester:=0,defer_solo:=false) -> void:
+	_begin_broadcast_share()
+	# On a dedicated server, queue the acting player's state before preparing
+	# the other recipients' views. Keep listen-host callback ordering intact.
+	var first:=requester if _bcast_active and peers.has(requester) else 0
+	if first!=0:_send_snapshot(first)
+	for id in peers:
+		if id==first:continue
+		if defer_solo and id==1 and _solo_defer_allowed():_solo_defer_snapshot()
+		else:_send_snapshot(id)
+	_end_broadcast_share()
+	if first!=0:
+		# The action already queued a fresh snapshot for the room. Count it
+		# as the latest broadcast before scheduling the next periodic update.
+		broadcast_clock=0.0
 
 func _begin_broadcast_share() -> void:
 	_bcast_active=not peers.has(1)
@@ -2001,6 +2032,7 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 			data[World.MILL_RESTORATION.BUSY]=_shared("public_mill_busy",func():return World.MILL_RESTORATION.busy(world.state))
 	data["chest_exact_transfer"]=true
 	data["chest_history"]=true
+	data[CHEST_TRANSFER_CONFIRMATION]=true
 	if membership!=null:
 		data["can_start_large_projects"]=_can_start_large_projects(id)
 		data["can_build_public_plot"]=membership.can_build_public(peers[id])

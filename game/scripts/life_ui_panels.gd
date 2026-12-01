@@ -73,6 +73,7 @@ const FlowerArt = preload("res://scripts/flower_art.gd")
 
 var modal: Control
 var updates: Array[Callable] = []
+var chest_move_pending: Dictionary = {}
 
 func refresh(app) -> void:
 	if not is_instance_valid(modal) or app.modal != modal:
@@ -1049,6 +1050,39 @@ func chest_history(app, cell: Vector2i) -> void:
 	else:
 		ChestHistoryUI.refresh(view, [], ChestHistoryUI.DENIED)
 
+func request_chest_move(app, cell:Vector2i, action:String, extra:String) -> void:
+	if not chest_move_pending.is_empty():return
+	var session=app.session
+	if session.world!=null or not session.snapshot.get(session.CHEST_TRANSFER_CONFIRMATION,false):
+		if session.perform(action,cell,extra)>0:app._close_modal()
+		return
+	var peer:MultiplayerPeer=session.multiplayer.multiplayer_peer
+	if session.shutting_down or peer==null or peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED:
+		app._notice("尚未連上小島，請重新連線。",false)
+		return
+	var pending:={"sequence":session.counter+1,"action":action,"panel":app.modal,"late":false}
+	chest_move_pending=pending
+	refresh(app)
+	session.perform(action,cell,extra)
+	app.get_tree().create_timer(8.0).timeout.connect(func():
+		if not is_same(chest_move_pending,pending):return
+		chest_move_pending.late=true
+		refresh(app)
+	)
+
+func complete_chest_move(app, sequence:int, action:String, result:Dictionary) -> void:
+	if chest_move_pending.get("sequence")!=sequence or chest_move_pending.get("action")!=action:return
+	var panel:Variant=chest_move_pending.panel
+	chest_move_pending={}
+	if is_instance_valid(panel) and app.modal==panel:
+		if result.get("ok",false):
+			app._close_modal()
+			return
+		if is_instance_valid(app.modal_feedback):
+			app.modal_feedback.text=str(result.get("message","這次操作未完成，請確認箱內數量。"))
+			app.modal_feedback.add_theme_color_override("font_color",Color("9c4b32"))
+	refresh(app)
+
 func chest(app, cell: Vector2i) -> void:
 	var key: String = World.key(cell)
 	var initial: Dictionary = app.session.snapshot.get("objects", {}).get(key, {})
@@ -1080,6 +1114,10 @@ func chest(app, cell: Vector2i) -> void:
 	var ordered_items := stocked + carried + empty
 	for id: String in ordered_items:
 		add_entry(app, catalog, 0, id, World.NAMES[id], item_icon(id))
+	var pending_notice:Label=app.label("",15)
+	pending_notice.name="ChestTransferPending"
+	pending_notice.hide()
+	catalog.details.add_child(pending_notice)
 	# T014: one row per direction, [1] [半數] [全部]. Same height as the former two
 	# stacked buttons. The server recomputes the amount from its own counts; the
 	# tooltips only preview it from the latest snapshot.
@@ -1095,8 +1133,7 @@ func chest(app, cell: Vector2i) -> void:
 		for step in [["", "1", "1"], ["_half", "Half", "半數"], ["_all", "All", "全部"]]:
 			var action: String = direction + str(step[0])
 			var move: Button = app.button(str(step[2]), func():
-				app.session.perform(action, cell, catalog.selected)
-				app._close_modal()
+				request_chest_move(app,cell,action,catalog.selected)
 			)
 			move.name = "Chest" + direction.capitalize() + str(step[1])
 			move.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1129,8 +1166,8 @@ func chest(app, cell: Vector2i) -> void:
 		var storing := action == "deposit_exact"
 		var move: Button = app.button("存入" if storing else "取出", func():
 			var amount := World.chest_exact_quantity(amount_input.text)
-			if amount > 0 and app.session.perform(action, cell, "%s:%d" % [catalog.selected, amount]) > 0:
-				app._close_modal()
+			if amount > 0:
+				request_chest_move(app,cell,action,"%s:%d" % [catalog.selected, amount])
 		)
 		move.name = "ChestDepositExact" if storing else "ChestWithdrawExact"
 		move.focus_mode = Control.FOCUS_ALL
@@ -1164,6 +1201,9 @@ func chest(app, cell: Vector2i) -> void:
 		catalog.details.add_child(app._chest_deposit_toggle(cell,initial))
 		catalog.details.add_child(app._chest_withdraw_picker(cell))
 	updates.append(func(person):
+		var waiting:=not chest_move_pending.is_empty()
+		pending_notice.visible=waiting
+		pending_notice.text="仍未收到回覆。可重新連線後核對箱內與背包。" if chest_move_pending.get("late",false) else "等待小島確認這次存取…"
 		var id: String = catalog.selected
 		var box: Dictionary = app.session.snapshot.get("objects", {}).get(key, {})
 		var stored: int = int(box.get("items", {}).get(id, 0))
@@ -1207,7 +1247,7 @@ func chest(app, cell: Vector2i) -> void:
 			var storing := action.begins_with("deposit")
 			var have: int = held if storing else stored
 			var move: Button = moves[action]
-			move.disabled=have<=0 or not exists or (locked and not (guest_deposit if storing else guest_withdraw)) or (storing and slot_full)
+			move.disabled=waiting or have<=0 or not exists or (locked and not (guest_deposit if storing else guest_withdraw)) or (storing and slot_full)
 			var amount := World.chest_move_amount(action, have)
 			if action.ends_with("_half"):
 				move.tooltip_text = ("存入半數 %d 件" if storing else "取出半數 %d 件") % amount
@@ -1222,7 +1262,8 @@ func chest(app, cell: Vector2i) -> void:
 		var exact_supported: bool = app.session.snapshot.get("chest_exact_transfer", false)
 		exact_controls.visible = exact_supported
 		exact_toggle.disabled = moves.deposit.disabled and moves.withdraw.disabled
-		if not exact_supported or exact_toggle.disabled:
+		amount_input.editable = not waiting
+		if not exact_supported or (exact_toggle.disabled and not waiting):
 			exact_row.hide()
 		var requested := World.chest_exact_quantity(amount_input.text)
 		exact_buttons.deposit_exact.disabled = moves.deposit.disabled or requested == 0 or requested > held

@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Ui = preload("res://scripts/chest_history_ui.gd")
+const World = preload("res://scripts/world.gd")
 
 ## Minimal stand-in for main.gd's label()/button() helpers.
 class StubApp:
@@ -26,6 +27,9 @@ func expect(value: bool, message: String) -> void:
 		push_error(message)
 
 func _initialize() -> void:
+	run.call_deferred()
+
+func run() -> void:
 	var view := Ui.build(StubApp.new(), func(): backed += 1)
 	get_root().add_child(view.root)
 	# Loading state first: message, no rows.
@@ -71,5 +75,71 @@ func _initialize() -> void:
 	expect(view.rows.is_empty() and view.status.text == "連線逾時", "A connection error explains why history is hidden")
 	Ui.refresh(view, many, Ui.LOADING)
 	expect(view.rows.is_empty(), "Refreshing hides previous records while loading")
+	view.root.queue_free()
+	if DisplayServer.get_name()!="headless":await check_native_history(many.slice(0,18))
 	print("CHEST_HISTORY_UI_TESTS checks=%d failures=%d" % [checks, failures])
 	quit(int(failures > 0))
+
+func pad(index:JoyButton) -> void:
+	for pressed in [true,false]:
+		var input:=InputEventJoypadButton.new()
+		input.button_index=index
+		input.pressed=pressed
+		root.push_input(input)
+	await process_frame
+	await process_frame
+
+func check_native_history(rows:Array) -> void:
+	var app=load("res://main.tscn").instantiate()
+	root.add_child(app)
+	await process_frame
+	var save:="user://chest-history-pad-%d.json"%OS.get_process_id()
+	if app.session.host(0,"木箱測試",save)!=OK:
+		expect(false,"Local test island opens")
+		return
+	app.session.set_physics_process(false)
+	app.WanganUI.dismiss(app)
+	app.sound.preferred_text_scale=3
+	app._apply_font_scale_tree()
+	var world:World=app.session.world
+	var token:String=app.session.profile.token
+	var person:Dictionary=world.state.players[token]
+	var cell:=Vector2i(floori(person.x)+1,floori(person.y))
+	var key:=World.key(cell)
+	world.state.objects[key]={"type":"chest","owner":token,"items":{},"recent_transfers":rows}
+	app.session._send_snapshot(1)
+	for extent:Vector2i in [Vector2i(1024,640),Vector2i(1280,800)]:
+		root.size=extent
+		app._chest(cell)
+		await process_frame
+		var entry:=app.modal.find_child("ChestOpenHistory",true,false) as Button
+		expect(entry!=null and not entry.disabled,"History is available in the chest")
+		if entry==null or entry.disabled:continue
+		entry.grab_focus()
+		await pad(JOY_BUTTON_A)
+		var back:=app.modal.find_child("ChestHistoryBack",true,false) as Button
+		var scroll:=app.modal.find_child("ChestHistoryRows",true,false) as ScrollContainer
+		expect(back!=null and scroll!=null,"A opens the chest history")
+		if back==null or scroll==null:continue
+		var entries:=scroll.get_child(0).get_children()
+		expect(entries.size()==rows.size(),"Chest history request returns all recorded entries")
+		expect(root.gui_get_focus_owner()==back,"History opens on the back button")
+		for row:Button in entries:
+			await pad(JOY_BUTTON_DPAD_DOWN)
+			expect(root.gui_get_focus_owner()==row,"Down visits each record at %s"%extent)
+			expect(scroll.get_global_rect().grow(1).encloses(row.get_global_rect()),"Selected record is visible at %s"%extent)
+		expect(scroll.scroll_vertical>0,"The history list scrolls with focus")
+		await pad(JOY_BUTTON_DPAD_UP)
+		if entries.size()>1:expect(root.gui_get_focus_owner()==entries[-2],"Up moves to the previous record")
+		for arg in OS.get_cmdline_user_args():
+			if not arg.begins_with("--chest-shots="):continue
+			await RenderingServer.frame_post_draw
+			var path:=arg.trim_prefix("--chest-shots=").path_join("history-pad-%d.png"%extent.x)
+			expect(root.get_texture().get_image().save_png(path)==OK,"Saved "+path)
+		await pad(JOY_BUTTON_B)
+		expect(not is_instance_valid(app.modal),"B leaves the history")
+	app.session.shutdown()
+	app.queue_free()
+	await process_frame
+	for suffix in ["",".bak",".tmp"]:
+		if FileAccess.file_exists(save+suffix):DirAccess.remove_absolute(save+suffix)

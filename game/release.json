@@ -1,6 +1,6 @@
 {
   "version": "0.50-dev",
-  "build": 35,
+  "build": 36,
   "protocol": 53,
   "engine": "4.7.2",
   "tests": [
@@ -391,7 +391,6 @@
     "test_manual_harvest_capacity_session",
     "test_chest_contention_session",
     "test_chest_history",
-    "test_chest_history_ui",
     "test_chest_history_automation",
     "test_private_deposit_session",
     "test_box_capacity",
@@ -785,6 +784,7 @@
     "test_wangan_chime_fair_scene",
     "test_wangan_drift_post_scene",
     "test_wangan_harvest_show_windows",
+    "test_chest_history_ui",
     "test_dadaocheng_street_scene",
     "test_dongshi_harbor_scene",
     "test_xinshe_market_scene",

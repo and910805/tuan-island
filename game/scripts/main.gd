@@ -172,7 +172,7 @@ const TEXT_SCALE_FACTORS:=[0.9,1.0,1.12,1.25]
 const TOOL_ACTIONS:=["hoe","seed","water","harvest","axe","pick","build","remove","fish","plant_tree","till_area","seed_area","harvest_area","move_object"]
 const REMOVE_TOOL_HINT:="拆除 · 家具退材料、樹苗可移回背包、空農田可恢復草地"
 ## Build actions that may add/remove automatic roofs; every other action is forwarded untouched.
-const ROOF_QUOTE_ACTIONS:=["build","remove","build_area","build_edge","remove_edge"]
+const ROOF_QUOTE_ACTIONS:=Session.STRUCTURE_ACTIONS
 const EDGE_BUILD_TYPES:=["wall","door","window"]
 const STRUCTURE_VIEW_PENDING:="遠處的建築資料還在更新，請再試一次"
 const EDGE_SIDE_NAMES:=["北","東","南","西"]
@@ -2051,6 +2051,7 @@ func _offer_return_news(snapshot:Dictionary) -> void:
 
 func _disconnected() -> void:
 	playing=false
+	life_panels.chest_move_pending={}
 	avatar_setup_queued=false
 	gather_hold.clear()
 	return_news_pending=false
@@ -2076,6 +2077,8 @@ func _disconnected() -> void:
 		view.processing_finish_feedback.reset()
 		view.cow_follow.reset()
 		view.tool_feedback.reset() # T017：重連後第一份快照只當基準，不重播舊的工具動作。
+		view.clear_harvest_request()
+		view.clear_construction_request()
 		view.fishing_feedback.reset()
 	WanganUI.dismiss(self)
 	if hud:hud.hide()
@@ -2396,6 +2399,12 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 	if playing:_offer_return_news(snapshot)
 
 func _action_completed(sequence:int,action:String,result:Dictionary) -> void:
+	if action==Session.STRUCTURE_RESULT:
+		if sequence>0:view.clear_construction_request(sequence)
+		return
+	if action in World.CHEST_MOVES:
+		life_panels.complete_chest_move(self,sequence,action,result)
+		return
 	HuazhaiFestivalUI.handle_result(self,sequence,action,result)
 	HuazhaiShadesUI.handle_result(self,sequence,action,result)
 	DragonBankUI.handle_result(self,sequence,action,result)
@@ -2464,6 +2473,9 @@ func _action_completed(sequence:int,action:String,result:Dictionary) -> void:
 		if result.get("ok",false) and result.get("gather_continue",false):
 			gather_hold.pending=0
 		else:gather_hold.clear()
+	if action=="harvest":
+		if not result.get("ok",false):view.clear_harvest_request(sequence)
+		return # The existing harvest notice supplies the owning player's sound.
 	if sound and playing and result.get("ok",false) and not result.get("porter_rock_warning",false):
 		var cue:=SoftAudio.action_cue(action,str(result.get("animal","")),result.get("mill_claimed",false))
 		if action==World.MEADOW.OFFER and result.get("meadow_awake",false):cue=SoftAudio.MEADOW_AWAKE
@@ -3774,6 +3786,8 @@ func _perform_build_action(action:String,at:Vector2i,extra:String="") -> void:
 	if action == "build" and extra == World.INDUSTRY.MILL and mill_build_facing >= 0:
 		extra += ":%d" % mill_build_facing
 	if action not in ROOF_QUOTE_ACTIONS:
+		if action=="harvest" and _remote_action_ready():
+			view.mark_harvest_request(at,session.counter+1)
 		session.perform(action,at,extra)
 		return
 	if not session.structure_view_complete():
@@ -3786,9 +3800,23 @@ func _perform_build_action(action:String,at:Vector2i,extra:String="") -> void:
 	if action in ["build","build_area"] and not building_style.is_empty():
 		extra+="@"+building_style
 	if not _roof_quote_affected(quote):
-		session.perform(action,at,extra)
+		_submit_construction(action,at,extra)
 		return
 	_roof_confirm_menu({"action":action,"at":at,"extra":extra},quote,false)
+
+func _remote_action_ready() -> bool:
+	var peer:MultiplayerPeer=session.multiplayer.multiplayer_peer
+	return session.world==null and not session.own_id.is_empty() and not session.shutting_down and peer!=null and peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED
+
+func _submit_construction(action:String,at:Vector2i,extra:String) -> void:
+	if _remote_action_ready():
+		var end:=at
+		if action=="build_area":
+			var parts:=extra.get_slice("@",0).split("|")
+			if parts.size()==3 and parts[1].is_valid_int() and parts[2].is_valid_int():
+				end=Vector2i(int(parts[1]),int(parts[2]))
+		view.mark_construction_request(at,end,session.counter+1)
+	session.perform(action,at,extra)
 
 func _roof_preview_source() -> Variant:
 	if auto_roof_preview!=null:return auto_roof_preview
@@ -3968,7 +3996,7 @@ func _confirm_roof_quote() -> void:
 		_roof_confirm_menu(request,fresh,true)
 		return
 	_close_modal()
-	session.perform(str(request.action),request.at,str(request.extra))
+	_submit_construction(str(request.action),request.at,str(request.extra))
 
 ## --- Blueprint wiring ---------------------------------------------------------
 

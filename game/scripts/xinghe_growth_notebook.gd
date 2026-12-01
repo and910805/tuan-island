@@ -33,6 +33,7 @@ static func open(app,back:Callable,back_label:String) -> void:
 	label(app,index_contents,"作物索引",19,GREEN)
 	var scroller:=ScrollContainer.new()
 	scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroller.follow_focus=true
 	scroller.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroller.custom_minimum_size.y=252
 	index_contents.add_child(scroller)
@@ -47,6 +48,7 @@ static func open(app,back:Callable,back_label:String) -> void:
 	details.name="XingheGrowthPage"
 	details.add_theme_constant_override("separation",8)
 	sheet.add_child(details)
+	if is_instance_valid(app.modal_feedback):app.modal_feedback.text="Esc 或手把 B 回到島上"
 	if back.is_valid():
 		var button:Button=app.button(back_label,back)
 		button.name="XingheGrowthBack"
@@ -78,14 +80,17 @@ static func sync(app) -> void:
 	if selection not in kinds:selection="" if kinds.is_empty() else str(kinds[0])
 	if not app.modal.has_meta("growth_index") or app.modal.get_meta("growth_index")!=[kinds,current]:
 		app.modal.set_meta("growth_index",[kinds,current])
-		build_index(app,kinds,current)
+		build_index(app,kinds,current,selection)
 	select(app,selection)
 
-static func build_index(app,kinds:Array,current:String) -> void:
+static func build_index(app,kinds:Array,current:String,selection:String) -> void:
 	var index:=app.modal.find_child("XingheGrowthIndex",true,false) as VBoxContainer
+	var focus:=index.get_viewport().gui_get_focus_owner()
+	var previous_focus:=String(focus.name) if is_instance_valid(focus) and index.is_ancestor_of(focus) else ""
 	clear(index)
 	if kinds.is_empty():label(app,index,"尚未收錄",15,MUTED)
 	var group:=ButtonGroup.new()
+	var previous:Button
 	for kind:String in kinds:
 		var button:Button=app.button(str(World.CROPS[kind].name),select.bind(app,kind))
 		button.name="XingheGrowthSpecies_"+kind
@@ -95,6 +100,19 @@ static func build_index(app,kinds:Array,current:String) -> void:
 		if kind==current:button.tooltip_text="正在觀察"
 		button.add_theme_constant_override("icon_max_width",23)
 		index.add_child(button)
+		if previous!=null:
+			previous.focus_neighbor_bottom=previous.get_path_to(button)
+			button.focus_neighbor_top=button.get_path_to(previous)
+		previous=button
+	if not previous_focus.is_empty():
+		var next:=index.get_node_or_null(NodePath(previous_focus)) as Button
+		if next==null:
+			next=index.get_node_or_null(NodePath("XingheGrowthSpecies_"+selection)) as Button
+		if next==null:next=app.modal.find_child("XingheGrowthBack",true,false) as Button
+		if next!=null:
+			next.grab_focus()
+			var scroller:=index.get_parent() as ScrollContainer
+			if index.is_ancestor_of(next):scroller.ensure_control_visible.call_deferred(next)
 
 static func select(app,kind:String) -> void:
 	var snapshot:Dictionary=app.session.snapshot

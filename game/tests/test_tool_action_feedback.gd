@@ -579,7 +579,39 @@ func view_draw_path()->void:
 	host._action(1,seq,"hoe",plot,"")
 	view.update_snapshot(host.snapshot,host.own_id)
 	expect(host.tool_action_view("home").events.size()==events_before and view.tool_action_plan(host.own_id).is_empty(),"rejected hoe does not animate in the view")
+	await harvest_request_marker(host,view,plot,seq+1)
 	view.queue_free()
 	host.world=null
 	host.queue_free()
 	await process_frame
+
+func harvest_request_marker(host,view,plot:Vector2i,sequence:int) -> void:
+	view.mark_harvest_request(plot,sequence)
+	expect(not view.harvest_request_visible(),"Unripe crop does not display a request marker")
+	host.world.state.crops[World.key(plot)].growth=float(World.CROPS.radish.time)
+	host._send_snapshot(1)
+	view.update_snapshot(host.snapshot,host.own_id)
+	var crop:Dictionary=view.data.crops[World.key(plot)].duplicate(true)
+	var bag:Dictionary=view.data.players[host.own_id].inventory.duplicate(true)
+	view.mark_harvest_request(plot,sequence)
+	expect(view.harvest_request_visible(),"Mature crop shows a marker before a server reply")
+	expect(view.data.crops[World.key(plot)]==crop and view.data.players[host.own_id].inventory==bag,"Marker leaves the crop and backpack untouched")
+	expect(view.tool_action_plan(host.own_id).is_empty(),"Marker does not play the confirmed action")
+	view.reduced_motion=true
+	expect(view.harvest_request_visible(),"Reduced motion still shows the stationary marker")
+	view.photograph_mode=true
+	expect(not view.harvest_request_visible(),"Photographs hide the marker")
+	view.photograph_mode=false
+	view.clear_harvest_request(sequence-1)
+	expect(view.harvest_request_visible(),"An unrelated reply leaves the pending marker visible")
+	view.clear_harvest_request(sequence)
+	expect(not view.harvest_request_visible(),"The corresponding rejection clears the marker")
+	view.mark_harvest_request(plot,sequence)
+	view.elapsed+=1.21
+	expect(not view.harvest_request_visible(),"A lost or legacy reply cannot leave a stale marker")
+	view.mark_harvest_request(plot,sequence)
+	await process_frame
+	host.rates[1]=[]
+	host._action(1,sequence,"harvest",plot,"")
+	view.update_snapshot(host.snapshot,host.own_id)
+	expect(not view.harvest_request_visible() and view.tool_action_plan(host.own_id).get("tool")=="harvest","Confirmed harvest replaces the marker with the regular harvest animation")

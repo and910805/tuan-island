@@ -139,6 +139,59 @@ func check_both_sizes(stage:String,pending:bool,filter:bool) -> void:
 	root.size=Vector2i(1024,640)
 	await process_frame
 
+func pad(index:JoyButton) -> void:
+	for pressed in [true,false]:
+		var event:=InputEventJoypadButton.new()
+		event.button_index=index
+		event.pressed=pressed
+		root.push_input(event)
+	for frame in 3:await process_frame
+
+func check_long_index() -> void:
+	# A filled observation book fixture keeps this input test independent of seasonal growth.
+	var original:Dictionary=app.session.snapshot.own_xinghe_growth_log
+	var archive:Dictionary={}
+	var crops:=World.CROPS.keys()
+	crops.sort()
+	for kind:String in crops:archive[kind]=true
+	var first:String=crops.front()
+	var last:String=crops.back()
+	app.sound.preferred_text_scale=3
+	app._apply_font_scale_tree()
+	for extent in [Vector2i(1024,640),Vector2i(1280,800)]:
+		root.size=extent
+		app.controller_navigation=true
+		app.session.snapshot.own_xinghe_growth_log=archive.duplicate()
+		if not await open_notebook():continue
+		var index:=notebook_node("XingheGrowthIndex")
+		var scroller:=index.get_parent() as ScrollContainer
+		expect(root.gui_get_focus_owner()==button("XingheGrowthSpecies_"+first),"Controller starts at the first crop")
+		expect(app.modal_feedback.text.contains("手把 B"),"Notebook shows the controller back shortcut")
+		for kind:String in crops.slice(1):
+			await pad(JOY_BUTTON_DPAD_DOWN)
+			var focused:=button("XingheGrowthSpecies_"+kind)
+			expect(root.gui_get_focus_owner()==focused,"Controller reaches %s at %s"%[kind,extent])
+			expect(focused!=null and inside(focused.get_global_rect(),scroller.get_global_rect()),"Focused crop %s is fully visible at %s"%[kind,extent])
+		await pad(JOY_BUTTON_A)
+		var title:=notebook_node("XingheGrowthSelected") as Label
+		if title==null:
+			expect(false,"A keeps the observation book open")
+			continue
+		expect(title.text==World.CROPS[last].name,"A opens the last crop")
+		expect(scroller.scroll_vertical>0,"Long index scrolls as focus moves")
+		# A new snapshot can update the index while the player is reading.
+		app.session.snapshot.own_xinghe_growth_log.erase(first)
+		Tasks.XingheGrowth.sync(app)
+		for frame in 3:await process_frame
+		var restored:=button("XingheGrowthSpecies_"+last)
+		expect(restored!=null and root.gui_get_focus_owner()==restored,"Index refresh preserves controller focus")
+		expect(restored!=null and inside(restored.get_global_rect(),scroller.get_global_rect()),"Index refresh keeps the focused crop visible")
+		await capture("notebook-controller-%d.png"%extent.x)
+		await pad(JOY_BUTTON_B)
+		expect(not is_instance_valid(app.modal),"B returns to the island")
+		app._close_modal()
+	app.session.snapshot.own_xinghe_growth_log=original
+
 func run() -> void:
 	root.size=Vector2i(1024,640)
 	app=load("res://main.tscn").instantiate()
@@ -237,6 +290,7 @@ func run() -> void:
 		app._close_modal()
 		await process_frame
 	await check_both_sizes("final",false,true)
+	await check_long_index()
 	expect(app.session.shutdown(),"Save and close")
 	var loaded:=World.new()
 	expect(loaded.load_world(path),"Reload the saved island")

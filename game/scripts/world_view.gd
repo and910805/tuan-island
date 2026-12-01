@@ -252,6 +252,8 @@ var fixed_area_camera:=false:
 		fixed_area_camera=value
 		camera_frame=Vector3.ZERO
 var target:=Vector2i.ZERO
+var harvest_request:Dictionary={}
+var construction_request:Dictionary={}
 var photograph_mode:=false
 var chishang_previous_time:=0.0
 var chishang_received_at:=0.0
@@ -557,8 +559,14 @@ func update_snapshot(snapshot:Dictionary,id:String) -> Array:
 				elif animal_id=="cow":livestock_pet_feedback[animal_id]=elapsed
 	farm_feedback.observe(data,snapshot,elapsed,id)
 	var fresh_tools:=tool_feedback.observe(data,snapshot,id,elapsed)
+	if not harvest_request.is_empty() and (id!=player_id or str(snapshot.get("region_id","home"))!=harvest_request.region):
+		clear_harvest_request()
+	if not construction_request.is_empty() and (id!=player_id or str(snapshot.get("region_id","home"))!=construction_request.region):
+		clear_construction_request()
 	for actor in fresh_tools:
 		var action:=tool_feedback.active(actor,elapsed)
+		if actor==id and action.get("tool")=="harvest" and action.get("cell")==harvest_request.get("cell"):
+			clear_harvest_request()
 		if action.get("tool","")=="seed":
 			farm_feedback.mark_sprout(World.key(action.cell),data,snapshot,elapsed)
 	community_feedback.observe(data,snapshot,elapsed)
@@ -3264,6 +3272,8 @@ func _draw() -> void:
 				var foot:Vector2=display_positions.get(id,Vector2(person.x,person.y))
 				draw_tool_target(tool_plan,screen(foot).round())
 	var edge_context:=edge_preview_context()
+	if harvest_request_visible():draw_request_corners(Rect2i(harvest_request.cell,Vector2i.ONE))
+	if construction_request_visible():draw_request_corners(construction_request.cells)
 	if not edge_context.is_empty():draw_edge_preview(edge_context)
 	if show_target and not photograph_mode and edge_context.is_empty():
 		var at:=screen(Vector2(target))
@@ -7049,6 +7059,42 @@ func draw_farm_feedback(operation:Dictionary) -> void:
 
 ## T017: the exact pose/particle plan the draw path uses for one actor this frame
 ## ({} when idle). Adds the facing toward the target and the server event record.
+func mark_harvest_request(cell:Vector2i,sequence:int) -> void:
+	var crop:Dictionary=data.get("crops",{}).get(World.key(cell),{})
+	var kind:Dictionary=World.CROPS.get(crop.get("kind",""),{})
+	if kind.is_empty() or float(crop.get("growth",0))<float(kind.time):return
+	harvest_request={"cell":cell,"region":region_id(),"sequence":sequence,"until":elapsed+1.2}
+	queue_redraw()
+
+func clear_harvest_request(sequence:=0) -> void:
+	if harvest_request.is_empty() or (sequence!=0 and harvest_request.sequence!=sequence):return
+	harvest_request.clear()
+	queue_redraw()
+
+func harvest_request_visible() -> bool:
+	return not photograph_mode and not harvest_request.is_empty() and elapsed<harvest_request.until
+
+func mark_construction_request(first:Vector2i,last:Vector2i,sequence:int) -> void:
+	var start:=Vector2i(mini(first.x,last.x),mini(first.y,last.y))
+	var cells:=Rect2i(start,(last-first).abs()+Vector2i.ONE)
+	construction_request={"cells":cells,"region":region_id(),"sequence":sequence,"until":elapsed+1.2}
+	queue_redraw()
+
+func clear_construction_request(sequence:=0) -> void:
+	if construction_request.is_empty() or (sequence!=0 and construction_request.sequence!=sequence):return
+	construction_request.clear()
+	queue_redraw()
+
+func construction_request_visible() -> bool:
+	return not photograph_mode and not construction_request.is_empty() and elapsed<construction_request.until
+
+func draw_request_corners(cells:Rect2i) -> void:
+	var at:=screen(Vector2(cells.position)).round()
+	var far:=Vector2(cells.size)*32.0-Vector2(8,8)
+	for offset in [Vector2(5,5),Vector2(far.x,5),Vector2(5,far.y),far]:
+		draw_rect(Rect2(at+offset,Vector2(3,3)),Color("432f29"))
+		draw_rect(Rect2(at+offset,Vector2(2,2)),Color("ffe49c"))
+
 func tool_action_plan(id:String) -> Dictionary:
 	var record:=tool_feedback.active(id,elapsed)
 	if record.is_empty():return {}
