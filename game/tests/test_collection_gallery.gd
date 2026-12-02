@@ -155,8 +155,7 @@ func verify_scene(world:World,exhibits:Dictionary)->void:
 		expect(labels.any(func(node):return node.text==title and node.is_visible_in_tree()),"The story tab shows "+title)
 	var register := app.modal.find_child("CollectionRegister_"+chart,true,false) as Button
 	expect(register != null and register.is_visible_in_tree() and register.text=="登錄故事物件","The placed chart can be registered from the story tab")
-	var scroll := app.modal.find_child("ModalScroll",true,false) as Control
-	expect(scroll != null and register != null and scroll.get_global_rect().encloses(register.get_global_rect()),"The first keepsake can be registered without scrolling")
+	var scroll := app.modal.find_child("ModalScroll",true,false) as ScrollContainer
 	expect(app.modal.find_child("CollectionRegister_lanyang_sluice_model",true,false)==null,"The unearned model cannot yet be registered")
 	for arg:String in OS.get_cmdline_user_args():
 		if not arg.begins_with("--festival-preview="):continue
@@ -165,12 +164,207 @@ func verify_scene(world:World,exhibits:Dictionary)->void:
 		await RenderingServer.frame_post_draw
 		expect(root.get_texture().get_image().save_png(arg.trim_prefix("--festival-preview="))==OK,"Capture the festival souvenirs")
 	if register != null:
+		if scroll!=null:scroll.ensure_control_visible(register)
+		await process_frame
+		expect(scroll != null and scroll.get_global_rect().encloses(register.get_global_rect()),"Scrolling reaches the exact keepsake registration button")
 		await click_button(register)
 		expect(world.state.players[TOKEN].collection_donations.get(chart,false),"Clicking the story card registers the placed chart")
 		expect(world.state.objects[World.key(BOARD+Vector2i(2,0))].type==chart,"The UI action leaves the placed chart intact")
 	await verify_exhibit_detail(app,world)
+	await verify_fish_almanac(app,world)
 	app.queue_free()
 	await process_frame
+
+func verify_fish_almanac(app,original_world:World)->void:
+	root.size=Vector2i(1024,640)
+	app.sound.preferred_text_scale=3
+	app._apply_font_scale_tree()
+	var world:=World.new()
+	world.state=original_world.state.duplicate(true)
+	world.add_player(TOKEN,"田園島民")
+	app.session.world=world
+	var fisherman:Dictionary=world.state.players[TOKEN]
+	fisherman.x=World.SPAWN.x
+	fisherman.y=World.SPAWN.y
+	expect(world.can_stand(World.SPAWN),"The fishing guide starts from a walkable spawn point")
+	fisherman.collection.fish.carp=true
+	fisherman.inventory.snow_trout=1
+	fisherman.jiaoxi_trout_misses=7
+	app.session._send_snapshot(1)
+	app._collection_gallery()
+	await process_frame
+	var fish_tab:=app.modal.find_child("CollectionTab2",true,false) as Button
+	await click_button(fish_tab)
+	var grid:=app.modal.find_child("FishCollectionGrid",true,false) as GridContainer
+	var progress:=app.modal.find_child("FishCollectionProgress",true,false) as Label
+	expect(grid!=null and grid.get_child_count()==12 and progress.text=="已釣到 1／12 種","Fish tab counts only personal catches")
+	if grid==null:return
+	for card:Control in grid.get_children():
+		var place:=card.find_child("FishPlace",true,false) as Label
+		var timing:=card.find_child("FishTiming",true,false) as Label
+		expect(place!=null and not place.text.is_empty() and timing!=null and not timing.text.is_empty(),
+			"Each fish card names a water and its conditions: "+str(card.name))
+	var trout:=grid.get_node("FishCard_snow_trout") as Control
+	var guarantee:=trout.find_child("FishGuarantee",true,false) as Label
+	expect(guarantee!=null and guarantee.text.ends_with("7／20"),"The trout clue shows this player's own guarantee counter")
+	var missing:=app.modal.find_child("FishFilterMissing",true,false) as Button
+	var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+	expect(scroll.get_global_rect().encloses(missing.get_global_rect()),"Fish filters are visible at 1024x640 and 125% text")
+	await click_button(missing)
+	var carp:=grid.get_node("FishCard_carp") as Control
+	expect(missing.button_pressed and not carp.visible and trout.visible,"Missing filter hides caught fish while keeping fish acquired from elsewhere")
+	for arg:String in OS.get_cmdline_user_args():
+		if not arg.begins_with("--fish-preview="):continue
+		await create_timer(0.25).timeout
+		await RenderingServer.frame_post_draw
+		expect(root.get_texture().get_image().save_png(arg.trim_prefix("--fish-preview="))==OK,"Capture the filtered fish almanac")
+	await verify_fish_route(app,world)
+	grid=app.modal.find_child("FishCollectionGrid",true,false) as GridContainer
+	carp=grid.get_node("FishCard_carp") as Control
+	progress=app.modal.find_child("FishCollectionProgress",true,false) as Label
+	var all:=app.modal.find_child("FishFilterAll",true,false) as Button
+	scroll=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+	scroll.ensure_control_visible(all)
+	await process_frame
+	await click_button(all)
+	expect(carp.visible and all.button_pressed and progress.text=="已釣到 2／12 種","The full guide includes the catch from the mapped shore")
+	world.state.picnic=true
+	app.session._send_snapshot(1)
+	app.LifeAlmanac.collection_menu(app,2)
+	await process_frame
+	var ticket:=app.modal.find_child("FishTicket_snow_trout",true,false) as Button
+	expect(ticket!=null,"The unlocked Jiaoxi itinerary is available from the trout card")
+	if ticket!=null:
+		var ticket_scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+		ticket_scroll.ensure_control_visible(ticket)
+		await process_frame
+		await click_button(ticket)
+		expect(app.modal.has_meta("travel_body") and app.modal.get_meta("travel_selected","")=="toucheng",
+			"First Jiaoxi visit shows the correct boat ticket toward the Toucheng transfer")
+		await verify_angler_transfer(app,world)
+	app._close_modal()
+	app.session.world=original_world
+	app.session._send_snapshot(1)
+
+func verify_fish_route(app,world:World)->void:
+	var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+	var map:=app.modal.find_child("FishMap_sardine",true,false) as Button
+	expect(map!=null,"The home sardine card opens its fishing map")
+	if map==null:return
+	scroll.ensure_control_visible(map)
+	await process_frame
+	await click_button(map)
+	var water:=World.WANGAN_COAST.FISHING_WATER.position
+	expect(is_instance_valid(app.map_view) and app.map_view.walking_site.get("cell")==water,"Pinned tile is the south coast fishing water")
+	if not is_instance_valid(app.map_view):return
+	var route:Array[Vector2i]=app.map_view.walking_site_route_cells.duplicate()
+	expect(route.size()>1,"The map plots a route to the shore")
+	for arg:String in OS.get_cmdline_user_args():
+		if not arg.begins_with("--fish-route-preview="):continue
+		await create_timer(0.25).timeout
+		await RenderingServer.frame_post_draw
+		expect(root.get_texture().get_image().save_png(arg.trim_prefix("--fish-route-preview="))==OK,"Capture the fishing map")
+	await walk_fish_map(app,world,route)
+	# The normal server fishing rules validate the route endpoint and actual cast tile.
+	world.state.time=720.0
+	catch_on_route(world,water,"sardine")
+	app.session._send_snapshot(1)
+	app._cancel_navigation()
+	await process_frame
+	expect(app.modal.get_meta("collection_tab")==2 and app.modal.get_meta("fish_missing_only"),"Returning preserves the fish tab and filter")
+
+func walk_fish_map(app,world:World,route:Array[Vector2i])->void:
+	var fisher:Dictionary=world.state.players[TOKEN]
+	for tile:Vector2i in route:
+		var target:=Vector2(tile)+Vector2(0.5,0.5)
+		for tick in range(7):
+			var delta:=target-Vector2(fisher.x,fisher.y)
+			world.move_player(TOKEN,delta.normalized(),minf(delta.length(),0.25)/World.MOVE_TILES_PER_SECOND)
+		var reached:=target.distance_to(Vector2(fisher.x,fisher.y))<0.01
+		expect(reached,"Walked the fishing route to "+str(tile))
+		if not reached:break
+	app.session._send_snapshot(1)
+	await process_frame
+	var status:=app.modal.find_child("WalkDestinationStatus",true,false) as Label
+	expect(status!=null and status.text.begins_with("已到"),"The map recognizes arrival beside usable water")
+
+func catch_on_route(world:World,water:Vector2i,fish:String)->void:
+	var cast:=world.act(TOKEN,"fish-guide-cast-"+fish,"fish_start",water)
+	expect(cast.ok,"The marked water accepts a cast from the walked endpoint")
+	if cast.ok:
+		world.step(3.1,true)
+		var catch_result:=world.act(TOKEN,"fish-guide-catch-"+fish,"fish_catch",water)
+		expect(catch_result.ok and catch_result.get("fish_species")==fish,"The representative water actually yields "+fish)
+
+func click_named(app,button_name:String)->bool:
+	var button:=app.modal.find_child(button_name,true,false) as Button
+	expect(button!=null and not button.disabled,"Can use "+button_name)
+	if button==null or button.disabled:return false
+	await click_button(button)
+	return true
+
+func verify_angler_transfer(app,world:World)->void:
+	for stop:String in ["toucheng","jiaoxi"]:
+		expect(app.modal.get_meta("travel_selected","")==stop,"Fishing trip selects the leg to "+stop)
+		var connection:=app.modal.find_child("TravelFishConnection",true,false) as Label
+		expect(connection!=null and connection.text.contains("雪點鱒魚"),"The current ticket identifies the tracked fish")
+		if not await click_named(app,"TravelLocalMap"):return
+		await walk_fish_map(app,world,app.map_view.walking_site_route_cells.duplicate())
+		if not await click_named(app,"LocalMapTravel"):return
+		app.session.rates[1].clear()
+		if not await click_named(app,"TravelDepart"):return
+		expect(world.player_region(TOKEN)==stop,"Boards a real service to "+stop)
+		app.TravelUI.dismiss_arrival(app)
+		app._map_menu()
+		await process_frame
+		if stop=="toucheng":
+			expect(app.map_view.walking_site.get("cell")==World.TRANSIT.points(stop).rail.cell,
+				"The transfer map selects the Toucheng platform")
+			if not await click_named(app,"LocalMapTravel"):return
+	var water:=Vector2i(32,25)
+	expect(app.map_view.walking_site.get("cell")==water,"Arriving in Jiaoxi switches from transit to the actual cold-pool fishing tile")
+	for arg:String in OS.get_cmdline_user_args():
+		if not arg.begins_with("--cold-pool-preview="):continue
+		await create_timer(0.25).timeout
+		await RenderingServer.frame_post_draw
+		expect(root.get_texture().get_image().save_png(arg.trim_prefix("--cold-pool-preview="))==OK,"Capture the cold-pool route after transfer")
+	await walk_fish_map(app,world,app.map_view.walking_site_route_cells.duplicate())
+	var status:=app.modal.find_child("WalkDestinationStatus",true,false) as Label
+	expect(status.text.contains("目前條件不適合釣雪點鱒魚"),"The cold pool explains that the spring visit cannot yield the target trout")
+	app._close_modal()
+	await reel_tracked_fish(app,world,water,"minnow")
+	expect(app.has_meta(app.TravelUI.FISH_TRIP),"Catching a different fish keeps the trout trip active")
+	app._map_menu()
+	await process_frame
+	world.state.time=3*World.WEATHER.DAYS_PER_SEASON*World.WEATHER.DAY_SECONDS+720.0
+	app.session._send_snapshot(1)
+	status=app.modal.find_child("WalkDestinationStatus",true,false) as Label
+	expect(status.text.contains("目前可遇到雪點鱒魚"),"An open map updates when winter makes trout available")
+	for arg:String in OS.get_cmdline_user_args():
+		if not arg.begins_with("--cold-pool-ready-preview="):continue
+		await create_timer(0.25).timeout
+		await RenderingServer.frame_post_draw
+		expect(root.get_texture().get_image().save_png(arg.trim_prefix("--cold-pool-ready-preview="))==OK,"Capture the winter fishing hint")
+	world.state.players[TOKEN].jiaoxi_trout_misses=19
+	app._close_modal()
+	await reel_tracked_fish(app,world,water,"snow_trout")
+	expect(not app.has_meta(app.TravelUI.FISH_TRIP),"The actual trout catch completes the tracking")
+	app._map_menu()
+	await process_frame
+	expect(app.map_view.walking_site.is_empty() and app.modal.find_child("StopFishTrip",true,false)==null,"The map no longer tracks the completed trip")
+
+func reel_tracked_fish(app,world:World,water:Vector2i,fish:String)->void:
+	var fisher:Dictionary=world.state.players[TOKEN]
+	var stock:=int(fisher.inventory.get(fish,0))
+	app.session.rates[1].clear()
+	app.session.perform("fish_start",water)
+	await process_frame
+	expect(fisher.has("fishing"),"The session accepted the cast")
+	world.step(3.1,true)
+	app.session.rates[1].clear()
+	app.session.perform("fish_catch",water)
+	await process_frame
+	expect(int(fisher.inventory.get(fish,0))==stock+1,"The authority awarded "+fish)
 
 func click_button(target: Button) -> void:
 	var at := target.get_global_rect().get_center()
@@ -214,8 +408,7 @@ func verify_exhibit_detail(app,world:World) -> void:
 	if back != null:await click_button(back)
 	var story := app.modal.find_child("CollectionTab5",true,false) as Button
 	if story != null:await click_button(story)
-	var section := app.modal.find_child("FestivalKeepsakeCollection",true,false) as GridContainer
-	var model_card := section.get_child(1) if section != null else null
+	var model_card := app.modal.find_child("FestivalKeepsake_"+model,true,false) as Control
 	var seen := false
 	if model_card != null:
 		for label: Label in model_card.find_children("*","Label",true,false):

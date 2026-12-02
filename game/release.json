@@ -1,6 +1,6 @@
 {
   "version": "0.50-dev",
-  "build": 43,
+  "build": 44,
   "protocol": 53,
   "engine": "4.7.2",
   "tests": [
@@ -386,10 +386,12 @@
     "test_farm_snapshot_batch",
     "test_tool_action_feedback",
     "test_tool_action_session",
+    "test_return_digest_session",
     "test_harvester",
     "test_crop_quality",
     "test_manual_harvest_capacity",
     "test_manual_harvest_capacity_session",
+    "test_interaction_latency",
     "test_chest_contention_session",
     "test_chest_history",
     "test_chest_history_automation",
@@ -425,6 +427,7 @@
     "test_shared_resource_race_session",
     "test_woodland_stock",
     "test_save_schema",
+    "test_backup_restore_drill",
     "test_ui",
     "test_village",
     "test_resident_story_catalog",

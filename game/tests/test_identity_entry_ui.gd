@@ -31,6 +31,37 @@ func has_button_text(node:Node,wanted:String) -> bool:
 		if has_button_text(child,wanted):return true
 	return false
 
+func check_legacy_room_reply(app:Main) -> void:
+	var address:=OS.get_environment("TUAN_QA_LEGACY_ROOM_ADDRESS")
+	if address.is_empty():
+		app.room_join_pending=true
+		app.session.receive_notice("版本或房間密碼不正確，無法加入。",false)
+	else:
+		app.address_input.text=address
+		app.key_input.text="local-tuan-compat-demo"
+		app._join()
+		var deadline:=Time.get_ticks_msec()+8000
+		while app.room_join_pending and Time.get_ticks_msec()<deadline:await process_frame
+	await process_frame
+	var prompt:Control=app.room_update_dialog
+	check(is_instance_valid(prompt) and prompt.visible,"A legacy server's combined rejection opens version and password guidance")
+	check(not app.playing and not app.room_join_pending,"The legacy room rejection leaves the game at the join form")
+	if not is_instance_valid(prompt):return
+	var detail:=prompt.find_child("UpdateRequiredDetail",true,false) as Label
+	check(detail!=null and detail.text.contains("核對版本") and detail.text.contains("版本相同"),"Legacy advice checks version before the password")
+	check(prompt.find_child("UpdateRequiredProtocol",true,false)==null,"An ambiguous reply does not invent a remote version")
+	check(has_button_text(prompt,"查看公開下載頁"),"The legacy room prompt offers the public download page")
+	check(app.session.multiplayer.multiplayer_peer is OfflineMultiplayerPeer,"Rejected connection closes before retry")
+	var screenshot:=OS.get_environment("TUAN_QA_LEGACY_ROOM_CAPTURE")
+	if DisplayServer.get_name()!="headless" and not screenshot.is_empty():
+		await process_frame
+		var panel:=prompt.find_child("UpdateRequiredPanel",true,false) as Control
+		check(root.get_visible_rect().encloses(panel.get_global_rect()),"Legacy room guidance fits the viewport")
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(screenshot)==OK,"Capture the legacy room guidance")
+	prompt.queue_free()
+	await process_frame
+
 func network_branch(branch_name:String) -> Node:
 	var branch:=Node.new()
 	branch.name=branch_name
@@ -241,6 +272,7 @@ func run() -> void:
 		root.push_input(cancel)
 	await process_frame
 	check(not is_instance_valid(app.room_update_dialog) and app.menu.visible,"Dismiss returns to the title")
+	await check_legacy_room_reply(app)
 	listed.status="offline"
 	check(entry.world_state(listed)=="世界離線","Offline world disabled")
 	listed.status="online"

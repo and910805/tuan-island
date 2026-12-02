@@ -316,38 +316,61 @@ static func has_return_news(snapshot:Dictionary) -> bool:
 		or bool(snapshot.get("ferry_story_recap",{}).get("has_news",false)) \
 		or int(snapshot.get("own_crop_summary",{}).get("ready",0))>0
 
-static func return_news(app,snapshot:Dictionary) -> void:
-	var body:VBoxContainer=app._open_modal("歡迎回島")
+static func return_news(app,snapshot:Dictionary,return_to:Callable=Callable()) -> void:
+	app.return_news_pending=false
+	var body:VBoxContainer=app._open_modal("回島摘要" if return_to.is_valid() else "歡迎回島")
 	app.modal.set_meta("life_modal_layout","return_news")
-	var news:Dictionary=snapshot.island_news
+	var back:=func():return_news(app,app.session.snapshot,return_to)
+	var paper:=card(body)
+	var projects:=line(app,paper,"",16)
+	var notes:=line(app,paper,"",16)
+	var crops:=line(app,paper,"",16)
+	var story:=line(app,paper,"",16)
+	projects.name="ReturnNewsProjects"
+	notes.name="ReturnNewsNotes"
+	crops.name="ReturnNewsCrops"
+	story.name="ReturnNewsStory"
+	var links:=HFlowContainer.new()
+	links.add_theme_constant_override("h_separation",10)
+	links.add_theme_constant_override("v_separation",6)
+	body.add_child(links)
+	if return_to.is_valid():links.add_child(app.button("返回島嶼近況",return_to))
+	else:links.add_child(app.button("島嶼近況",island_news.bind(app,back)))
+	var read_notes:Button=app.button("讀留言",island_notes.bind(app,back,"返回回島近況"))
+	var memories:Button=app.button("重看故事",resident_memories.bind(app,back,"返回回島近況"))
+	var festival:Button=app.button("重看風鈴節開幕",app.LifeAlmanac.festival_story.bind(app,true,0,back,"返回回島近況"))
+	for button:Button in [read_notes,memories,festival]:links.add_child(button)
+	app.modal.set_meta("live_return_news",{"projects":projects,"notes":notes,"crops":crops,"story":story,
+		"read_notes":read_notes,"memories":memories,"festival":festival})
+	body.minimum_size_changed.connect(app._layout_preview.call_deferred)
+	refresh_return_news(app,snapshot)
+	app._layout_preview.call_deferred()
+
+static func refresh_return_news(app,snapshot:Dictionary) -> void:
+	if not is_instance_valid(app.modal) or not app.modal.has_meta("live_return_news"):return
+	var rows:Dictionary=app.modal.get_meta("live_return_news")
+	var news:Dictionary=snapshot.get("island_news",{})
 	var unread:=unread_projects(news)
 	var projects:=PackedStringArray()
 	var names:=World.ISLAND_NOTES.news_project_names()
 	for index in names.size():
 		if (unread & (1<<index))!=0:projects.append(names[index])
-	var paper:=card(body)
+	rows.projects.visible=not projects.is_empty()
 	if not projects.is_empty():
 		var project_summary:="、".join(projects.slice(0,3))
 		if projects.size()>3:project_summary+="等 %d 項"%projects.size()
-		line(app,paper,"工程完成 · "+project_summary,16)
+		rows.projects.text="工程完成 · "+project_summary
 	var notes:=int(news.get("notes_unread",0))
-	if notes>0:line(app,paper,"留言板 · %d 則未讀"%notes,16)
+	rows.notes.visible=notes>0
+	rows.notes.text="留言板 · %d 則未讀"%notes
+	rows.read_notes.visible=notes>0
 	var crops:Dictionary=snapshot.get("own_crop_summary",{})
-	line(app,paper,"我的農田 · %d 格可收成，%d 格生長中"%[crops.get("ready",0),crops.get("growing",0)],16)
+	rows.crops.text="我的農田 · %d 格可收成，%d 格生長中"%[crops.get("ready",0),crops.get("growing",0)]
 	var recap:Dictionary=snapshot.get("ferry_story_recap",{})
-	if recap.get("has_news",false):line(app,paper,str(recap.get("headline","渡口有新消息")),16)
-	var links:=HFlowContainer.new()
-	links.add_theme_constant_override("h_separation",10)
-	links.add_theme_constant_override("v_separation",6)
-	body.add_child(links)
-	links.add_child(app.button("島嶼近況",island_news.bind(app)))
-	if notes>0:links.add_child(app.button("讀留言",island_notes.bind(app)))
-	var memories:Array=snapshot.get("resident_memories",[])
-	if not memories.is_empty():
-		links.add_child(app.button("重看故事",resident_memories.bind(app)))
-	if snapshot.get("festival_story",{}).get("opened",false):
-		links.add_child(app.button("重看風鈴節開幕",app.LifeAlmanac.festival_story.bind(app,true,0,func():return_news(app,app.session.snapshot),"返回回島近況")))
-	app._layout_preview.call_deferred()
+	rows.story.visible=recap.get("has_news",false)
+	rows.story.text=str(recap.get("headline","渡口有新消息"))
+	rows.memories.visible=not snapshot.get("resident_memories",[]).is_empty()
+	rows.festival.visible=snapshot.get("festival_story",{}).get("opened",false)
 
 static func story_route(app) -> void:
 	var body:VBoxContainer=app._open_modal("五章故事")
@@ -424,9 +447,16 @@ static func refresh_story_route(app) -> void:
 	ui.festival.disabled=not s.get("picnic",false) and not opened
 	ui.festival.text="重看風鈴節" if opened else "籌備風鈴節"
 
-static func island_news(app) -> void:
+static func island_news(app,return_to:Callable=Callable()) -> void:
 	var body:VBoxContainer=app._open_modal("島嶼近況")
 	app.modal.set_meta("life_modal_layout","community_board")
+	var reopen:=island_news.bind(app,return_to)
+	if return_to.is_valid():body.add_child(app.button("返回回島近況",return_to))
+	else:
+		var digest:Button=app.button("回島摘要",func():return_news(app,app.session.snapshot,reopen))
+		digest.name="OpenReturnDigest"
+		digest.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		body.add_child(digest)
 	var snapshot:Dictionary=app.session.snapshot
 	var travel:=card(body)
 	line(app,travel,"渡口近況",20)
@@ -441,7 +471,7 @@ static func island_news(app) -> void:
 	travel.add_child(ferry_read)
 	var jibei_notice:=line(app,travel,"",15)
 	jibei_notice.name="JibeiFestivalNotice"
-	travel.add_child(app.button("查看群島來信",dock_project.bind(app,true)))
+	travel.add_child(app.button("查看群島來信",dock_project.bind(app,true,reopen)))
 	body.add_child(app.button("查看五章故事",story_route.bind(app)))
 	build_news_projects(app,body)
 	var crops:=card(body)
@@ -455,9 +485,9 @@ static func island_news(app) -> void:
 		refresh_market_news(app)
 	var stories:=card(body)
 	line(app,stories,"可重看的故事",20)
-	var replay:Button=app.button("居民回憶",resident_memories.bind(app))
+	var replay:Button=app.button("居民回憶",resident_memories.bind(app,reopen,"返回島嶼近況"))
 	stories.add_child(replay)
-	var festival_replay:Button=app.button("重看風鈴節開幕",app.LifeAlmanac.festival_story.bind(app,true,0,island_news.bind(app)))
+	var festival_replay:Button=app.button("重看風鈴節開幕",app.LifeAlmanac.festival_story.bind(app,true,0,reopen))
 	festival_replay.name="NewsFestivalReplay"
 	stories.add_child(festival_replay)
 	# 第 40 章：風鈴節開幕後，一行地方記憶展近況（按下開展覽頁；開著時依快照就地更新）。
@@ -466,9 +496,9 @@ static func island_news(app) -> void:
 		var exhibit:Button=app.button(exhibit_line,func():preload("res://scripts/memory_exhibit_ui.gd").open(app))
 		exhibit.name="MemoryExhibitNews"
 		stories.add_child(exhibit)
-	var notes:Button=app.button("島民留言",island_notes.bind(app))
+	var notes:Button=app.button("島民留言",island_notes.bind(app,reopen,"返回島嶼近況"))
 	body.add_child(notes)
-	body.add_child(app.button("返回島民手帳",journal.bind(app)))
+	if not return_to.is_valid():body.add_child(app.button("返回島民手帳",journal.bind(app)))
 	app.modal.set_meta("live_island_news",{"ferry":travel.get_parent(),"entries":latest,"next":next,"read":ferry_read,
 		"farm":farm,"memories":replay,"festival":festival_replay,"notes":notes,"jibei_notice":jibei_notice})
 	refresh_island_news(app)
@@ -588,13 +618,13 @@ static func refresh_market_news(app) -> void:
 		line(app,rows,str(lines[index]),16 if index<3 else 15)
 		rows.get_child(rows.get_child_count()-1).name="MarketNewsLine%d"%index
 
-static func island_notes(app,back:Callable=Callable()) -> void:
+static func island_notes(app,back:Callable=Callable(),back_caption:="返回回憶信") -> void:
 	var body:VBoxContainer=app._open_modal("島民留言")
 	app.modal.set_meta("life_modal_layout","community_board")
-	var return_button:Button=app.button("返回回憶信" if back.is_valid() else "返回島嶼近況",back if back.is_valid() else island_news.bind(app))
+	var return_button:Button=app.button(back_caption if back.is_valid() else "返回島嶼近況",back if back.is_valid() else island_news.bind(app))
 	return_button.name="IslandNotesBack"
 	body.add_child(return_button)
-	if back.is_valid():line(app,body,"你貼出的留言會出現在同一座島的留言板。",15)
+	if back.is_valid() and back_caption=="返回回憶信":line(app,body,"你貼出的留言會出現在同一座島的留言板。",15)
 	var field:=LineEdit.new()
 	field.name="IslandNoteDraft"
 	field.max_length=World.ISLAND_NOTES.LENGTH
@@ -652,6 +682,7 @@ static func refresh_island_notes(app) -> void:
 	refresh_market_news(app)
 	refresh_news_projects(app)
 	refresh_island_news(app)
+	refresh_return_news(app,app.session.snapshot)
 	refresh_story_route(app)
 	refresh_mill_project(app)
 	refresh_luoluo_cap(app)
@@ -796,11 +827,11 @@ static func bookcase_story(app,id:String,index:int,back:Callable) -> void:
 	journal_story(app,paper,id,index,person)
 	app._layout_preview.call_deferred()
 
-static func resident_memories(app,return_to:Callable=Callable()) -> void:
+static func resident_memories(app,return_to:Callable=Callable(),back_caption:="返回書櫃") -> void:
 	var body:VBoxContainer=app._open_modal("居民回憶")
 	app.modal.set_meta("life_modal_layout","community_board")
 	var unlocked:Array=app.session.snapshot.get("resident_memories",[])
-	if return_to.is_valid():bookcase_back(app,body,"返回書櫃",return_to)
+	if return_to.is_valid():bookcase_back(app,body,back_caption,return_to)
 	else:body.add_child(app.button("返回島民手帳",journal.bind(app)))
 	if app.session.snapshot.get("festival_story",{}).get("opened",false):
 		var finale:Button=app.button("重看風鈴節開幕",app._festival_memory)
@@ -1477,7 +1508,7 @@ static func dock_project_status(snapshot:Dictionary) -> Array:
 	return [snapshot.get("dock_stage",0),snapshot.get("dock_project_started",false),snapshot.get("can_start_large_projects"),
 		World.CHAPTER_ONE.phase(snapshot)=="complete" and snapshot.get("flower_nursery",{}).get("garden",{}).get("complete",false)]
 
-static func dock_project(app,from_news:=false) -> void:
+static func dock_project(app,from_news:=false,return_to_news:Callable=Callable()) -> void:
 	var body:VBoxContainer=app._open_modal("第四章・群島的來信")
 	app.modal.set_meta("life_modal_layout","community_board")
 	var snapshot:Dictionary=app.session.snapshot
@@ -1516,7 +1547,7 @@ static func dock_project(app,from_news:=false) -> void:
 			app.session.perform("dock_repair",BOARD_CELL,str(stage));app._close_modal())
 		submit.disabled=not ready or waiting
 		body.add_child(submit)
-	if from_news:body.add_child(app.button("返回島嶼近況",island_news.bind(app)))
+	if from_news:body.add_child(app.button("返回島嶼近況",return_to_news if return_to_news.is_valid() else island_news.bind(app)))
 	else:body.add_child(app.button("返回公共工程",app._board))
 
 static func add_fund_controls(app,col:VBoxContainer,snapshot:Dictionary)->void:

@@ -73,7 +73,7 @@ docker run -d --name tuan-island --restart unless-stopped \
   tuan-island:0.50-dev
 ```
 
-Linux 世界伺服器（`--server`）收到 SIGTERM 或 SIGINT 時，會在主迴圈做最後保存、關閉連線並釋放寫入鎖，然後結束：保存成功時記錄 `SERVER_STOP signal=15 saved=true` 並以 0 結束。最多重試 3 次（間隔 1 秒），仍失敗時記錄 `saved=false` 並以 2 結束，原有的世界主檔保持不變。若有待重播的入島日誌，依設計不寫入世界，而是記錄 `saved=skipped_recovery_pending` 並保留日誌。容器內 Godot 以 PID 1 執行，安裝處理函式後即可收到訊號，不需要 tini。本機已用 WSL 的一般程序和 `unshare --pid` PID 1 搭配實際 entrypoint 驗證；真實 `docker stop` 以及騰訊雲、Zeabur 尚未驗證。保存採暫存檔再改名，未 fsync，無法保證斷電後不遺失。舊版 `libisland_world_lock.so` 或 Windows 伺服器會記錄 `SERVER_STOP_WATCH unavailable`，維持原本的停止行為。
+Linux 世界伺服器（`--server`）收到 SIGTERM 或 SIGINT 時，會在主迴圈做最後保存、關閉連線並釋放寫入鎖。保存成功時記錄 `SERVER_STOP signal=15 saved=true` 並以 0 結束。最多重試 3 次（間隔 1 秒），仍失敗時記錄 `saved=false` 並以 2 結束，原有的世界主檔保持不變。若有待重播的入島日誌，記錄 `saved=skipped_recovery_pending` 並保留日誌。容器內 Godot 以 PID 1 執行，安裝處理函式後即可收到訊號。本機已用 r43 隨包映像驗證 `docker stop`、備份還原及重連。騰訊雲與 Zeabur 的正式停服仍待驗證。保存採暫存檔再改名，未 fsync，無法保證斷電後的資料完整。舊版 `libisland_world_lock.so` 或 Windows 伺服器會記錄 `SERVER_STOP_WATCH unavailable`，維持原本的停止行為。[r43 容器演練](../../docs/service-operations-plan.md#事故處理與服務分工)
 
 搬遷前停寫並一致備份世界主檔、備份檔、名冊和身分 SQLite。恢復時保留角色映射、邀請世代與目錄版本。不可只還原舊名冊而保留較新的目錄資料庫，否則版本倒退會被拒絕。啟動後核對舊角色資產、成員權限、目錄狀態及撤銷結果，再切換玩家入口。
 

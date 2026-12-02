@@ -1766,7 +1766,16 @@ func _layout_preview() -> void:
 				modal.size=Vector2(minf(610,bounds.x-48),minf(journal_height,minf(570,bounds.y-64)))
 				modal.position=((bounds-modal.size)/2).floor()
 			"return_news", "night_rest":
-				modal.size=Vector2(minf(530,bounds.x-48),minf(350,bounds.y-64))
+				var width:=minf(530,bounds.x-48)
+				var height:=350.0
+				if modal.has_meta("live_return_news"):
+					modal.size.x=width
+					var scroll:=modal.find_child("ModalScroll",true,false) as Control
+					var content:=modal.find_child("ModalContent",true,false) as Control
+					if scroll!=null and content!=null:
+						var chrome:=modal.get_combined_minimum_size().y-scroll.get_combined_minimum_size().y
+						height=maxf(228.0,chrome+content.get_combined_minimum_size().y+12.0)
+				modal.size=Vector2(width,minf(height,bounds.y-64))
 				modal.position=((bounds-modal.size)/2).floor()
 			"orders_board":
 				# T055 cards add a status line and accept/cancel next to delivery.
@@ -1809,8 +1818,8 @@ func _layout_preview() -> void:
 				modal.size=Vector2(minf(900,bounds.x-48),minf(580,bounds.y-64))
 				modal.position=(bounds-modal.size)/2
 			"collection_almanac":
-				var story_tab: bool = modal.get_meta("collection_tab",-1)==LifeAlmanac.STORY_TAB
-				modal.size=Vector2(minf(860,bounds.x-48),minf(544 if story_tab else 470,bounds.y-64))
+				var tall_tab:bool=modal.get_meta("collection_tab",-1) in [LifeAlmanac.FISH_TAB,LifeAlmanac.STORY_TAB]
+				modal.size=Vector2(minf(860,bounds.x-48),minf(544 if tall_tab else 470,bounds.y-64))
 				modal.position=(bounds-modal.size)/2
 			LifeAlmanac.EXHIBIT_LAYOUT:
 				modal.size=Vector2(minf(510,bounds.x-48),minf(344,bounds.y-64))
@@ -2068,13 +2077,17 @@ func _entered() -> void:
 
 func _offer_return_news(snapshot:Dictionary) -> void:
 	if not return_news_pending or not snapshot.has("island_news"):return
+	if not snapshot.island_news.get("returning",false) or not LifeTasks.has_return_news(snapshot):
+		return_news_pending=false
+		return
+	if is_instance_valid(modal) or voyage_active or WanganUI.card_open(self):return
 	return_news_pending=false
-	if not snapshot.island_news.get("returning",false) or modal!=null or voyage_active or WanganUI.card_open(self):return
-	if LifeTasks.has_return_news(snapshot):LifeTasks.return_news(self,snapshot)
+	LifeTasks.return_news(self,snapshot)
 
 func _disconnected() -> void:
 	playing=false
 	if has_meta(TravelUI.MEMORY_TRIP):remove_meta(TravelUI.MEMORY_TRIP)
+	if has_meta(TravelUI.FISH_TRIP):remove_meta(TravelUI.FISH_TRIP)
 	life_panels.chest_move_pending={}
 	avatar_setup_queued=false
 	gather_hold.clear()
@@ -2339,6 +2352,7 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 		var angler:Dictionary=snapshot.get("players",{}).get(id,{})
 		if not angler.is_empty():_refresh_fishing_hint(snapshot,angler)
 	for cue:String in fishing_audio.update(snapshot,id):
+		if cue=="fish_catch" and not fishing_audio.kept_species.is_empty():TravelUI.finish_fish_trip(self,fishing_audio.kept_species)
 		if sound and playing:
 			sound.play_cue(cue)
 			if cue=="fish_bite":
@@ -4622,23 +4636,7 @@ func _interact() -> void:
 		points.merge(World.MINE_LANTERN_VENUE.points(s))
 		points[OreRouteUI.POINT]=Vector2(OreRouteUI.cart_point_cell(s))+Vector2(0.5,0.5) # 第 40 章運礦台車（位置隨階段移動；T066 推空車時改成劇情空車）
 	elif region.begins_with("mine_"):
-		var survey_point:Vector2i=World.MINE_SURVEY.POINTS[int(region.trim_prefix("mine_"))]
-		if not s.objects.has(World.key(survey_point)) and not ShyUI.spores_moving(s) and not GuardianUI.trial_active(s):
-			points["mine_survey"]=Vector2(survey_point)+Vector2(0.5,0.5)
-		for station in {"up":World.MINES.UP,"down":World.MINES.DOWN,"rest":World.MINES.REST,"service":World.MINES.SERVICE}:
-			if station=="down" and World.MINES.depth_of(region)>=World.MINES.MAX_DEPTH:continue
-			var stations:Dictionary={"up":World.MINES.UP,"down":World.MINES.DOWN,"rest":World.MINES.REST,"service":World.MINES.SERVICE}
-			points["mine_site:"+station]=Vector2(stations[station])+Vector2(0.5,0.5)
-		if World.MINES.depth_of(region)>World.MINES.SHALLOW_DEPTH:points["mine_site:lift"]=Vector2(World.MINES.LIFT)+Vector2(0.5,0.5)
-		if region==World.MINES.MUD_REGION and int(p.get("mud_alcove",0))<2:
-			var mud_site:=World.MINES.MUD_GATE if int(p.get("mud_alcove",0))==0 else World.MINES.MUD_REWARD
-			points["mine_mud"]=Vector2(mud_site)+Vector2(0.5,0.5)
-		points.merge(GuardianUI.points(s,p,region,int(s.get("mine_depths",{}).get("unlocked",1))))
-		points.merge(ShyUI.points(s,p,region,int(s.get("mine_depths",{}).get("unlocked",1))))
-		points.merge(CrabUI.points(s,p))
-		points.merge(World.PORTER.interaction_points(s,p))
-		points.merge(World.MEADOW_ADVENTURE.interaction_points(s,p))
-		for site in World.MINES.NODES:points["extract:"+World.key(site)]=Vector2(site)+Vector2(0.5,0.5)
+		points.merge(MineSurveyUI.floor_points(s,p,region))
 	for k in s.objects:
 		if s.objects[k].type==GuestRoomRules.GUEST_PLAQUE and GuestRoomRules.guest_plaque_visible(s,k,session.own_id):
 			points[k]=Vector2(World.cell(k))+Vector2(0.5,0.5)
@@ -5725,7 +5723,9 @@ func _dadaocheng_market_map(from_site:String)->void:
 	if is_instance_valid(map_view):map_view.highlight_festival(event.SITE_CELLS[target])
 
 func _travel_menu(station_id:String="",selected:String="",memory_place:String="") -> void:
-	if not memory_place.is_empty():set_meta(TravelUI.MEMORY_TRIP,memory_place)
+	if not memory_place.is_empty():
+		if has_meta(TravelUI.FISH_TRIP):remove_meta(TravelUI.FISH_TRIP)
+		set_meta(TravelUI.MEMORY_TRIP,memory_place)
 	TravelUI.open(self,station_id,selected)
 	if station_id=="ferry":LifeTasks.add_achao_route_marker(self,"ferry")
 	_layout_preview.call_deferred()
@@ -5841,7 +5841,8 @@ func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票"
 		_layout_preview.call_deferred()
 		return
 	if walking_site.is_empty() and not return_to_ticket.is_valid():
-		walking_site=TravelUI.tracked_boarding_site(self)
+		walking_site=TravelUI.tracked_fishing_site(self)
+		if walking_site.is_empty():walking_site=TravelUI.tracked_boarding_site(self)
 		if walking_site.is_empty() and session.snapshot.get("region_id")==World.REGIONS.LANYANG:
 			walking_site=LanyangUI.walking_site(session.snapshot)
 		if walking_site.is_empty() and session.snapshot.get("region_id")==SaltUI.REGION:
@@ -5854,11 +5855,13 @@ func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票"
 			var fieldwork:Dictionary=session.snapshot.get("history_memory",{}).get("mine_fieldwork",{})
 			if not fieldwork.get("panned",false):walking_site=GoldPanUI.walking_site()
 			else:walking_site=OreRouteUI.walking_site(session.snapshot)
-	if at_home and return_caption!=HistoryUI.COAST_MAP_BACK:_home_walk_controls(col)
+	if at_home and return_caption not in [HistoryUI.COAST_MAP_BACK,LifeAlmanac.FISH_MAP_BACK]:_home_walk_controls(col)
 	elif session.snapshot.get("region_id")==World.QIGU.REGION:_qigu_walk_controls(col)
 	elif session.snapshot.get("region_id")==World.DRAGON_BANK.REGION and session.snapshot.get("picnic",false):
 		_dragon_bank_walk_controls(col,walking_site.is_empty())
-	if not walking_site.is_empty():
+	var in_mine:=World.MINES.depth_of(str(session.snapshot.get("region_id","")))>0
+	if in_mine:_mine_walk_controls(col,walking_site)
+	if not walking_site.is_empty() and not in_mine:
 		var status:=modal_feedback if is_instance_valid(modal_feedback) else label("",15)
 		if status.get_parent()==null:col.add_child(status)
 		status.name="WalkDestinationStatus"
@@ -5877,6 +5880,12 @@ func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票"
 		trip_link=button("台灣旅圖",_travel_menu)
 		map_heading.add_child(trip_link)
 	trip_link.name="LocalMapTravel"
+	if has_meta(TravelUI.FISH_TRIP) and not return_to_ticket.is_valid():
+		var stop_fish:=button("停止追蹤",func():
+			remove_meta(TravelUI.FISH_TRIP)
+			_map_menu())
+		stop_fish.name="StopFishTrip"
+		map_heading.add_child(stop_fish)
 	if session.snapshot.get("region_id")=="jinguashi" and not (return_to_ticket.is_valid() and return_caption==HistoryUI.MINE_MAP_BACK):
 		var history_link:=button("礦山記憶",func():HistoryUI.open(self,"jinguashi",Vector2i(-1,-1),_map_menu))
 		history_link.name="JinguashiMapHistory"
@@ -5886,7 +5895,7 @@ func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票"
 		salt_history.name="BeimenMapHistory"
 		map_heading.add_child(salt_history)
 	var memory_place:String=preload("res://scripts/history_index.gd").place_for_region(str(session.snapshot.get("region_id","")))
-	if return_caption!=HistoryUI.COAST_MAP_BACK and memory_place in ["yilan","wangan","donggang","maokong","yingge"]:
+	if return_caption not in [HistoryUI.COAST_MAP_BACK,LifeAlmanac.FISH_MAP_BACK] and memory_place in ["yilan","wangan","donggang","maokong","yingge"]:
 		var place_memory:=button("地方記憶",func():preload("res://scripts/history_index_ui.gd").open(self,memory_place,"place",_map_menu))
 		place_memory.name="MapPlaceMemory"
 		map_heading.add_child(place_memory)
@@ -6000,6 +6009,61 @@ func _home_walk_controls(col:VBoxContainer)->void:
 		for target:String in choices:choices[target].set_pressed_no_signal(map.home_route==target))
 	if not winter_guest.is_empty():map.select_home_route(World.WINTER_SOLSTICE.KEY+":"+winter_guest)
 
+## B1–B15 station guide: buttons share the numbers drawn on the mine map. An explicit walking_site
+## from the caller (or a button press) always wins; low energy only picks the rest route on open.
+func _mine_walk_controls(col:VBoxContainer,initial:Dictionary)->void:
+	modal.set_meta("home_walk_routes",true)
+	var region:=str(session.snapshot.get("region_id",""))
+	var depth:=World.MINES.depth_of(region)
+	var map:=map_view
+	var controls:=HFlowContainer.new()
+	controls.name="MineWalkRouteButtons"
+	controls.add_theme_constant_override("h_separation",8)
+	col.add_child(controls)
+	col.move_child(controls,map.get_index())
+	var status:=label("選一個設施，看看怎麼走。",15)
+	status.name="MineWalkRouteStatus"
+	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	col.add_child(status)
+	col.move_child(status,map.get_index())
+	var choices:Dictionary={}
+	var flags:={"low_energy":false}
+	var sync:=func():
+		var chosen:=str(map.walking_site.get("mine_site",""))
+		for site:String in choices:choices[site].set_pressed_no_signal(chosen==site)
+	var select:=func(site:String):
+		flags.low_energy=false
+		map.set_walking_site(IslandMap.mine_walking_site(session.snapshot,session.own_id,site))
+		sync.call()
+	var number:=0
+	for site:String in IslandMap.MINE_SITES:
+		if not IslandMap.mine_site_available(depth,site):continue
+		number+=1
+		var caption:String={"up":"返山城" if depth==1 else "上一層","rest":"補水","service":"礦務站","down":"下階","lift":"升降台"}[site]
+		var route:=button("%d %s"%[number,caption],select.bind(site))
+		route.name="MineWalkRoute_"+site
+		route.toggle_mode=true
+		controls.add_child(route)
+		choices[site]=route
+	# Side-cave survey target: lettered 觀 on the map (stations keep their numbers); short caption keeps B14 compact.
+	var survey_route:=button("觀 側洞",select.bind(IslandMap.MINE_SURVEY_SITE))
+	survey_route.name="MineWalkRoute_survey"
+	survey_route.toggle_mode=true
+	survey_route.tooltip_text="側洞觀察點"
+	survey_route.accessibility_name="側洞觀察點"
+	controls.add_child(survey_route)
+	choices[IslandMap.MINE_SURVEY_SITE]=survey_route
+	map.walking_site_hint.connect(func(message:String):
+		status.text=("體力偏低，先去休息補水・" if flags.low_energy and str(map.walking_site.get("mine_site",""))=="rest" else "")+message
+		sync.call())
+	if not initial.is_empty() and initial.get("region","")==region:
+		map.set_walking_site(initial)
+	elif IslandMap.mine_low_energy(session.snapshot,session.own_id) and choices.has("rest"):
+		flags.low_energy=true
+		map.set_walking_site(IslandMap.mine_walking_site(session.snapshot,session.own_id,"rest"))
+	sync.call()
+
 func _oar_map_controls(col:VBoxContainer,site:Vector2i)->void:
 	var rules:=World.OAR_SIGN
 	var sign:Dictionary=session.snapshot.get("objects",{}).get(World.key(site),{})
@@ -6041,6 +6105,9 @@ func _local_map_signal_controls(col:VBoxContainer,map_heading:Node)->void:
 	var region:=str(session.snapshot.get("region_id",World.REGIONS.HOME))
 	var routes:=col.get_node_or_null("HomeWalkRouteButtons") as Control
 	var route_status:=col.get_node_or_null("HomeWalkRouteStatus") as Control
+	if routes==null:
+		routes=col.get_node_or_null("MineWalkRouteButtons") as Control
+		route_status=col.get_node_or_null("MineWalkRouteStatus") as Control
 	var signal_panel:=VBoxContainer.new()
 	signal_panel.add_theme_constant_override("separation",4)
 	signal_panel.visible=false
@@ -6474,6 +6541,11 @@ func _mine_mud_menu(phase:int) -> void:
 
 func _mine_site_menu(site:String) -> void:
 	MineUI.open(self,site)
+
+## Journal page → mine map already routed to this floor's survey point (no entry text is revealed).
+func _mine_survey_route(page:int,return_site:String) -> void:
+	var site:=IslandMap.mine_walking_site(session.snapshot,session.own_id,IslandMap.MINE_SURVEY_SITE)
+	_map_menu(func():_mine_survey_menu(page,return_site),"返回探索手帳",World.OAR_SIGN.NO_CELL,site)
 
 func _mine_survey_menu(page:int=1,return_site:String="") -> void:
 	MineSurveyUI.open(self,page,false,return_site)

@@ -79,6 +79,15 @@ func _initialize() -> void:
 	p.x=43.5;p.y=31.5
 	var coins:int=p.coins
 	expect(act("buy",Vector2i(43,29),"sapling").ok and p.coins==coins-20,"merchant replenishes saplings")
+	var purchased_saplings:int=p.inventory.sapling
+	var sapling_limit:=World.ITEM_CATALOG.saved_count_limit("sapling")
+	p.inventory.sapling=sapling_limit-1
+	p.coins=40
+	expect(act("buy",Vector2i(43,29),"sapling").ok and w.state.players.alice.inventory.sapling==sapling_limit,"sapling purchase can reach the inventory limit")
+	var full_purchase:=act("buy",Vector2i(43,29),"sapling")
+	p=w.state.players.alice
+	expect(not full_purchase.ok and p.inventory.sapling==sapling_limit and p.coins==20,"a full sapling stack rejects the purchase without charging")
+	p.inventory.sapling=purchased_saplings
 	p.coins=0
 	expect(not act("buy",Vector2i(43,29),"sapling").ok,"purchase requires funds")
 	expect(not act("plant_tree",Vector2i(43,30)).ok,"public path protected")

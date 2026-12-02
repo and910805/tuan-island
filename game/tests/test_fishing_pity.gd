@@ -33,6 +33,7 @@ func _initialize() -> void:
 	catalog()
 	sanitizing()
 	eligibility()
+	guide_availability()
 	parity()
 	progression()
 	isolation()
@@ -46,6 +47,9 @@ func catalog() -> void:
 	var ids: Array = Collections.FISH.keys()
 	ids.sort()
 	expect(ids == EXPECTED_FISH, "Fish catalog keeps the twelve current IDs: %s" % [ids])
+	var clues: Array = Collections.FISH_CLUES.keys()
+	clues.sort()
+	expect(clues == ids, "The almanac covers every ordinary fish species")
 	expect(Pity.regions() == EXPECTED_WATERS.keys(), "Pity covers exactly the five rare waters")
 	for region in EXPECTED_WATERS:
 		expect(Pity.rare_fish_for(region) == EXPECTED_WATERS[region][0], "Rare fish ID unchanged for " + region)
@@ -90,6 +94,20 @@ func eligibility() -> void:
 	expect(Pity.eligible("bamboo_grove", "spring", 360.0) and not Pity.eligible("bamboo_grove", "spring", 660.0) and not Pity.eligible("bamboo_grove", "spring", 359.0), "Bamboo 06:00-11:00 breeze")
 	expect(Pity.eligible("star_garden", "spring", 1200.0) and not Pity.eligible("star_garden", "spring", 720.0), "Star pool at night")
 	expect(not Pity.eligible("jinguashi", "autumn", 1300.0, "upland", true), "Unknown regions never eligible")
+
+func guide_availability() -> void:
+	var state:={"time":1199.0}
+	var coast:=Vector2i(52,25)
+	var pier:=Vector2i(52,22)
+	expect(not World.fishing_available_at(state,"beimen",coast,"flounder"),"No daytime flounder at the coastal guide pin")
+	state.time=1200.0
+	expect(World.fishing_available_at(state,"beimen",coast,"flounder"),"Flounder appears at the evening boundary")
+	expect(not World.fishing_available_at(state,"beimen",pier,"flounder") and World.fishing_available_at(state,"beimen",pier,"moon_squid"),
+		"The pier forecasts its own catch rather than the adjacent coast's catch")
+	state.time=360.0
+	expect(World.fishing_available_at(state,"bamboo_grove",Vector2i(23,22),"bamboo_ayu"),"Ayu appears at the start of the morning breeze")
+	state.time=660.0
+	expect(not World.fishing_available_at(state,"bamboo_grove",Vector2i(23,22),"bamboo_ayu"),"Ayu leaves at the end of the morning breeze")
 
 
 ## Exhaustive grid: the standalone rules must agree with the live function.

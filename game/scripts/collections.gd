@@ -16,6 +16,21 @@ const FISH := {
 }
 
 const FRESHWATER_FISH := ["carp","minnow","redfish","loach"]
+## Preferred ordinary fishing spots for the almanac. Event-only catches are not required.
+const FISH_CLUES := {
+	"carp": ["風鈴渡口・一般河段", "全天混合魚群"],
+	"minnow": ["風鈴渡口・銀線溪魚淺灘", "河灣橋通行後，全天可釣。修橋前也可在一般河段遇見。"],
+	"redfish": ["風鈴渡口・河灣橋釣點", "06:00–20:00。修橋前也可在一般河段遇見。"],
+	"loach": ["宜蘭・蘭陽水圳", "秋季或下雨有保底。河灣橋釣點的夜間也可釣到。"],
+	"sardine": ["望安南岸、北門東岸", "06:00–20:00 最常見，夜間也有。"],
+	"flounder": ["臺南北門・東側一般海岸", "20:00–翌日 06:00 有保底。望安南岸夜間偶爾也有。"],
+	"moon_squid": ["臺南北門・北側碼頭", "20:00–翌日 06:00"],
+	"gold_shrimp": ["臺南北門・南側潮池", "全天可釣"],
+	"glass_shrimp": ["宜蘭礁溪・暖泉溪", "06:00–20:00"],
+	"snow_trout": ["宜蘭礁溪・高地冷泉", "冬季全天可釣，有保底。"],
+	"bamboo_ayu": ["霧竹溪谷・竹澗", "06:00–11:00 有保底。"],
+	"star_spot": ["星芽庭園・映星池", "20:00–翌日 06:00 有保底。"],
+}
 const RARE_FISH_LIMIT := 20
 const ANGLING_THRESHOLDS := [0,3,8,16,28,45,65,90,120,155]
 const WATER_CLUES_LEVEL := 3

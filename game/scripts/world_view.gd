@@ -32,6 +32,7 @@ const MudTelegraph=preload("res://scripts/mudling_telegraph.gd")
 const Crab=preload("res://scripts/stone_shelled_crab.gd")
 const CrabArt=preload("res://scripts/stone_shelled_crab_art.gd")
 const CrabUI=preload("res://scripts/stone_shelled_crab_ui.gd")
+const MineSurveyUI=preload("res://scripts/mine_survey_ui.gd")
 const PORTER_ATLAS=preload("res://assets/mine/lost-porter-mouse.png")
 const MEADOW_ATLAS=preload("res://assets/mine/meadow-guardian.png")
 const MEADOW_TABLE_ATLAS=preload("res://assets/mine/meadow-offering-tables.png")
@@ -6535,23 +6536,7 @@ func interaction_focus() -> String:
 		points.merge(World.MINE_LANTERN_VENUE.points(data))
 		points[OreRouteArt.POINT]=Vector2(OreRouteSelect.cart_point_cell(data))+Vector2(0.5,0.5)
 	if depth>0:
-		var survey_point:Vector2i=World.MINE_SURVEY.POINTS[depth]
-		if not data.objects.has(World.key(survey_point)) and not ShyUI.spores_moving(data) and not GuardianUI.trial_active(data):
-			points["mine_survey"]=Vector2(survey_point)+Vector2(0.5,0.5)
-		var stations:Dictionary={"up":World.MINES.UP,"down":World.MINES.DOWN,"rest":World.MINES.REST,"service":World.MINES.SERVICE}
-		for station in stations:
-			if station!="down" or depth<World.MINES.MAX_DEPTH:points["mine_site:"+station]=Vector2(stations[station])+Vector2(0.5,0.5)
-		if depth>World.MINES.SHALLOW_DEPTH:points["mine_site:lift"]=Vector2(World.MINES.LIFT)+Vector2(0.5,0.5)
-		var mud_phase:=int(data.players.get(player_id,{}).get("mud_alcove",0))
-		if depth==1 and mud_phase<2:
-			var mud_cell:=World.MINES.MUD_GATE if mud_phase==0 else World.MINES.MUD_REWARD
-			points["mine_mud"]=Vector2(mud_cell)+Vector2(0.5,0.5)
-		points.merge(GuardianUI.points(data,data.players.get(player_id,{}),region_id(),int(data.get("mine_depths",{}).get("unlocked",1))))
-		points.merge(ShyUI.points(data,data.players.get(player_id,{}),region_id(),int(data.get("mine_depths",{}).get("unlocked",1))))
-		points.merge(CrabUI.points(data,data.players.get(player_id,{})))
-		points.merge(World.PORTER.interaction_points(data,data.players.get(player_id,{})))
-		points.merge(World.MEADOW_ADVENTURE.interaction_points(data,data.players.get(player_id,{})))
-		for p in World.MINES.NODES:points["extract:"+World.key(p)]=Vector2(p)+Vector2(0.5,0.5)
+		points.merge(MineSurveyUI.floor_points(data,data.players.get(player_id,{}),region_id()))
 	if depth==0 and (not home or data.get("picnic",false)):
 		var travel_cell:=World.REGIONS.exit_cell(region_id())
 		var gate:=World.TRANSIT.point_at(region_id(),travel_cell)

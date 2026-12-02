@@ -8,14 +8,18 @@ const Festival = preload("res://scripts/festival.gd")
 const Art = preload("res://scripts/inventory_item_art.gd")
 const Shell = preload("res://scripts/life_ui_shell.gd")
 const LivestockArt=preload("res://scripts/livestock_scene_art.gd")
+const Travel=preload("res://scripts/travel_ui.gd")
 const BOARD := Vector2i(40, 29)
+const FISH_TAB := 2
+const FISH_MAP_BACK := "返回魚類圖鑑"
 const STORY_TAB := 5
 const EXHIBIT_LAYOUT := "collection_exhibit"
 
-static func collection_menu(app,initial_tab:=0,return_to:=Callable(),return_caption:="返回觀察記錄桌") -> void:
+static func collection_menu(app,initial_tab:=0,return_to:=Callable(),return_caption:="返回觀察記錄桌",missing_only:=false) -> void:
 	var body: VBoxContainer = app._open_modal("小島生活圖鑑  %s"%app.binding_label("collection"))
 	app.modal.set_meta("life_modal_layout", "collection_almanac")
 	app.modal.set_meta("collection_tab",initial_tab)
+	app.modal.set_meta("fish_missing_only",missing_only)
 	if return_to.is_valid():Tasks.bookcase_back(app,body,return_caption,return_to)
 	var person := Tasks.player(app)
 	var collection: Dictionary = person.get("collection", {})
@@ -73,15 +77,37 @@ static func collection_menu(app,initial_tab:=0,return_to:=Callable(),return_capt
 	var keys := ["crops", "fish", "meals", "shore"]
 	var catalogs := [World.CROPS, World.FISH, World.RECIPES, Collections.SHORE_FINDS]
 	Tasks.line(app,pages[4],"望安南岸・已收錄 %d／%d"%[collection.get("shore",{}).size(),Collections.SHORE_FINDS.size()],16)
+	var fish_toolbar := HFlowContainer.new()
+	fish_toolbar.add_theme_constant_override("h_separation", 8)
+	pages[2].add_child(fish_toolbar)
+	var caught_fish:Dictionary=collection.get("fish",{})
+	var fish_progress:=Tasks.line(app,fish_toolbar,"已釣到 %d／%d 種"%[caught_fish.size(),World.FISH.size()],17)
+	fish_progress.name="FishCollectionProgress"
+	fish_progress.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var fish_filter:=ButtonGroup.new()
+	var fish_cards:Dictionary={}
+	var fish_tickets:Dictionary={}
+	var no_missing:=Tasks.line(app,pages[2],"魚類已全部收錄。",16)
+	no_missing.hide()
+	for missing:bool in [false,true]:
+		var filter_button:Button=app.button("還沒釣到" if missing else "全部魚類",func():
+			app.modal.set_meta("fish_missing_only",missing)
+			for id:String in fish_cards:
+				fish_cards[id].visible=not missing or not caught_fish.has(id)
+			no_missing.visible=missing and caught_fish.size()==World.FISH.size())
+		filter_button.name="FishFilterMissing" if missing else "FishFilterAll"
+		filter_button.toggle_mode=true
+		filter_button.button_group=fish_filter
+		filter_button.button_pressed=missing==missing_only
+		fish_toolbar.add_child(filter_button)
 	var observation:=World.Collections.angling_level(person)
-	Tasks.line(app,pages[2],"漁獵觀察 %d 級 · 三級解鎖水域線索，六級解鎖北門釣點預報。" % observation,15)
-	Tasks.line(app,pages[2],"北門東岸釣點 · 北側碼頭水面夜釣月光小魷，南側潮池全天可釣金邊蝦。",15)
-	Tasks.line(app,pages[2],"礁溪暖泉溪 · 白天可釣玻璃小蝦；冬季到高地冷泉找雪點鱒魚。",15)
-	for water in Collections.RARE_WATERS.values():
-		Tasks.line(app,pages[2],"%s · %s · 保底進度 %d／%d" % [World.FISH[water.fish].name,water.hint,int(person.get(water.counter,0)),Collections.RARE_FISH_LIMIT],15)
+	Tasks.line(app,pages[2],"漁獵觀察 %d 級 · 三級可在地圖查看水域線索，六級開放釣點預報。"%observation,14)
+	var rare_counters:Dictionary={}
+	for water:Dictionary in Collections.RARE_WATERS.values():rare_counters[water.fish]=water.counter
 	for index in keys.size():
 		var grid := GridContainer.new()
 		grid.columns = 2 if keys[index]=="shore" else 3
+		if keys[index]=="fish":grid.name="FishCollectionGrid"
 		pages[index + 1].add_child(grid)
 		for id in catalogs[index]:
 			if keys[index]=="meals" and not Collections.is_meal(id):
@@ -89,15 +115,35 @@ static func collection_menu(app,initial_tab:=0,return_to:=Callable(),return_capt
 			var cell := Tasks.card(grid)
 			cell.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var found: bool = collection.get(keys[index], {}).get(id, false)
+			var is_fish:bool=keys[index]=="fish"
 			var icon := TextureRect.new()
 			icon.texture = Art.icon(id)
 			icon.custom_minimum_size = Vector2(40, 40)
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			icon.modulate.a = 1.0 if found else 0.42
-			cell.add_child(icon)
-			Tasks.line(app, cell, ("✓ " if found else "○ ") + catalogs[index][id].name, 15)
+			icon.modulate.a = 1.0 if found or is_fish else 0.42
+			var heading:Container=cell
+			if is_fish:
+				var fish_heading:=HBoxContainer.new()
+				fish_heading.add_theme_constant_override("separation",8)
+				cell.add_child(fish_heading)
+				heading=fish_heading
+			heading.add_child(icon)
+			var specimen:=Tasks.line(app, heading, ("✓ " if found else "○ ") + catalogs[index][id].name, 15)
+			specimen.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			if is_fish:
+				var fish_card:=cell.get_parent() as PanelContainer
+				fish_card.name="FishCard_"+id
+				fish_cards[id]=fish_card
+				var clue:Array=Collections.FISH_CLUES[id]
+				Tasks.line(app,cell,clue[0],15).name="FishPlace"
+				Tasks.line(app,cell,clue[1],14).name="FishTiming"
+				if rare_counters.has(id):
+					Tasks.line(app,cell,"符合條件的保底進度 %d／%d"%[
+						int(person.get(rare_counters[id],0)),Collections.RARE_FISH_LIMIT],13).name="FishGuarantee"
+				fish_card.visible=not missing_only or not found
+				add_fish_directions(app,cell,id,return_to,return_caption,fish_tickets)
 			var location:="望安南岸" if keys[index]=="shore" else ""
 			if keys[index]=="shore":Tasks.line(app,cell,catalogs[index][id].hint,14)
 			var field:String=keys[index]+"_discoveries"
@@ -108,6 +154,7 @@ static func collection_menu(app,initial_tab:=0,return_to:=Callable(),return_capt
 			if not discovery.is_empty():
 				Tasks.line(app,cell,"個人首次 "+discovery_location(discovery,location),13)
 			add_collection_status(app,cell,person,id,found,not first.is_empty())
+	no_missing.visible=missing_only and caught_fish.size()==World.FISH.size()
 	Tasks.line(app,pages[5],"故事物件登錄後仍可保留或擺放。",15)
 	Tasks.line(app,pages[5],"節慶與地方紀念",18)
 	var festival_grid:=GridContainer.new()
@@ -117,7 +164,9 @@ static func collection_menu(app,initial_tab:=0,return_to:=Callable(),return_capt
 	for id: String in Collections.FESTIVAL_STORIES:
 		var entry: Dictionary = Collections.FESTIVAL_STORIES[id]
 		var souvenir := Tasks.card(festival_grid)
-		(souvenir.get_parent() as Control).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var souvenir_frame:=souvenir.get_parent() as Control
+		souvenir_frame.name="FestivalKeepsake_"+id
+		souvenir_frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		Tasks.add_icon(souvenir,Art.icon(id),48)
 		Tasks.line(app,souvenir,entry.name,17)
 		Tasks.line(app,souvenir,entry.place,13)
@@ -136,6 +185,60 @@ static func collection_menu(app,initial_tab:=0,return_to:=Callable(),return_capt
 		var received:bool=not keepsake.is_empty() and Tasks.goal_state(app,keepsake.resident,int(keepsake.stage)).get("keepsake",{}).get("claimed",false)
 		add_collection_status(app,story_item,person,id,received,false)
 	Tasks.line(app, body, "里程碑記錄親手採收、釣魚、料理和海岸採集。出售或使用後仍保留。", 15)
+
+static func fish_destination(id:String,snapshot:Dictionary) -> Array:
+	var here:=str(snapshot.get("region_id","home"))
+	var bridge:=World.STONE_WORKSHOP.bridge_open(snapshot)
+	match id:
+		"carp":return ["home",Vector2i(55,34),"一般河段"]
+		"minnow":return ["home",Vector2i(55,24),"銀線溪魚淺灘"] if bridge else ["home",Vector2i(55,34),"一般河段"]
+		"redfish":return ["home",Vector2i(55,27),"河灣橋釣點"] if bridge else ["home",Vector2i(55,34),"一般河段"]
+		"loach":
+			if here=="home" and bridge:return ["home",Vector2i(55,27),"河灣橋釣點"]
+			return ["lanyang",Vector2i(33,26),"蘭陽水圳"]
+		"sardine":
+			if here!="beimen":return ["home",World.WANGAN_COAST.FISHING_WATER.position,"望安南岸"]
+			return ["beimen",Vector2i(52,25),"北門東岸"]
+		"flounder":
+			if here=="home":return ["home",World.WANGAN_COAST.FISHING_WATER.position,"望安南岸"]
+			return ["beimen",Vector2i(52,25),"北門東岸"]
+		"moon_squid":return ["beimen",Vector2i(52,22),"北門碼頭"]
+		"gold_shrimp":return ["beimen",Vector2i(52,36),"北門潮池"]
+		"glass_shrimp":return ["jiaoxi",Vector2i(20,18),"暖泉溪"]
+		"snow_trout":return ["jiaoxi",Vector2i(32,25),"高地冷泉"]
+		"bamboo_ayu":return ["bamboo_grove",Vector2i(23,22),"竹澗"]
+		"star_spot":return ["star_garden",Vector2i(23,21),"映星池"]
+	return []
+
+static func add_fish_directions(app,card:VBoxContainer,id:String,return_to:Callable,return_caption:String,tickets:Dictionary) -> void:
+	var snapshot:Dictionary=app.session.snapshot
+	var destination:=fish_destination(id,snapshot)
+	if destination.is_empty():return
+	var here:=str(snapshot.get("region_id","home"))
+	var region:String=destination[0]
+	if region==here:
+		if region=="jiaoxi" and World.WARM_SPRINGS.in_inn(Tasks.player(app)):return
+		var map:Button=app.button("查看釣點地圖",open_fish_map.bind(app,id,destination,return_to,return_caption))
+		map.name="FishMap_"+id
+		card.add_child(map)
+		return
+	if not tickets.has(region):tickets[region]=Travel.route_to_region(app,region)
+	var ticket:Dictionary=tickets[region]
+	if ticket.is_empty():return
+	var ride:Button=app.button("查看車票",Travel.start_fish_trip.bind(app,id,destination,ticket))
+	ride.name="FishTicket_"+id
+	card.add_child(ride)
+
+static func open_fish_map(app,id:String,destination:Array,return_to:Callable,return_caption:String) -> void:
+	var missing:bool=app.modal.get_meta("fish_missing_only",false)
+	var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+	var scroll_y:=scroll.scroll_vertical if scroll!=null else 0
+	var back:=func():
+		collection_menu(app,FISH_TAB,return_to,return_caption,missing)
+		var restored:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+		if restored!=null:restored.set_deferred("scroll_vertical",scroll_y)
+	app._map_menu(back,FISH_MAP_BACK,World.OAR_SIGN.NO_CELL,
+		Travel.fishing_site({"id":id,"region":destination[0],"cell":destination[1],"label":destination[2]}))
 
 static func add_collection_status(app,card:VBoxContainer,person:Dictionary,id:String,found:bool,seen_on_island:bool) -> void:
 	var inventory:Dictionary=person.get("inventory",{})

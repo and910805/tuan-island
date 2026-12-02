@@ -11,8 +11,10 @@ class TimedServer extends "res://scripts/session.gd":
 	var tracing:=false
 	var compare_unshared:=false
 	var fixed_periodic_clock:=false
+	var immediate_action_broadcasts:=false
 	var track_batches:=false
 	var action_batches:=0
+	var observer_batches:=0
 	var periodic_batches:=0
 	var near_periodic_batches:=0
 	var last_action_batch_usec:=-1
@@ -29,23 +31,37 @@ class TimedServer extends "res://scripts/session.gd":
 		super._send_snapshot(id)
 		if tracing and trace.peer==id:trace.server_out=Time.get_ticks_usec()
 
-	func _broadcast_snapshots(requester:=0,defer_solo:=false)->void:
+	func _publish_action_snapshot(id:int)->void:
+		if compare_unshared or fixed_periodic_clock or immediate_action_broadcasts:
+			_broadcast_snapshots(id)
+			return
+		if tracing:trace.actor_sent_first=true
+		super._publish_action_snapshot(id)
+
+	func _broadcast_snapshots(requester:=0,defer_solo:=false,already_current:=0)->void:
 		var saved_clock:=broadcast_clock
 		if compare_unshared and requester!=0:
 			# Reproduce the previous action path within the same test workload.
 			for peer_id in peers:_send_snapshot(peer_id)
 		else:
-			super._broadcast_snapshots(requester,defer_solo)
+			super._broadcast_snapshots(requester,defer_solo,already_current)
 		if fixed_periodic_clock and requester!=0:broadcast_clock=saved_clock
 		if tracing and requester==trace.peer:trace.broadcast_clock_after=broadcast_clock
 		if not track_batches:return
-		if requester!=0:
+		if requester!=0 or already_current!=0:
 			action_batches+=1
+			if already_current!=0:observer_batches+=1
 			last_action_batch_usec=Time.get_ticks_usec()
-		else:
-			periodic_batches+=1
-			if last_action_batch_usec>=0 and Time.get_ticks_usec()-last_action_batch_usec<50000:
-				near_periodic_batches+=1
+		else:_count_periodic_batch()
+
+	func _send_periodic_snapshot_group(recipients:Array) -> void:
+		super._send_periodic_snapshot_group(recipients)
+		if track_batches:_count_periodic_batch()
+
+	func _count_periodic_batch() -> void:
+		periodic_batches+=1
+		if last_action_batch_usec>=0 and Time.get_ticks_usec()-last_action_batch_usec<50000:
+			near_periodic_batches+=1
 
 var observers:Array[Client]=[]
 var timings:Dictionary={}
@@ -55,12 +71,14 @@ var last_request_us:Dictionary={}
 var soak_seconds:=0.0
 var compare_unshared:=false
 var fixed_periodic_clock:=false
+var immediate_action_broadcasts:=false
 
 func _initialize()->void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--soak-seconds="):soak_seconds=maxf(0.0,float(argument.get_slice("=",1)))
 		elif argument=="--unshared-action-snapshots":compare_unshared=true
 		elif argument=="--fixed-periodic-clock":fixed_periodic_clock=true
+		elif argument in ["--immediate-action-broadcasts","--immediate-farm-broadcasts"]:immediate_action_broadcasts=true
 	create_timer(150.0+soak_seconds,true,false,true).timeout.connect(_watchdog)
 	run.call_deferred()
 
@@ -68,8 +86,8 @@ func run()->void:
 	var completed:=await scenario()
 	expect(completed,"latency scenario completed")
 	if is_instance_valid(server):
-		print("INTERACTION_BATCHES action=%d periodic=%d periodic_within_50ms_of_action=%d"%[
-			server.action_batches,server.periodic_batches,server.near_periodic_batches])
+		print("INTERACTION_BATCHES action=%d periodic=%d periodic_within_50ms_of_action=%d observers=%d"%[
+			server.action_batches,server.periodic_batches,server.near_periodic_batches,server.observer_batches])
 		server.track_batches=false
 	for observer in observers:
 		await leave(observer)
@@ -95,6 +113,7 @@ func start_server()->int:
 	server=TimedServer.new()
 	server.compare_unshared=compare_unshared
 	server.fixed_periodic_clock=fixed_periodic_clock
+	server.immediate_action_broadcasts=immediate_action_broadcasts
 	server_branch.add_child(server)
 	for attempt in 8:
 		var port:=randi_range(31000,58000)
@@ -248,6 +267,8 @@ func measure(client:Client,action:String,extra:String,record:bool,target:=Vector
 	var cell:=plot if target.x<0 else target
 	var snapshot_at:=[-1]
 	var confirmed:Callable
+	var observer_times:Dictionary={}
+	var observer_callbacks:Dictionary={}
 	if record:
 		var key:=World.key(cell)
 		var item:="wood" if action=="withdraw" else "wheat"
@@ -263,6 +284,24 @@ func measure(client:Client,action:String,extra:String,record:bool,target:=Vector
 				target_updated=data.get("crops",{}).get(key,{}).get("kind","missing")==""
 			if held==amount and target_updated:snapshot_at[0]=Time.get_ticks_usec()
 		client.session.changed.connect(confirmed)
+		var old_event:int=server.tool_action_counter
+		var actor:String=client.session.own_id
+		for observer:Client in observers:
+			var callback:=func(data:Dictionary,_id:String):
+				if observer_times.has(observer):return
+				if action=="withdraw":
+					var container:Dictionary=data.get("objects",{}).get(key,{})
+					var player:Dictionary=data.get("players",{}).get(actor,{})
+					if container.has("items") and int(container.items.get(item,0))==0 and not player.is_empty() and not player.has("inventory"):
+						observer_times[observer]=Time.get_ticks_usec()
+					return
+				if data.get("crops",{}).get(key,{}).get("kind","missing")!="":return
+				for event:Dictionary in data.get("tool_actions",{}).get("events",[]):
+					if event.n>old_event and event.actor==actor and event.tool=="harvest" and Vector2i(event.x,event.y)==cell:
+						observer_times[observer]=Time.get_ticks_usec()
+						break
+			observer_callbacks[observer]=callback
+			observer.session.changed.connect(callback)
 		server.trace={"peer":client.session.multiplayer.get_unique_id(),"sequence":client.session.counter+1}
 	var started:=Time.get_ticks_usec()
 	last_request_us[client.token]=started
@@ -274,17 +313,25 @@ func measure(client:Client,action:String,extra:String,record:bool,target:=Vector
 	if record:
 		snapshot_received=accepted and await wait_until(func():return snapshot_at[0]>=started,5.0)
 		client.session.changed.disconnect(confirmed)
+	var observers_received:=true
+	if not observer_callbacks.is_empty():
+		observers_received=accepted and await wait_until(func():return observer_times.size()==observers.size(),5.0)
+		for observer:Client in observer_callbacks:
+			observer.session.changed.disconnect(observer_callbacks[observer])
 	if not expect(received,action+" receives a server notice"):return false
 	if not expect(bool(client.notices[mark][1]),action+" accepted: "+str(client.notices[mark][0])):return false
 	if record:
 		if not expect(snapshot_received,action+" receives matching inventory and world state"):return false
+		if not expect(observers_received,action+" reaches both observers with current world data and privacy intact"):return false
 		var server_in:=int(server.trace.get("server_in",-1))
 		var server_out:=int(server.trace.get("server_out",-1))
 		var server_done:=int(server.trace.get("server_done",-1))
 		var client_in:=int(snapshot_at[0])
 		if not expect(started<=server_in and server_in<=server_out and server_out<=client_in,action+" reports ordered client and server timing points"):return false
 		if not expect(server_done>=server_out and (compare_unshared or server.trace.get("first_peer",-1)==server.trace.peer),action+" server finishes and queues the requester first"):return false
-		if not expect(compare_unshared or fixed_periodic_clock or server.trace.get("broadcast_clock_after")==0.0,action+" resets the periodic clock after a full broadcast"):return false
+		if not (compare_unshared or fixed_periodic_clock or immediate_action_broadcasts):
+			if not expect(server.trace.get("actor_sent_first",false),action+" sends the actor before coalescing observers"):return false
+		if not expect(compare_unshared or fixed_periodic_clock or server.trace.get("actor_sent_first",false) or server.trace.get("broadcast_clock_after")==0.0,action+" resets the periodic clock after a full broadcast"):return false
 		if not phases.has(action):phases[action]=[]
 		phases[action].append([server_in-started,server_out-server_in,client_in-server_out])
 		if not server_action_times.has(action):server_action_times[action]=[]
@@ -292,6 +339,8 @@ func measure(client:Client,action:String,extra:String,record:bool,target:=Vector
 		server.trace.clear()
 		record_timing(action,elapsed)
 		record_timing(action+"_snapshot",roundi(float(snapshot_at[0]-started)/1000.0))
+		var latest:int=observer_times.values().max()
+		record_timing(action+"_observers",roundi(float(latest-started)/1000.0))
 	return true
 
 func record_timing(action:String,elapsed:int)->void:

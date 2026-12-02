@@ -49,6 +49,7 @@ const Jibei=World.REGIONS.Jibei
 const Memory=World.WANGAN_MEMORY
 const Coast=World.WANGAN_COAST
 const MineLayout := preload("res://scripts/mine_layout.gd")
+const MineSurveyUI := preload("res://scripts/mine_survey_ui.gd")
 const SCALE:=7.0
 const TRANSIT_WALKWAY_COLOR:=Color("ead29a")
 const RETURN_SIGN_LEVEL:=3
@@ -235,6 +236,134 @@ static func tea_walking_site(snapshot:Dictionary,owner:String) -> Dictionary:
 	return {"activity":"tea_workshop","region":region,"cell":target,"label":title,
 		"reach":2.2,"arrived":"已到%s・%s"%[title,instruction]}
 
+## Local walking guide for the B1–B15 stations. Numbers match draw_mine_map's landmark order.
+const MINE_WALK_ACTIVITY:="mine_walk"
+const MINE_SITES:=["up","rest","service","down","lift"]
+const MINE_SITE_LABELS:={"up":"上階路牌","rest":"休息站","service":"礦務站","down":"下階路牌","lift":"升降台"}
+const MINE_REACH:=3.2
+## Side-cave survey point: a route target beside the numbered stations (not part of MINE_SITES).
+const MINE_SURVEY_SITE:="survey"
+
+static func mine_station_cell(site:String) -> Vector2i:
+	return {"up":World.MINES.UP,"rest":World.MINES.REST,"service":World.MINES.SERVICE,"down":World.MINES.DOWN,"lift":World.MINES.LIFT}[site]
+
+## Mirrors the interaction points main.gd offers: no down sign on the last floor, no lift cage on B1–B5.
+static func mine_site_available(depth:int,site:String) -> bool:
+	if site=="down":return depth<World.MINES.MAX_DEPTH
+	if site=="lift":return depth>World.MINES.SHALLOW_DEPTH
+	return MINE_SITE_LABELS.has(site)
+
+static func mine_down_locked(snapshot:Dictionary,depth:int) -> bool:
+	return depth>=int(snapshot.get("mine_depths",{}).get("unlocked",1))
+
+static func mine_low_energy(snapshot:Dictionary,id:String) -> bool:
+	var person:Dictionary=snapshot.get("players",{}).get(id,{})
+	return not person.is_empty() and World.MEAL_BUFF.whole_points(person)<=Shell.MINE_ENERGY_WARNING
+
+## What the service desk still needs before the floor below opens (display only).
+static func mine_prep_note(snapshot:Dictionary,id:String,depth:int) -> String:
+	var progress:Dictionary=snapshot.get("mine_depths",{})
+	var head:="B%d 尚未開通"%(depth+1)
+	if depth==3:
+		var pumped:=int(progress.get("pumped",0))
+		if pumped>=24:return head+"・水量已足，到礦務站確認供水工程"
+		return head+"・已抽水 %d／24，先接好水泵、水管與水桶"%pumped
+	if depth<1 or depth>World.MINES.COSTS.size():return head+"・請到礦務站整備"
+	var bag:Dictionary=snapshot.get("players",{}).get(id,{}).get("inventory",{})
+	var needs:PackedStringArray=[]
+	var ready:=true
+	var cost:Dictionary=World.MINES.COSTS[depth-1]
+	for item:String in cost:
+		var have:=int(bag.get(item,0))
+		ready=ready and have>=int(cost[item])
+		needs.append("%s %d／%d"%[World.NAMES.get(item,item),have,int(cost[item])])
+	if ready:return head+"・材料已備齊，到礦務站交付工程材料"
+	return head+"・"+"、".join(needs)
+
+## Walkable approach cells for a mine station. The down sign stays locked until the service desk
+## commissions the floor, so a locked descent routes to the service desk and says why.
+static func mine_walking_site(snapshot:Dictionary,id:String,site:String) -> Dictionary:
+	if site==MINE_SURVEY_SITE:return mine_survey_walking_site(snapshot,id)
+	var region:=str(snapshot.get("region_id",""))
+	var depth:=World.MINES.depth_of(region)
+	if depth<=0 or not mine_site_available(depth,site):return {}
+	var routed:=site
+	var note:=""
+	if site=="down" and mine_down_locked(snapshot,depth):
+		routed="service"
+		note=mine_prep_note(snapshot,id,depth)
+	var target:=mine_station_cell(routed)
+	var title:String=MINE_SITE_LABELS[routed]
+	var actions:={"up":"和路牌互動，%s"%("返回山城" if depth==1 else "回到上一層"),"rest":"休息喝水恢復體力",
+		"service":"查看礦務與工程","down":"和路牌互動，前往下一層","lift":"搭升降台回山城"}
+	var local:=World.new()
+	local.state=snapshot
+	local._region=region
+	var bounds:=MineLayout.bounds(depth)
+	var center:=Vector2(target)+Vector2(0.5,0.5)
+	# Keep one cell of slack: another interaction point must stay clearly farther than the destination.
+	var others:Array[Vector2]=[]
+	for other:String in MINE_SITES:
+		if other!=routed and mine_site_available(depth,other):others.append(Vector2(mine_station_cell(other))+Vector2(0.5,0.5))
+	for node:Vector2i in World.MINES.NODES:others.append(Vector2(node)+Vector2(0.5,0.5))
+	others.append(Vector2(World.MINE_SURVEY.POINTS[depth])+Vector2(0.5,0.5))
+	if region==World.MINES.MUD_REGION:others.append(Vector2(World.MINES.MUD_GATE)+Vector2(0.5,0.5))
+	var approaches:Array[Vector2i]=[]
+	for y in range(-3,4):
+		for x in range(-3,4):
+			var cell:=target+Vector2i(x,y)
+			var at:=Vector2(cell)+Vector2(0.5,0.5)
+			var gap:=at.distance_to(center)
+			if not bounds.has_point(cell) or gap>MINE_REACH-0.7072 or not local.can_stand(at):continue
+			var clear:=true
+			for point:Vector2 in others:
+				if at.distance_to(point)-gap<=1.4143:clear=false;break
+			if clear:approaches.append(cell)
+	var arrived:="已到%s・收起地圖後%s"%[title,actions[routed]]
+	if not note.is_empty():arrived="已到%s\n%s"%[title,note]
+	return {"activity":MINE_WALK_ACTIVITY,"mine_site":site,"region":region,"cell":target,"label":title,"reach":MINE_REACH,
+		"approaches":approaches,"arrived":arrived,"note":note}
+
+## Side-cave survey approach. A cell qualifies only when every corner of it is inside reach (< 3.2, as
+## main.gd's closest-point scan) and no other floor interaction point is strictly nearer, so standing
+## there really offers the survey. The B1 mud alcove sits 1 cell from the point, which is why this is an
+## exact half-plane test instead of the station routes' 1.4-cell slack. The note says whether this
+## player has observed the page, or why the point is not offered now; it never promises arrival.
+static func mine_survey_walking_site(snapshot:Dictionary,id:String) -> Dictionary:
+	var status:=MineSurveyUI.observation_status(snapshot)
+	if status.is_empty():return {}
+	var region:=str(snapshot.get("region_id",""))
+	var target:Vector2i=status.cell
+	var center:=Vector2(target)+Vector2(0.5,0.5)
+	var person:Dictionary=snapshot.get("players",{}).get(id,{})
+	var points:=MineSurveyUI.floor_points(snapshot,person,region)
+	points.erase("mine_survey")
+	var rivals:=points.values()
+	var local:=World.new()
+	local.state=snapshot
+	local._region=region
+	var bounds:=MineLayout.bounds(int(status.depth))
+	var approaches:Array[Vector2i]=[]
+	for y in range(-3,4):
+		for x in range(-3,4):
+			var cell:=target+Vector2i(x,y)
+			if region==World.MINES.MUD_REGION and cell.y<World.MINES.MUD_ALCOVE_EDGE and int(person.get("mud_alcove",0))<1:continue
+			if not bounds.has_point(cell) or not local.can_stand(Vector2(cell)+Vector2(0.5,0.5)):continue
+			var clear:=true
+			for corner:Vector2i in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
+				var at:=Vector2(cell+corner)
+				var gap:=at.distance_squared_to(center)
+				if gap>=MINE_REACH*MINE_REACH:clear=false;break
+				for point:Vector2 in rivals:
+					if at.distance_squared_to(point)<gap:clear=false;break
+				if not clear:break
+			if clear:approaches.append(cell)
+	var title:="側洞觀察點"
+	var arrived:="已到%s\n%s"%[title,status.text]
+	if status.blocker.is_empty() and not status.seen:arrived+="・收起地圖後與觀察點互動"
+	return {"activity":MINE_WALK_ACTIVITY,"mine_site":MINE_SURVEY_SITE,"region":region,"cell":target,"label":title,"reach":MINE_REACH,
+		"approaches":approaches,"arrived":arrived,"note":status.text,"paused":status.blocker in ["spores","trial"]}
+
 func draw_return_sign(origin:Vector2,at:Vector2,hint:String,hint_y:=67.0) -> void:
 	draw_texture_rect(Shell.icon("home"),Rect2(at+Vector2(-11,-34),Vector2(22,22)),false)
 	draw_string(font,origin+Vector2(12,hint_y),hint,HORIZONTAL_ALIGNMENT_LEFT,530,14,Color("244847"))
@@ -267,6 +396,7 @@ var walking_site:Dictionary={}
 var walking_site_route_cells:Array[Vector2i]=[]
 var walking_site_route_stamp:Array=[]
 const QIGU_MAP_HEIGHT:=374.0
+const MINE_MAP_HEIGHT:=320.0
 func _ready() -> void:
 	custom_minimum_size=Vector2(560,420)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -274,7 +404,10 @@ func _ready() -> void:
 func update_world(snapshot:Dictionary,id:String) -> void:
 	data=snapshot
 	own_id=id
-	var display_height:=QIGU_MAP_HEIGHT if snapshot.get("region_id")==World.QIGU.REGION else 420.0
+	var region:=str(snapshot.get("region_id","home"))
+	var display_height:=420.0
+	if region==World.QIGU.REGION:display_height=QIGU_MAP_HEIGHT
+	elif World.MINES.depth_of(region)>0:display_height=MINE_MAP_HEIGHT
 	if custom_minimum_size.y!=display_height:custom_minimum_size.y=display_height
 	if oar_world!=null:
 		oar_world.state=snapshot
@@ -531,6 +664,7 @@ func refresh_walking_site_route() -> void:
 		SaltUI.WALK_ROUTE:walking_site=SaltUI.walking_site(data)
 		World.DONGGANG_SHIPWRIGHT.ACTION:walking_site=DonggangUI.walking_site(data)
 		"tea_workshop":walking_site=tea_walking_site(data,own_id)
+		MINE_WALK_ACTIVITY:walking_site=mine_walking_site(data,own_id,str(walking_site.get("mine_site","")))
 	if walking_site.is_empty():
 		set_walking_site({})
 		return
@@ -542,21 +676,30 @@ func refresh_walking_site_route() -> void:
 	var reach:=float(walking_site.get("reach",3.2))
 	var near:=pos.distance_to(Vector2(target)+Vector2(0.5,0.5))<=reach
 	var approaches:Array=walking_site.get("approaches",[])
-	if not approaches.is_empty():near=near and start in approaches
+	var has_approaches:=walking_site.has("approaches")
+	if has_approaches:near=near and start in approaches
+	var fish:=str(walking_site.get("fish",""))
+	var available:=near and not fish.is_empty() and World.fishing_available_at(data,region,target,fish)
 	var stamp:=[own_id,start,near,walking_site,hash(data.get("objects",{})),hash(data.get("edges",{})),hash(data.get("ground",{})),
-		hash(data.get("forest",{})),hash(data.get("removed",{})),World.STONE_WORKSHOP.bridge_open(data)]
+		hash(data.get("forest",{})),hash(data.get("removed",{})),World.STONE_WORKSHOP.bridge_open(data),available]
 	if stamp==walking_site_route_stamp:return
 	walking_site_route_stamp=stamp
 	walking_site_route_cells.clear()
 	var title:=str(walking_site.label)
+	if walking_site.get("paused",false):
+		walking_site_hint.emit(str(walking_site.note))
+		return
 	if near:
-		walking_site_hint.emit(str(walking_site.get("arrived","已到%s・可查看車票"%title)))
+		if fish.is_empty():walking_site_hint.emit(str(walking_site.get("arrived","已到%s・可查看車票"%title)))
+		else:
+			var suffix:="目前可遇到" if available else "目前條件不適合釣"
+			walking_site_hint.emit("已到%s・%s%s"%[title,suffix,World.FISH[fish].name])
 		return
 	# A land approach can serve a destination on water or on an occupied tile.
 	var goals:Array[Vector2i]=[]
 	var radius:=maxf(0.0,reach-sqrt(0.5))
 	var extent:=floori(radius)
-	if not approaches.is_empty():goals.assign(approaches)
+	if has_approaches:goals.assign(approaches)
 	else:
 		for y in range(-extent,extent+1):
 			for x in range(-extent,extent+1):
@@ -565,15 +708,19 @@ func refresh_walking_site_route() -> void:
 	var local:=World.new()
 	local.state=data
 	local._region=region
-	walking_site_route_cells=local.walk_route(own_id,start,goals,Rect2i(Vector2i.ZERO,World.SIZE))
+	var mine_depth:=World.MINES.depth_of(region)
+	var bounds:=MineLayout.bounds(mine_depth) if mine_depth>0 else Rect2i(Vector2i.ZERO,World.SIZE)
+	walking_site_route_cells=local.walk_route(own_id,start,goals,bounds)
+	var note:=str(walking_site.get("note",""))
+	var detail:="\n"+note if not note.is_empty() else ""
 	if walking_site_route_cells.is_empty():
-		walking_site_hint.emit("目前沒有通往%s的路。"%title)
+		walking_site_hint.emit("目前沒有通往%s的路。"%title+detail)
 	else:
-		walking_site_hint.emit("前往%s・步行 %d 格"%[title,walking_site_route_cells.size()])
+		walking_site_hint.emit("前往%s・步行 %d 格"%[title,walking_site_route_cells.size()]+detail)
 		walking_site_route_cells.push_front(start)
 
 func _draw_walking_site_route(base:Vector2,cell_scale:float,cells:Rect2i) -> void:
-	if walking_site.is_empty() or not cells.has_point(walking_site.cell):return
+	if walking_site.is_empty() or walking_site.get("paused",false) or not cells.has_point(walking_site.cell):return
 	var dark:=Color("365352")
 	var light:=Color("ffe6a2")
 	for i in range(1,walking_site_route_cells.size()):
@@ -1907,8 +2054,8 @@ func draw_jibei_map(origin:Vector2,viewer:Dictionary) -> void:
 	draw_string(font,origin+Vector2(18,403),"紅點是你 · 藍點是朋友 · 公共保留區不可施工",HORIZONTAL_ALIGNMENT_LEFT,524,14,ink)
 	draw_map_signals(origin,base,scale_value,area)
 
-func draw_map_signals(origin:Vector2,base:Vector2,cell_scale:float,cells:=Rect2i(Vector2i.ZERO,World.SIZE)) -> void:
-	_draw_walking_site_route(base,cell_scale,cells)
+func draw_map_signals(origin:Vector2,base:Vector2,cell_scale:float,cells:=Rect2i(Vector2i.ZERO,World.SIZE),draw_route:=true) -> void:
+	if draw_route:_draw_walking_site_route(base,cell_scale,cells)
 	if cells.has_point(festival_pin):
 		var at:=(base+(Vector2(festival_pin)+Vector2(0.5,0.5))*cell_scale).round()
 		var emblem:=Rect2(at-Vector2(12,33),Vector2(24,24))
@@ -1987,11 +2134,11 @@ func mark(at:Vector2,color:Color,person:bool) -> void:
 
 func draw_mine_map(origin:Vector2,region:String) -> void:
 	var depth:=int(region.trim_prefix("mine_"))
-	draw_rect(Rect2(origin,Vector2(560,420)),Color("e8d9b5"))
-	draw_string(font,origin+Vector2(24,32),"金瓜石合作礦場・地下第 %d 層礦道圖"%depth,HORIZONTAL_ALIGNMENT_LEFT,510,19,Color("4b4539"))
-	draw_string(font,origin+Vector2(24,56),"往左回上一層，往右到礦務站整備。",HORIZONTAL_ALIGNMENT_LEFT,510,14,Color("635944"))
+	draw_rect(Rect2(origin,Vector2(560,MINE_MAP_HEIGHT)),Color("e8d9b5"))
+	draw_string(font,origin+Vector2(24,28),"金瓜石合作礦場・地下第 %d 層礦道圖"%depth,HORIZONTAL_ALIGNMENT_LEFT,510,19,Color("4b4539"))
+	draw_string(font,origin+Vector2(24,49),"選擇地點後，沿金色路線走。",HORIZONTAL_ALIGNMENT_LEFT,510,14,Color("635944"))
 	var cells := MineLayout.bounds(depth)
-	var diagram := Rect2(origin+Vector2(45,78),Vector2(470,208))
+	var diagram := Rect2(origin+Vector2(45,62),Vector2(470,148))
 	var map_scale := minf(14.0, minf(diagram.size.x/cells.size.x, diagram.size.y/cells.size.y))
 	var first := (diagram.get_center()-Vector2(cells.size)*map_scale*0.5).round()
 	var base := first-Vector2(cells.position)*map_scale
@@ -2012,28 +2159,45 @@ func draw_mine_map(origin:Vector2,region:String) -> void:
 			draw_rect(Rect2(at,corner-at),tint)
 			if data.get("objects",{}).has(World.key(cell)):
 				draw_rect(Rect2((at+corner)*0.5-Vector2(3,3),Vector2(6,6)),Color("75543e"))
+	_draw_walking_site_route(base,map_scale,cells)
 	for node in World.MINES.NODES:
 		var at: Vector2 = project.call(Vector2(node)+Vector2(0.5,0.5))
 		draw_texture_rect(Shell.icon("pick"),Rect2(at-Vector2(10,10),Vector2(20,20)),false)
 	var stations:=[World.MINES.UP,World.MINES.REST,World.MINES.SERVICE]
 	var labels:=["返回山城" if depth==1 else "回到第 %d 層"%(depth-1),"休息補水","礦務工程"]
+	var down_locked:=mine_down_locked(data,depth)
 	if depth<World.MINES.MAX_DEPTH:
 		stations.append(World.MINES.DOWN)
-		labels.append("前往第 %d 層"%(depth+1))
+		labels.append("第 %d 層尚未開通"%(depth+1) if down_locked else "前往第 %d 層"%(depth+1))
 	if depth>World.MINES.SHALLOW_DEPTH:
 		stations.append(World.MINES.LIFT)
 		labels.append("升降台回山城")
 	for index in range(stations.size()):
 		var at: Vector2 = project.call(Vector2(stations[index])+Vector2(0.5,0.5))
-		draw_circle(at,10,Color("614c37"))
+		draw_circle(at,10,Color("6f685d") if stations[index]==World.MINES.DOWN and down_locked else Color("614c37"))
 		draw_string(font,at+Vector2(-4,5),str(index+1),HORIZONTAL_ALIGNMENT_LEFT,20,14,Color("fff0cb"))
-		var legend:=origin+Vector2(35+(index%2)*270,305+(index/2)*30)
+		var legend:=origin+Vector2(35+(index%2)*270,233+(index/2)*22)
 		draw_string(font,legend,"%d  %s"%[index+1,labels[index]],HORIZONTAL_ALIGNMENT_LEFT,240,15,Color("4b4539"))
+	# Side-cave survey point: a diamond (stations are circles) in the next free legend slot.
+	var survey:=MineSurveyUI.observation_status(data)
+	if not survey.is_empty():
+		var diamond_at: Vector2 = project.call(Vector2(survey.cell)+Vector2(0.5,0.5))
+		var fill:=Color("8a8f8a") if survey.blocker!="" else (Color("4f7f6a") if survey.seen else Color("2f6f86"))
+		var shape:=PackedVector2Array([diamond_at+Vector2(0,-11),diamond_at+Vector2(11,0),diamond_at+Vector2(0,11),diamond_at+Vector2(-11,0)])
+		draw_colored_polygon(shape,fill)
+		shape.append(shape[0])
+		draw_polyline(shape,Color("fff0cb"),1.5,true)
+		draw_string(font,diamond_at+Vector2(-7,5),"觀",HORIZONTAL_ALIGNMENT_LEFT,16,14,Color("fff0cb"))
+		var slot:=stations.size()
+		var state:="已記下" if survey.seen else "尚未觀察"
+		if not survey.seen and survey.blocker=="occupied":state="從手帳觀察"
+		elif not survey.seen and survey.blocker!="":state="暫緩觀察"
+		draw_string(font,origin+Vector2(35+(slot%2)*270,233+(slot/2)*22),"觀  側洞觀察點・%s"%state,HORIZONTAL_ALIGNMENT_LEFT,240,15,Color("4b4539"))
 	for id in data.players:
 		var person:Dictionary=data.players[id]
 		mark(project.call(Vector2(person.x,person.y)),Color("c96755") if id==own_id else Color("537ea4"),true)
 	var sign_info:=return_sign(region,int(data.players.get(own_id,{}).get("exploration_points",0)))
 	if not sign_info.is_empty():
-		draw_return_sign(origin,project.call(Vector2(sign_info.cell)+Vector2(0.5,0.5)),sign_info.hint,405.0)
-	draw_string(font,origin+Vector2(24,383),"紅點是你 · 藍點是朋友 · 鎬頭是礦料點",HORIZONTAL_ALIGNMENT_LEFT,510,14,Color("635944"))
-	draw_map_signals(origin,base,map_scale,cells)
+		draw_return_sign(origin,project.call(Vector2(sign_info.cell)+Vector2(0.5,0.5)),sign_info.hint,312.0)
+	draw_string(font,origin+Vector2(24,296),"紅點是你 · 藍點是朋友 · 鎬頭是礦料點",HORIZONTAL_ALIGNMENT_LEFT,510,14,Color("635944"))
+	draw_map_signals(origin,base,map_scale,cells,false)

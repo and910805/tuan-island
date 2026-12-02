@@ -65,7 +65,8 @@ static func refresh(app)->void:
 	var near_point:=region=="mine_%d"%page and nearby(person,point)
 	var near_table:=region=="jinguashi" and nearby(person,table)
 	var sample_full:=int(person.get("inventory",{}).get("gold_sample",0))>=World.MINE_SURVEY.REWARD_LIMIT
-	var fingerprint:=JSON.stringify([page,record,near_point,near_table,table,sample_full])
+	var on_floor:=region=="mine_%d"%page
+	var fingerprint:=JSON.stringify([page,record,near_point,near_table,table,sample_full,on_floor])
 	if app.modal.get_meta("survey_fingerprint","")==fingerprint:return
 	app.modal.set_meta("survey_fingerprint",fingerprint)
 	var body:VBoxContainer=app.modal.get_meta("survey_body")
@@ -142,6 +143,9 @@ static func refresh(app)->void:
 		var controls:=HBoxContainer.new()
 		controls.alignment=BoxContainer.ALIGNMENT_END
 		sheet.add_child(controls)
+		# Same floor but out of reach: open the mine map already routed to this floor's survey point.
+		if on_floor and not near_point:
+			Helpers.action(app,controls,"SurveyMapRoute","地圖路線",app._mine_survey_route.bind(page,return_site),true)
 		if return_site=="bobo_sort":
 			Helpers.action(app,controls,"SurveyBack","回礦樣整理桌",app._bobo_sort_menu,true)
 		elif not return_site.is_empty():
@@ -155,6 +159,54 @@ static func refresh(app)->void:
 
 static func nearby(person:Dictionary,cell:Vector2i)->bool:
 	return not person.is_empty() and Vector2(person.x,person.y).distance_to(Vector2(cell)+Vector2(0.5,0.5))<=3.2
+
+const GuardianUI=preload("res://scripts/sleepy_stone_guardian_ui.gd")
+const ShyUI=preload("res://scripts/shy_mushroom_ui.gd")
+const CrabUI=preload("res://scripts/stone_shelled_crab_ui.gd")
+const BLOCKER_TEXT:={"occupied":"觀察點有擺設，靠近後翻手帳觀察","spores":"孢子正飄過，等它過去","trial":"石像考驗進行中，等警示結束"}
+
+## Why the side-cave point is not offered as an interaction right now ("" = offered). main.gd's
+## interact scan and the map's survey route both call this, so the prompt and the map note agree.
+static func blocker(snapshot:Dictionary,point:Vector2i)->String:
+	if snapshot.get("objects",{}).has(World.key(point)):return "occupied"
+	if ShyUI.spores_moving(snapshot):return "spores"
+	if GuardianUI.trial_active(snapshot):return "trial"
+	return ""
+
+## Own-record view of this floor's survey point for the map. Unseen pages reveal no entry text.
+static func observation_status(snapshot:Dictionary)->Dictionary:
+	var depth:=World.MINES.depth_of(str(snapshot.get("region_id","")))
+	if depth<=0 or not World.MINE_SURVEY.POINTS.has(depth):return {}
+	var point:Vector2i=World.MINE_SURVEY.POINTS[depth]
+	var seen:bool=snapshot.get("mine_survey",{}).get("own_record",World.MINE_SURVEY.FRESH).get("seen",{}).get(str(depth),false)
+	var why:=blocker(snapshot,point)
+	var text:="B%d 側洞・%s"%[depth,"已記下「%s」"%World.MINE_SURVEY.entry(depth).get("title","") if seen else "尚未觀察"]
+	if not why.is_empty() and not seen:text+="・"+str(BLOCKER_TEXT[why])
+	return {"depth":depth,"cell":point,"seen":seen,"blocker":why,"text":text}
+
+## Shared by the HUD, action picker and map so the route reaches the visible prompt.
+static func floor_points(snapshot:Dictionary,person:Dictionary,region:String)->Dictionary:
+	var depth:=World.MINES.depth_of(region)
+	if depth<=0:return {}
+	var result:Dictionary={}
+	var survey:Vector2i=World.MINE_SURVEY.POINTS[depth]
+	if blocker(snapshot,survey).is_empty():result["mine_survey"]=Vector2(survey)+Vector2(0.5,0.5)
+	var stations:={"up":World.MINES.UP,"down":World.MINES.DOWN,"rest":World.MINES.REST,"service":World.MINES.SERVICE}
+	for station:String in stations:
+		if station!="down" or depth<World.MINES.MAX_DEPTH:result["mine_site:"+station]=Vector2(stations[station])+Vector2(0.5,0.5)
+	if depth>World.MINES.SHALLOW_DEPTH:result["mine_site:lift"]=Vector2(World.MINES.LIFT)+Vector2(0.5,0.5)
+	var mud_phase:=int(person.get("mud_alcove",0))
+	if depth==1 and mud_phase<2:
+		var cell:=World.MINES.MUD_GATE if mud_phase==0 else World.MINES.MUD_REWARD
+		result["mine_mud"]=Vector2(cell)+Vector2(0.5,0.5)
+	var unlocked:=int(snapshot.get("mine_depths",{}).get("unlocked",1))
+	result.merge(GuardianUI.points(snapshot,person,region,unlocked))
+	result.merge(ShyUI.points(snapshot,person,region,unlocked))
+	result.merge(CrabUI.points(snapshot,person))
+	result.merge(World.PORTER.interaction_points(snapshot,person))
+	result.merge(World.MEADOW_ADVENTURE.interaction_points(snapshot,person))
+	for cell:Vector2i in World.MINES.NODES:result["extract:"+World.key(cell)]=Vector2(cell)+Vector2(0.5,0.5)
+	return result
 
 static func select_page(app,page:int)->void:
 	app.modal.set_meta("survey_page",page)

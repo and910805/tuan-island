@@ -6,6 +6,7 @@ var previous_fishing:Dictionary={}
 var previous_time:float=-INF
 var previous_caught:int=0
 var observed_cast:bool=false
+var kept_species:=""
 
 func reset() -> void:
 	context.clear()
@@ -13,9 +14,11 @@ func reset() -> void:
 	previous_time=-INF
 	previous_caught=0
 	observed_cast=false
+	kept_species=""
 
 func update(snapshot:Dictionary,own_id:String) -> Array[String]:
 	var cues:Array[String]=[]
+	kept_species=""
 	var player:Dictionary=snapshot.get("players",{}).get(own_id,{})
 	if own_id.is_empty() or player.is_empty():
 		reset()
@@ -33,7 +36,9 @@ func update(snapshot:Dictionary,own_id:String) -> Array[String]:
 	elif fishing.is_empty() and not previous_fishing.is_empty():
 		var reel:=FishingFeedback.reel_for(snapshot,own_id,previous_fishing)
 		if reel.get("released",false):cues.append("fish_release")
-		elif caught>previous_caught:cues.append("fish_catch")
+		elif caught>previous_caught:
+			cues.append("fish_catch")
+			kept_species=str(reel.get("fish",""))
 		elif observed_cast:cues.append("fish_cancel")
 		observed_cast=false
 	elif fishing!=previous_fishing:

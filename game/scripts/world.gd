@@ -8384,12 +8384,7 @@ func _apply(token: String, action: String, p: Vector2i, extra: String, build_sty
 		var total:=int(player.get("fish_caught",0))
 		var day:=WEATHER.day_index(float(state.time))
 		var season:=WEATHER.season_on_day(day)
-		var spot:=SALT_PAN.fishing_water(p) if _region==SALT_PAN.REGION else "coast"
-		if _region==REGIONS.Springs.REGION:spot=REGIONS.Springs.spot(p)
-		if _region==REGIONS.HOME and WANGAN_COAST.FISHING_WATER.has_point(p):spot=WANGAN_COAST.FISHING_SPOT
-		if _region==REGIONS.HOME and WANGAN_COAST.STAR_POOL.has_point(p):spot=WANGAN_COAST.STAR_POOL_SPOT
-		if _region==REGIONS.HOME and STONE_WORKSHOP.fishing_spot(state,p):spot=STONE_WORKSHOP.FISHING_SPOT
-		if _region==REGIONS.HOME and STONE_WORKSHOP.shoal_spot(state,p):spot=STONE_WORKSHOP.SHOAL_SPOT
+		var spot:=fishing_spot_for(state,_region,p)
 		var result:=Collections.fishing_result(_region,season,total,player,fposmod(float(state.time),WEATHER.DAY_SECONDS),spot,WEATHER.rains(day,_region))
 		var fish_id:String=result.id
 		if total>=1000000000 or int(inv.get(fish_id,0))>=1000000000:return fail("釣魚紀錄或背包數量已達上限")
@@ -9007,6 +9002,28 @@ func _copper_rack_action(token:String,tile:Vector2i,action:String,extra:String)-
 
 ## Beimen allow-list (contract rejected_in_beimen as corrected by the lead).
 ## travel/transit/rescue/claim_milestone are resolved before this gate.
+static func fishing_spot_for(snapshot:Dictionary,region:String,p:Vector2i) -> String:
+	if region==SALT_PAN.REGION:return SALT_PAN.fishing_water(p)
+	if region==REGIONS.Springs.REGION:return REGIONS.Springs.spot(p)
+	if region==REGIONS.HOME:
+		if STONE_WORKSHOP.shoal_spot(snapshot,p):return STONE_WORKSHOP.SHOAL_SPOT
+		if STONE_WORKSHOP.fishing_spot(snapshot,p):return STONE_WORKSHOP.FISHING_SPOT
+		if WANGAN_COAST.STAR_POOL.has_point(p):return WANGAN_COAST.STAR_POOL_SPOT
+		if WANGAN_COAST.FISHING_WATER.has_point(p):return WANGAN_COAST.FISHING_SPOT
+	return "coast"
+
+static func fishing_available_at(snapshot:Dictionary,region:String,p:Vector2i,fish:String) -> bool:
+	var time:=float(snapshot.get("time",0.0))
+	var day:=WEATHER.day_index(time)
+	var season:=WEATHER.season_on_day(day)
+	var minute:=fposmod(time,WEATHER.DAY_SECONDS)
+	var rain:=WEATHER.rains(day,region)
+	var spot:=fishing_spot_for(snapshot,region,p)
+	# The first 23 outcomes include every ordinary shoal and the early rare-fish outcome.
+	for total in range(23):
+		if Collections.fishing_result(region,season,total,{},minute,spot,rain).id==fish:return true
+	return false
+
 func _salt_allowed(action: String, p: Vector2i, extra: String) -> bool:
 	if action in SALT_PAN.ACTIONS or action in CHEST_MOVES:return true
 	if action in ["fish_start","fish_catch"]:return not SALT_PAN.land(p)

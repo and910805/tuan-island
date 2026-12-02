@@ -233,11 +233,29 @@ func run()->void:
 	app.session._send_snapshot(1)
 	app._entered()
 	check(app.modal!=null and app.modal.get_meta("life_modal_layout","")=="return_news","A returning resident with a new note sees the welcome digest")
-	var preview_path:String=app.arg_value("return-news-preview","")
+	var digest:Control=app.modal
+	var unread:Label=digest.find_child("ReturnNewsNotes",true,false)
+	var unread_before:=int(app.session.snapshot.island_news.notes_unread)
+	var posted:Dictionary=app.session.world.act("partner","welcome-digest-followup","news_note",Vector2i.ZERO,"我在渡口，回來看看。")
+	check(posted.ok,"The other resident can leave a note while the digest is open")
+	app.session._send_snapshot(1)
+	check(app.modal==digest and unread.text.contains("%d 則未讀"%(unread_before+1)),"Open welcome digest updates the unread total in place")
+	var preview_path:String=app.arg_value("return-news-preview",OS.get_environment("TUAN_RETURN_NEWS_PREVIEW"))
 	if not preview_path.is_empty() and DisplayServer.get_name()!="headless":
+		var old_size:=root.size
+		var old_scale:int=app.sound.preferred_text_scale
+		root.size=Vector2i(1024,640)
+		app.sound.preferred_text_scale=3
+		app._apply_font_scale_tree()
+		app._layout_preview()
+		await create_timer(0.25).timeout
 		await process_frame
 		await RenderingServer.frame_post_draw
+		check(fully_visible(button_at(digest,"讀留言")) and fully_visible(button_at(digest,"島嶼近況")),"Digest actions fit at 1024x640 and 125% text")
 		check(root.get_texture().get_image().save_png(preview_path)==OK,"Return digest preview saved")
+		root.size=old_size
+		app.sound.preferred_text_scale=old_scale
+		app._apply_font_scale_tree()
 	var details:=button_at(app.modal,"島嶼近況")
 	if details!=null:details.pressed.emit()
 	await verify_live_project_news(app)
@@ -249,6 +267,11 @@ func run()->void:
 	check(acknowledge!=null and acknowledge.visible,"Return digest opens the live unread notes")
 	if acknowledge!=null:acknowledge.pressed.emit()
 	check(app.session.snapshot.island_news.notes_unread==0 and acknowledge!=null and not acknowledge.visible,"Acknowledgement updates the open board")
+	var back_to_digest:=button_at(app.modal,"返回回島近況")
+	check(back_to_digest!=null,"A returning reader has a direct route back from the note board")
+	if back_to_digest!=null:back_to_digest.pressed.emit()
+	var link:=button_at(app.modal,"讀留言")
+	check(app.modal.has_meta("live_return_news") and link!=null and not link.visible,"Returning to the digest reflects the acknowledged notes")
 	app._close_modal()
 	app.playing=false
 	app.session.snapshot=World.new().state
@@ -489,6 +512,13 @@ func verify_live_story_news(app) -> void:
 	button_at(app.modal,"重看風鈴節開幕").pressed.emit()
 	button_at(app.modal,"返回回島近況").pressed.emit()
 	check(app.modal.get_meta("life_modal_layout","")=="return_news","The welcome card has a direct replay and return path")
+	button_at(app.modal,"島嶼近況").pressed.emit()
+	button_at(app.modal,"重看風鈴節開幕").pressed.emit()
+	button_at(app.modal,"返回島嶼近況").pressed.emit()
+	var digest_back:=button_at(app.modal,"返回回島近況")
+	check(digest_back!=null,"Returning from a nested replay preserves the original digest route")
+	if digest_back!=null:digest_back.pressed.emit()
+	check(app.modal.has_meta("live_return_news"),"Nested replay returns through news to the same welcome summary")
 	world.state.picnic=original_picnic
 	world.state.dock_stage=original_dock
 	world.state.festival_story_open=original_opened

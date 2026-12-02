@@ -11,6 +11,7 @@ const HistoryIndex=preload("res://scripts/history_index.gd")
 const HistoryMap=preload("res://scripts/taiwan_memory_map_ui.gd")
 const LanyangUI=preload("res://scripts/lanyang_ui.gd")
 const MEMORY_TRIP:=&"travel_memory_destination"
+const FISH_TRIP:=&"travel_fish_destination"
 const NOTES:={
 	"dadaocheng":"從瑞芳鐵路門到臺北轉乘，抵達大稻埕。下車往東走是迪化街，往西走到河岸。這段車程以遊戲縮時呈現。",
 	"jibei":"從望安渡口轉乘到吉貝。上岸先找阿滬看潮位，再決定走岸邊觀察點或操作模型。",
@@ -140,7 +141,7 @@ static func open(app,station_id:String="",selected:String="")->void:
 	var person:Dictionary=s.get("players",{}).get(app.session.own_id,{})
 	if person.is_empty():return
 	var region:=str(s.get("region_id","home"))
-	var planned:=_tracked_memory_leg(app)
+	var planned:=_tracked_leg(app)
 	if selected.is_empty() and not planned.is_empty() and (station_id.is_empty() or station_id==planned.station):
 		station_id=planned.station
 		selected=planned.selection
@@ -172,6 +173,9 @@ static func _open_history_map(app) -> void:
 	HistoryMap.open(app,_return_from_history_map.bind(app,station,selected,scroll_y),place,_memory_trip.bind(app))
 
 static func _memory_trip(destination:String,app) -> Dictionary:
+	return route_to_region(app,destination)
+
+static func route_to_region(app,destination:String) -> Dictionary:
 	var snapshot:Dictionary=app.session.snapshot
 	var region:=str(snapshot.get("region_id","home"))
 	if destination==region or not snapshot.get("players",{}).has(app.session.own_id):return {}
@@ -187,12 +191,42 @@ static func _tracked_memory_leg(app) -> Dictionary:
 	if place.is_empty():return {}
 	return _memory_trip(HistoryIndex.PLACES[place].region,app)
 
+static func start_fish_trip(app,id:String,destination:Array,ticket:Dictionary) -> void:
+	if app.has_meta(MEMORY_TRIP):app.remove_meta(MEMORY_TRIP)
+	app.set_meta(FISH_TRIP,{"id":id,"region":destination[0],"cell":destination[1],"label":destination[2]})
+	app._travel_menu(ticket.station,ticket.selection)
+
+static func _tracked_leg(app) -> Dictionary:
+	var fish:Dictionary=app.get_meta(FISH_TRIP,{})
+	return _tracked_memory_leg(app) if fish.is_empty() else route_to_region(app,fish.region)
+
+static func fishing_site(destination:Dictionary) -> Dictionary:
+	return {"region":destination.region,"cell":destination.cell,"label":destination.label,"reach":3.0,
+		"fish":destination.id,"hide_onboarding":true}
+
+static func tracked_fishing_site(app) -> Dictionary:
+	var fish:Dictionary=app.get_meta(FISH_TRIP,{})
+	if fish.is_empty() or app.session.snapshot.get("region_id","home")!=fish.region:return {}
+	if fish.region=="jiaoxi" and World.WARM_SPRINGS.in_inn(app.session.snapshot.get("players",{}).get(app.session.own_id,{})):return {}
+	return fishing_site(fish)
+
+static func finish_fish_trip(app,fish:String) -> void:
+	var trip:Dictionary=app.get_meta(FISH_TRIP,{})
+	if trip.is_empty() or trip.id!=fish:return
+	app.remove_meta(FISH_TRIP)
+	if not is_instance_valid(app.map_view) or not is_instance_valid(app.modal):return
+	var stop:=app.modal.find_child("StopFishTrip",true,false) as Button
+	if stop!=null:
+		stop.hide()
+		app.map_view.set_walking_site({})
+		app._layout_preview.call_deferred()
+
 static func boarding_site(region:String,station:String) -> Dictionary:
 	var point:Dictionary=Transit.points(region).get(station,{})
 	return {"region":region,"cell":point.get("cell",World.REGIONS.exit_cell(region)),"label":point.get("label","田區路口")}
 
 static func tracked_boarding_site(app) -> Dictionary:
-	var leg:=_tracked_memory_leg(app)
+	var leg:=_tracked_leg(app)
 	if leg.is_empty():return {}
 	return boarding_site(str(app.session.snapshot.get("region_id","home")),leg.station)
 
@@ -336,7 +370,8 @@ static func refresh(app)->void:
 	var commissions:Dictionary=s.get("own_outlying_commissions",{})
 	var mining_pick:=World.active_mining_pick(p.inventory)
 	var tracked_place:=str(app.get_meta(MEMORY_TRIP,""))
-	var fingerprint:=JSON.stringify([region,station_id,selected,near,unlocked,flowers,salts,stars,Transit.tea_unlocked(s),dock_stage,book,mining_pick,commissions,tracked_place,World.JINGUASHI_REVISIT.unlocked(s) if region=="jinguashi" else false,World.SALT_REVISIT.unlocked(s) if region==SaltPan.REGION else false])
+	var fish_trip:Dictionary=app.get_meta(FISH_TRIP,{})
+	var fingerprint:=JSON.stringify([region,station_id,selected,near,unlocked,flowers,salts,stars,Transit.tea_unlocked(s),dock_stage,book,mining_pick,commissions,tracked_place,fish_trip,World.JINGUASHI_REVISIT.unlocked(s) if region=="jinguashi" else false,World.SALT_REVISIT.unlocked(s) if region==SaltPan.REGION else false])
 	if app.modal.get_meta("travel_fingerprint","")==fingerprint:return
 	app.modal.set_meta("travel_fingerprint",fingerprint)
 	var content:VBoxContainer=app.modal.get_meta("travel_body")
@@ -361,7 +396,9 @@ static func refresh(app)->void:
 		var target:=str(option.region)
 		if target==selected:chosen=option
 		var button:Button=app.button(str(option.label),func():
-			if target!=selected and app.has_meta(MEMORY_TRIP):app.remove_meta(MEMORY_TRIP)
+			if target!=selected:
+				if app.has_meta(MEMORY_TRIP):app.remove_meta(MEMORY_TRIP)
+				if app.has_meta(FISH_TRIP):app.remove_meta(FISH_TRIP)
 			app.modal.set_meta("travel_selected",target)
 			refresh(app))
 		button.name="SelectRoute_"+target;button.toggle_mode=true;button.button_pressed=target==selected
@@ -392,6 +429,9 @@ static func refresh(app)->void:
 		if not planned.is_empty() and planned.station==station_id and planned.selection==selected and HistoryIndex.PLACES[tracked_place].region!=selected:
 			var connection:=words(app,ticket,"前往%s・這一段先到%s"%[HistoryIndex.place_name(tracked_place),str(chosen.label)],15)
 			connection.name="TravelMemoryConnection"
+		if not fish_trip.is_empty():
+			var fish_label:=words(app,ticket,"找%s・目的地 %s"%[World.FISH[fish_trip.id].name,fish_trip.label],15)
+			fish_label.name="TravelFishConnection"
 		words(app,ticket,note(region,selected,mode),15)
 		if selected=="jinguashi" and mining_pick.is_empty():
 			words(app,ticket,"可在下坑路牌借公用鎬採 B1–B5，也可在西側水邊淘砂金或到坑口推礦車。",13)
@@ -660,7 +700,9 @@ static func arrived(app,origin:String,destination:String)->void:
 	var sprite:=Shell.picture(arrival_art(mode),80);sprite.custom_minimum_size=Vector2.ZERO;sprite.size=Vector2(80,60);sprite.position=Vector2(16,0);art_space.add_child(sprite)
 	sprite.name="ArrivalArt"
 	var title:Label=app.label("%s → %s"%[Shell.region_display_name(origin),Shell.region_display_name(destination)],16)
-	if not _tracked_memory_leg(app).is_empty():
+	if not tracked_fishing_site(app).is_empty():
+		title.text+="\n開啟周邊地圖找釣點" if app.controller_navigation else app.binding_text("\n{map} 開地圖找釣點")
+	elif not _tracked_leg(app).is_empty():
 		title.text+="\n開啟周邊地圖看乘車點" if app.controller_navigation else app.binding_text("\n{map} 開地圖看乘車點")
 	elif destination==World.GOLD_PANNING.REGION and not app.session.snapshot.get("history_memory",{}).get("mine_fieldwork",{}).get("panned",false):
 		title.text+="\n開啟周邊地圖找淘砂處" if app.controller_navigation else app.binding_text("\n{map} 開地圖找淘砂處")
