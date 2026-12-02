@@ -5,6 +5,7 @@ const IndexUI=preload("res://scripts/history_index_ui.gd")
 const Outline=preload("res://scripts/taiwan_outline.gd")
 const TaiwanMap=preload("res://scripts/taiwan_map.gd")
 const Pixel=preload("res://scripts/inventory_pixel_theme.gd")
+const Regions=preload("res://scripts/regions.gd")
 
 const LAYOUT:="taiwan_memory_map"
 const SELECTION:="taiwan_memory_place"
@@ -46,7 +47,7 @@ class Chart extends Control:
 			draw_circle(point,4.0,INK)
 		draw_rect(Rect2(Vector2.ZERO,MAP_SIZE),Color("809c7a"),false,1.0)
 
-static func open(app,return_to:Callable=Callable(),selected:String="") -> void:
+static func open(app,return_to:Callable=Callable(),selected:String="",resolve_trip:Callable=Callable()) -> void:
 	if not PINS.has(selected):selected="wangan"
 	var body:VBoxContainer=app._open_modal("台灣旅圖・地方記憶",false,true)
 	app.modal.set_meta("life_modal_layout",LAYOUT)
@@ -66,7 +67,7 @@ static func open(app,return_to:Callable=Callable(),selected:String="") -> void:
 	var group:=ButtonGroup.new()
 	var pins:Dictionary={}
 	for place:String in PINS:
-		var pin:Button=app.button(PINS[place][0],_select.bind(app,place))
+		var pin:Button=app.button(PINS[place][0],_select.bind(app,place,resolve_trip))
 		pin.name="TaiwanMemoryPin_"+place
 		pin.tooltip_text=Index.place_name(place)
 		pin.toggle_mode=true
@@ -95,20 +96,25 @@ static func open(app,return_to:Callable=Callable(),selected:String="") -> void:
 	var space:=Control.new()
 	space.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	guide.add_child(space)
+	if resolve_trip.is_valid():_add_label(app,guide,"TaiwanMemoryTripHint",15,MUTED)
 	var actions:=HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation",8)
 	actions.add_theme_constant_override("v_separation",6)
 	guide.add_child(actions)
-	var read:Button=app.button("查看這裡的記憶",_open_index.bind(app,return_to))
+	var read:Button=app.button("查看這裡的記憶",_open_index.bind(app,return_to,resolve_trip))
 	read.name="TaiwanMemoryOpen"
 	actions.add_child(read)
+	if resolve_trip.is_valid():
+		var trip:Button=app.button("查看前往車票",_open_trip.bind(app,resolve_trip))
+		trip.name="TaiwanMemoryTrip"
+		actions.add_child(trip)
 	if return_to.is_valid():
 		var back:Button=app.button("返回旅途車票",return_to)
 		back.name="TaiwanMemoryBack"
 		back.flat=true
 		actions.add_child(back)
 
-	_select(app,selected)
+	_select(app,selected,resolve_trip)
 	pins[selected].grab_focus.call_deferred()
 
 static func _add_label(app,parent:Control,id:String,extent:int,color:Color) -> void:
@@ -118,7 +124,7 @@ static func _add_label(app,parent:Control,id:String,extent:int,color:Color) -> v
 	label.add_theme_color_override("font_color",color)
 	parent.add_child(label)
 
-static func _select(app,place:String) -> void:
+static func _select(app,place:String,resolve_trip:Callable) -> void:
 	app.modal.set_meta(SELECTION,place)
 	var result:=Index.view(app.session.snapshot,Index.VIEW_PLACE,place,str(app.session.own_id))
 	var title:Label=app.modal.find_child("TaiwanMemoryTitle",true,false)
@@ -141,11 +147,31 @@ static func _select(app,place:String) -> void:
 	hint.visible=not next.is_empty()
 	collected.text="\n".join(names)
 	collected.visible=not names.is_empty()
+	if resolve_trip.is_valid():
+		var destination:String=Index.PLACES[place].region
+		var route:Dictionary=resolve_trip.call(destination)
+		var trip:=app.modal.find_child("TaiwanMemoryTrip",true,false) as Button
+		var trip_hint:=app.modal.find_child("TaiwanMemoryTripHint",true,false) as Label
+		trip.disabled=route.is_empty()
+		if destination==app.session.snapshot.get("region_id","home"):
+			trip_hint.text="你就在這裡。"
+		elif route.is_empty():
+			trip_hint.text="目前沒有可用的車票。"
+		elif route.selection!=destination:
+			trip_hint.text="先到%s，再轉乘。"%Regions.label(route.selection)
+		else:
+			trip_hint.text=""
+		trip_hint.visible=not trip_hint.text.is_empty()
 	app._layout_preview.call_deferred()
 
-static func _open_index(app,return_to:Callable) -> void:
+static func _open_index(app,return_to:Callable,resolve_trip:Callable) -> void:
 	var place:=str(app.modal.get_meta(SELECTION,"wangan"))
-	IndexUI.open(app,place,Index.VIEW_PLACE,open.bind(app,return_to,place))
+	IndexUI.open(app,place,Index.VIEW_PLACE,open.bind(app,return_to,place,resolve_trip))
+
+static func _open_trip(app,resolve_trip:Callable) -> void:
+	var place:=str(app.modal.get_meta(SELECTION,"wangan"))
+	var route:Dictionary=resolve_trip.call(Index.PLACES[place].region)
+	if not route.is_empty():app._travel_menu(route.station,route.selection,place)
 
 static func layout(app,bounds:Vector2) -> void:
 	var width:=minf(814.0,bounds.x-28.0)

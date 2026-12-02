@@ -301,7 +301,8 @@ func size_pass(size:Vector2i)->void:
 	expect_tracker("第一件事・種一株蘿蔔\n替剛種下的作物澆水\n%s 澆水 · 點那一格"%app.binding_label("water"),"water "+tag)
 	await tool_click("water",Vector2i(45,27))
 	check(w.state.crops.get("45,27",{}).get("wet",false)==true,"Click watered (%s)"%tag)
-	expect_tracker("第一件事・種一株蘿蔔\n作物正在長大，等它成熟\n成熟前可以先逛逛","wait "+tag)
+	var remaining:=ceili(float(World.CROPS.radish.time)-float(w.state.crops["45,27"].growth))
+	expect_tracker("第一件事・種一株蘿蔔\n約 %d 秒後可採收\n%s 地圖可找出貨箱"%[remaining,app.binding_label("map")],"wait "+tag)
 	# A real reconnect mid-crop must resume the current step, not restart hoeing.
 	await close_app()
 	if not await open_app(size,path):return
@@ -310,16 +311,32 @@ func size_pass(size:Vector2i)->void:
 	# Reconnection can offer the existing return-news modal; close it as a player
 	# would before continuing the tool-input portion of this test.
 	app._close_modal()
-	await refresh()
+	await stand(Vector2(42.5,32.5))
+	app.sound.activity_captions=true
+	app.sound.master_volume=0.5
+	app.sound.interface_volume=0.5
 	for i in 30:
 		if float(w.state.crops["45,27"].growth)>=float(World.CROPS.radish.time):break
 		w.step(5.0,true)
 	await refresh()
+	check(str(app.activity_caption.text)=="第一株作物熟了，可以回田裡採收。","Ripening gives a matching activity caption (%s)"%tag)
+	await create_timer(0.25).timeout
+	var cue:String=app.SoftAudio.FIRST_CROP_READY
+	check(app.sound.cue_kind==cue and app.sound.player.stream==app.sound.sounds[cue],"Ripening plays the dedicated cue (%s)"%tag)
+	var picture_dir:String=app.arg_value("qa-dir","")
+	if not picture_dir.is_empty() and DisplayServer.get_name()!="headless":
+		DirAccess.make_dir_recursive_absolute(picture_dir)
+		await RenderingServer.frame_post_draw
+		check(app.activity_caption.visible and root.get_texture().get_image().save_png(picture_dir.path_join("first-crop-ready-"+tag+".png"))==OK,"Capture visible ripening caption (%s)"%tag)
+	app.sound.cue_kind=""
+	await refresh()
+	await create_timer(0.25).timeout
+	check(app.sound.cue_kind!=cue,"Another mature snapshot does not replay the cue (%s)"%tag)
 	expect_tracker("第一件事・種一株蘿蔔\n作物熟了，用採收籃收成\n%s 採收 · 點成熟的作物"%app.binding_label("harvest"),"harvest "+tag)
 	app._entered()
 	check(str(app.toast.text)=="歡迎回來！作物熟了，用採收籃收成。","Entry hint follows mature crop (%s): %s"%[tag,app.toast.text])
 	app._close_modal()
-	await refresh()
+	await stand(Vector2(45.5,28.5))
 	await tool_click("harvest",Vector2i(45,27))
 	check(int(person().inventory.get("radish",0))>=1,"Click harvested a radish (%s)"%tag)
 	expect_tracker("✓ 第一株收成了\n把蘿蔔帶到出貨箱\n靠近出貨箱按 %s"%app.binding_label("interact"),"ship "+tag)
@@ -332,7 +349,6 @@ func size_pass(size:Vector2i)->void:
 	var crop_before:=int(person().inventory.radish)
 	check(shipping.selected_id=="radish" and shipping.cart.is_empty(),"First shipment selects the harvested crop without adding it (%s)"%tag)
 	check(shipping.notice.text.contains("第一次出貨") and shipping.notice.text.contains("＋"),"Shipping explains how to put one crop in the basket (%s)"%tag)
-	var picture_dir:String=app.arg_value("qa-dir","")
 	if not picture_dir.is_empty() and DisplayServer.get_name()!="headless":
 		DirAccess.make_dir_recursive_absolute(picture_dir)
 		await create_timer(0.22).timeout

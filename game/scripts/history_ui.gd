@@ -6,6 +6,9 @@ const Shell=preload("res://scripts/life_ui_shell.gd")
 const MemoryScene=preload("res://scripts/history_memory_scene.gd")
 const SourceScene=preload("res://scripts/history_source_scene.gd")
 const Wangan=World.WANGAN_MEMORY
+const PanUI=preload("res://scripts/gold_panning_ui.gd")
+const HaulUI=preload("res://scripts/ore_route_ui.gd")
+const MINE_MAP_BACK:="返回礦山記憶"
 const SERVICE:=Vector2i(33,29)
 const MINE_TIMELINE_URL:="https://www.gep.ntpc.gov.tw/xmdoc/cont?xsmsid=0Q018377887368898201"
 const MINE_EXHIBIT_URL:="https://tcmb.culture.tw/zh-tw/detail?id=561386&indexCode=Culture_Event"
@@ -87,6 +90,10 @@ static func refresh(app)->void:
 		beats_hauling.visible=delivered
 		panning.visible=not panned
 		hauling.visible=not delivered
+		var pan_walk:=app.modal.find_child("MineHistoryWalkToPan",true,false) as Button
+		pan_walk.visible=not panned and s.get("region_id")==World.GOLD_PANNING.REGION
+		var haul_walk:=app.modal.find_child("MineHistoryWalkToCart",true,false) as Button
+		haul_walk.visible=not delivered and s.get("region_id")==World.ORE_ROUTE.REGION
 		# One chapter illustration at a time; a chapter that is not (or no longer) recorded never shows its picture.
 		var recorded:={"MineHistoryPanning":panned,"MineHistoryHauling":delivered}
 		var chapter:String=app.modal.get_meta("mine_chapter","")
@@ -308,6 +315,15 @@ static func add_mining_page(app,body:VBoxContainer,return_to:Callable,from_journ
 		text(app,lines,page[0],18)
 		add_mine_beats(app,lines,page[1],true).visible=false
 		text(app,lines,page[2],15).name=page[1]
+		var panning:bool=page[1]=="MineHistoryPanning"
+		var next:Button=app.button("在地圖上找淘砂處" if panning else "在地圖上找運礦台車",func():
+			var site:=PanUI.walking_site() if panning else HaulUI.walking_site(app.session.snapshot)
+			if site.is_empty():return
+			var back:=open.bind(app,"jinguashi",Vector2i(-1,-1),return_to,from_journal)
+			app._map_menu(back,MINE_MAP_BACK,World.OAR_SIGN.NO_CELL,site))
+		next.name="MineHistoryWalkToPan" if panning else "MineHistoryWalkToCart"
+		next.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		lines.add_child(next)
 	index.append(text(app,body,"遊戲改編｜西岸淘砂處、台車停靠點和工資是為山城玩法設計的。",14))
 	app.modal.set_meta("mine_index",index)
 	# Chapter view: the illustration and that chapter's timeline are shown, and switched, together.

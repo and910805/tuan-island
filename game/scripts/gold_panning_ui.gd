@@ -36,6 +36,10 @@ const BAG_TEXT:="背包：含金礦料 %d"
 static func region_of(s:Dictionary) -> String:
 	return str(s.get("region_id","home"))
 
+static func walking_site() -> Dictionary:
+	return {"region":Gold.REGION,"cell":Gold.SITE,"label":Gold.SITE_NAME,"reach":Gold.REACH,
+		"arrived":"已到淘砂處・回到場景後與淘砂盤互動"}
+
 static func person_of(s:Dictionary,own_id:String) -> Dictionary:
 	var people:Variant=s.get("players",{})
 	if people is Dictionary and people.get(own_id) is Dictionary:return people[own_id]

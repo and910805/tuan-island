@@ -9,6 +9,7 @@ const FlowerNursery=preload("res://scripts/flower_nursery.gd")
 const SaltPan=preload("res://scripts/salt_pan.gd")
 const HistoryIndex=preload("res://scripts/history_index.gd")
 const HistoryMap=preload("res://scripts/taiwan_memory_map_ui.gd")
+const MEMORY_TRIP:=&"travel_memory_destination"
 const NOTES:={
 	"dadaocheng":"從瑞芳鐵路門到臺北轉乘，抵達大稻埕。下車往東走是迪化街，往西走到河岸。這段車程以遊戲縮時呈現。",
 	"jibei":"從望安渡口轉乘到吉貝。上岸先找阿滬看潮位，再決定走岸邊觀察點或操作模型。",
@@ -138,6 +139,10 @@ static func open(app,station_id:String="",selected:String="")->void:
 	var person:Dictionary=s.get("players",{}).get(app.session.own_id,{})
 	if person.is_empty():return
 	var region:=str(s.get("region_id","home"))
+	var planned:=_tracked_memory_leg(app)
+	if selected.is_empty() and not planned.is_empty() and (station_id.is_empty() or station_id==planned.station):
+		station_id=planned.station
+		selected=planned.selection
 	if station_id.is_empty():station_id=nearest(region,Vector2(person.x,person.y))
 	var content:VBoxContainer=app._open_modal("旅途車票 · 選一站出發")
 	app.modal.set_meta("life_modal_layout","travel_map")
@@ -158,11 +163,37 @@ static func _open_history_map(app) -> void:
 	var station:=str(app.modal.get_meta("travel_station",""))
 	var selected:=str(app.modal.get_meta("travel_selected",""))
 	var current_region:=str(app.session.snapshot.get("region_id",""))
-	var place:=HistoryIndex.place_for_region(selected)
+	var place:=str(app.get_meta(MEMORY_TRIP,""))
+	if place.is_empty():place=HistoryIndex.place_for_region(selected)
 	if place.is_empty():place=HistoryIndex.place_for_region(current_region)
 	var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
 	var scroll_y:=scroll.scroll_vertical if scroll!=null else 0
-	HistoryMap.open(app,_return_from_history_map.bind(app,station,selected,scroll_y),place)
+	HistoryMap.open(app,_return_from_history_map.bind(app,station,selected,scroll_y),place,_memory_trip.bind(app))
+
+static func _memory_trip(destination:String,app) -> Dictionary:
+	var snapshot:Dictionary=app.session.snapshot
+	var region:=str(snapshot.get("region_id","home"))
+	if destination==region or not snapshot.get("players",{}).has(app.session.own_id):return {}
+	# 蘭陽試作田走既有接駁，沒有一般鐵路站點。
+	if snapshot.get("picnic",false):
+		if region=="lanyang":return {"station":"","selection":"home"}
+		if region=="home" and destination=="lanyang":return {"station":"ferry","selection":"lanyang"}
+	var target:="home" if destination=="lanyang" else destination
+	return route_toward(snapshot,app.session.own_id,target)
+
+static func _tracked_memory_leg(app) -> Dictionary:
+	var place:=str(app.get_meta(MEMORY_TRIP,""))
+	if place.is_empty():return {}
+	return _memory_trip(HistoryIndex.PLACES[place].region,app)
+
+static func boarding_site(region:String,station:String) -> Dictionary:
+	var point:Dictionary=Transit.points(region).get(station,{})
+	return {"region":region,"cell":point.get("cell",World.REGIONS.exit_cell(region)),"label":point.get("label","田區路口")}
+
+static func tracked_boarding_site(app) -> Dictionary:
+	var leg:=_tracked_memory_leg(app)
+	if leg.is_empty():return {}
+	return boarding_site(str(app.session.snapshot.get("region_id","home")),leg.station)
 
 static func _return_from_history_map(app,station:String,selected:String,scroll_y:int) -> void:
 	app._travel_menu(station,selected)
@@ -230,7 +261,11 @@ static func ensure_footer(app,content:VBoxContainer)->HBoxContainer:
 	depart.add_theme_color_override("font_disabled_color",Color("7a7664"))
 	footer.add_child(depart)
 	var local_map:Button=app.button("攤開地方路線圖",func():
-		app._map_menu(app._travel_menu.bind(str(app.modal.get_meta("travel_station","")),str(app.modal.get_meta("travel_selected","")))))
+		var station:=str(app.modal.get_meta("travel_station",""))
+		var selected:=str(app.modal.get_meta("travel_selected",""))
+		var site:Dictionary={}
+		if not selected.is_empty():site=boarding_site(str(app.session.snapshot.get("region_id","home")),station)
+		app._map_menu(app._travel_menu.bind(station,selected),"返回旅途車票",World.OAR_SIGN.NO_CELL,site))
 	local_map.name="TravelLocalMap"
 	local_map.flat=true
 	local_map.add_theme_font_size_override("font_size",14)
@@ -299,7 +334,8 @@ static func refresh(app)->void:
 		app.modal.set_meta("travel_selected",selected)
 	var commissions:Dictionary=s.get("own_outlying_commissions",{})
 	var mining_pick:=World.active_mining_pick(p.inventory)
-	var fingerprint:=JSON.stringify([region,station_id,selected,near,unlocked,flowers,salts,stars,Transit.tea_unlocked(s),dock_stage,book,mining_pick,commissions,World.JINGUASHI_REVISIT.unlocked(s) if region=="jinguashi" else false,World.SALT_REVISIT.unlocked(s) if region==SaltPan.REGION else false])
+	var tracked_place:=str(app.get_meta(MEMORY_TRIP,""))
+	var fingerprint:=JSON.stringify([region,station_id,selected,near,unlocked,flowers,salts,stars,Transit.tea_unlocked(s),dock_stage,book,mining_pick,commissions,tracked_place,World.JINGUASHI_REVISIT.unlocked(s) if region=="jinguashi" else false,World.SALT_REVISIT.unlocked(s) if region==SaltPan.REGION else false])
 	if app.modal.get_meta("travel_fingerprint","")==fingerprint:return
 	app.modal.set_meta("travel_fingerprint",fingerprint)
 	var content:VBoxContainer=app.modal.get_meta("travel_body")
@@ -323,7 +359,10 @@ static func refresh(app)->void:
 	for option in options:
 		var target:=str(option.region)
 		if target==selected:chosen=option
-		var button:Button=app.button(str(option.label),func():app.modal.set_meta("travel_selected",target);refresh(app))
+		var button:Button=app.button(str(option.label),func():
+			if target!=selected and app.has_meta(MEMORY_TRIP):app.remove_meta(MEMORY_TRIP)
+			app.modal.set_meta("travel_selected",target)
+			refresh(app))
 		button.name="SelectRoute_"+target;button.toggle_mode=true;button.button_pressed=target==selected
 		button.custom_minimum_size=Vector2(150,40);button.add_theme_font_size_override("font_size",14)
 		button.icon=Art.icon("station") if target in Transit.LOCAL else Shell.icon("home" if target=="home" else ("pick" if target=="jinguashi" else "seed"))
@@ -348,6 +387,10 @@ static func refresh(app)->void:
 		for via in chosen.get("via",[]):itinerary.append(World.REGIONS.label(via))
 		itinerary.append(str(chosen.label))
 		words(app,ticket," → ".join(itinerary),14)
+		var planned:=_tracked_memory_leg(app)
+		if not planned.is_empty() and planned.station==station_id and planned.selection==selected and HistoryIndex.PLACES[tracked_place].region!=selected:
+			var connection:=words(app,ticket,"前往%s・這一段先到%s"%[HistoryIndex.place_name(tracked_place),str(chosen.label)],15)
+			connection.name="TravelMemoryConnection"
 		words(app,ticket,note(region,selected,mode),15)
 		if selected=="jinguashi" and mining_pick.is_empty():
 			words(app,ticket,"可在下坑路牌借公用鎬採 B1–B5，也可在西側水邊淘砂金或到坑口推礦車。",13)
@@ -602,6 +645,8 @@ static func layout_arrival(app,bounds:Vector2)->void:
 
 static func arrived(app,origin:String,destination:String)->void:
 	if (origin not in Transit.ROUTE and origin!="lanyang") or (destination not in Transit.ROUTE and destination!="lanyang"):return
+	var place:=str(app.get_meta(MEMORY_TRIP,""))
+	if not place.is_empty() and HistoryIndex.PLACES[place].region==destination:app.remove_meta(MEMORY_TRIP)
 	var previous=app.hud.get_node_or_null("TravelArrival")
 	if previous:app.hud.remove_child(previous);previous.queue_free()
 	var ribbon:=PanelContainer.new();ribbon.name="TravelArrival";ribbon.add_theme_stylebox_override("panel",Pixel.paper_style())
@@ -614,6 +659,10 @@ static func arrived(app,origin:String,destination:String)->void:
 	var sprite:=Shell.picture(arrival_art(mode),80);sprite.custom_minimum_size=Vector2.ZERO;sprite.size=Vector2(80,60);sprite.position=Vector2(16,0);art_space.add_child(sprite)
 	sprite.name="ArrivalArt"
 	var title:Label=app.label("%s → %s"%[Shell.region_display_name(origin),Shell.region_display_name(destination)],16)
+	if not _tracked_memory_leg(app).is_empty():
+		title.text+="\n開啟周邊地圖看乘車點" if app.controller_navigation else app.binding_text("\n{map} 開地圖看乘車點")
+	elif destination==World.GOLD_PANNING.REGION and not app.session.snapshot.get("history_memory",{}).get("mine_fieldwork",{}).get("panned",false):
+		title.text+="\n開啟周邊地圖找淘砂處" if app.controller_navigation else app.binding_text("\n{map} 開地圖找淘砂處")
 	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical=Control.SIZE_SHRINK_CENTER

@@ -1,6 +1,7 @@
 extends Control
 
 const FIRST_REPAIR_ROUTE := "first_repair"
+const SHIPPING_ROUTE := "shipping"
 const World=preload("res://scripts/world.gd")
 const Transit=preload("res://scripts/transit.gd")
 const XinpuArt=preload("res://scripts/xinpu_yard_art.gd")
@@ -25,6 +26,7 @@ const Opening=preload("res://scripts/wangan_opening.gd")
 const CanalArt=preload("res://scripts/lanyang_life_art.gd")
 const Revisit=World.LANYANG_REVISIT
 const OreRoute=World.ORE_ROUTE
+const OreRouteUI=preload("res://scripts/ore_route_ui.gd")
 const BoboCart=World.BOBO_EMPTY_CART
 const CartArt=preload("res://scripts/ore_route_art.gd")
 const PanArt=preload("res://scripts/gold_panning_art.gd")
@@ -243,6 +245,10 @@ var festival_pin:=Vector2i(-1,-1)
 var home_route_cells:Array[Vector2i]=[]
 var home_route_stamp:Array=[]
 signal home_route_hint(message:String)
+signal walking_site_hint(message:String)
+var walking_site:Dictionary={}
+var walking_site_route_cells:Array[Vector2i]=[]
+var walking_site_route_stamp:Array=[]
 const QIGU_MAP_HEIGHT:=374.0
 func _ready() -> void:
 	custom_minimum_size=Vector2(560,420)
@@ -258,6 +264,7 @@ func update_world(snapshot:Dictionary,id:String) -> void:
 		oar_world._region=str(snapshot.get("region_id","home"))
 	refresh_home_route()
 	refresh_qigu_route()
+	refresh_walking_site_route()
 	queue_redraw()
 
 ## 七股候鳥日路線（與一般 highlight_festival 分開）。空字串或未知站點＝清除。
@@ -266,6 +273,7 @@ var qigu_route_cells:Array[Vector2i]=[]
 var qigu_route_stamp:Array=[]
 
 func select_qigu_route(site:String)->void:
+	if not walking_site.is_empty():set_walking_site({})
 	qigu_route_site=site if World.QIGU.SITES.has(site) else ""
 	qigu_route_stamp.clear()
 	refresh_qigu_route()
@@ -309,6 +317,7 @@ func highlight_festival(cell:Vector2i)->void:
 	queue_redraw()
 
 func select_home_route(destination:String)->void:
+	if not walking_site.is_empty():set_walking_site({})
 	home_route="" if home_route==destination else destination
 	home_route_stamp.clear()
 	refresh_home_route()
@@ -392,11 +401,12 @@ func refresh_home_route()->void:
 	var bridge:=World.STONE_WORKSHOP.bridge_open(data)
 	var mill_visible:bool=data.get(World.MILL_RESTORATION.SITE_VISIBLE,false)
 	var loan_cell:=_loan_route_cell()
+	var shipping_cell:=World.SHIPPING.cell_for(data) if home_route==SHIPPING_ROUTE else World.SHIPPING.NO_CELL
 	var festival := _festival_destination()
 	if home_route==World.PORT_ERRAND.ACTION:
 		var inspecting:=int(data.get(World.PORT_ERRAND.VIEW_KEY,{}).get("step",0))==1
 		festival={"cell":World.PORT_ERRAND.SITE if inspecting else World.PORT_ERRAND.BOARD,"name":"棧橋巡查點" if inspecting else "渡口公告板"}
-	var signature:=[start,own_id,bridge,mill_visible,loan_cell,festival.get("cell"),hash(data.get("objects",{})),hash(data.get("edges",{})),
+	var signature:=[start,own_id,bridge,mill_visible,loan_cell,shipping_cell,festival.get("cell"),hash(data.get("objects",{})),hash(data.get("edges",{})),
 		hash(data.get("ground",{})),hash(data.get("forest",{})),hash(data.get("removed",{}))]
 	if signature==home_route_stamp:return
 	home_route_stamp=signature
@@ -409,6 +419,13 @@ func refresh_home_route()->void:
 	elif home_route=="mill":
 		summary="渡口磨坊" if mill_visible else "公告板・磨坊代辦"
 		goals.append(World.MILL_RESTORATION.APPROACH if mill_visible else World.MILL_RESTORATION.BOARD+Vector2i.DOWN)
+	elif home_route==SHIPPING_ROUTE:
+		if shipping_cell==World.SHIPPING.NO_CELL:
+			home_route_cells.clear()
+			home_route_hint.emit("出貨箱暫時被擋住了。")
+			return
+		summary="渡口出貨箱"
+		for offset:Vector2i in [Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP]:goals.append(shipping_cell+offset)
 	elif home_route == FIRST_REPAIR_ROUTE:
 		if not festival.is_empty():
 			summary = festival.name
@@ -476,6 +493,76 @@ func draw_home_route(origin:Vector2)->void:
 	draw_polyline(points,Color("edc85f"),2.0)
 	draw_circle(points[-1],5.0,Color("365352"))
 	draw_circle(points[-1],3.0,Color("ffe6a2"))
+
+func set_walking_site(site:Dictionary) -> void:
+	walking_site=site
+	walking_site_route_stamp.clear()
+	walking_site_route_cells.clear()
+	if site.is_empty():walking_site_hint.emit("Esc 回到島上")
+	else:refresh_walking_site_route()
+	queue_redraw()
+
+func refresh_walking_site_route() -> void:
+	if walking_site.is_empty():return
+	var region:=str(data.get("region_id","home"))
+	if region!=walking_site.region:
+		set_walking_site({})
+		return
+	if walking_site.get("activity","")==OreRoute.ACTION:
+		walking_site=OreRouteUI.walking_site(data)
+		if walking_site.is_empty():
+			set_walking_site({})
+			return
+	var person:Dictionary=data.get("players",{}).get(own_id,{})
+	if person.is_empty():return
+	var pos:=Vector2(person.x,person.y)
+	var start:=Vector2i(pos.floor())
+	var target:Vector2i=walking_site.cell
+	var reach:=float(walking_site.get("reach",3.2))
+	var near:=pos.distance_to(Vector2(target)+Vector2(0.5,0.5))<=reach
+	var stamp:=[own_id,start,near,walking_site,hash(data.get("objects",{})),hash(data.get("edges",{})),hash(data.get("ground",{})),
+		hash(data.get("forest",{})),hash(data.get("removed",{})),World.STONE_WORKSHOP.bridge_open(data)]
+	if stamp==walking_site_route_stamp:return
+	walking_site_route_stamp=stamp
+	walking_site_route_cells.clear()
+	var title:=str(walking_site.label)
+	if near:
+		walking_site_hint.emit(str(walking_site.get("arrived","已到%s・可查看車票"%title)))
+		return
+	# A land approach can serve a destination on water or on an occupied tile.
+	var goals:Array[Vector2i]=[]
+	var radius:=maxf(0.0,reach-sqrt(0.5))
+	var extent:=floori(radius)
+	for y in range(-extent,extent+1):
+		for x in range(-extent,extent+1):
+			var offset:=Vector2i(x,y)
+			if offset.length_squared()<=radius*radius:goals.append(target+offset)
+	var local:=World.new()
+	local.state=data
+	local._region=region
+	walking_site_route_cells=local.walk_route(own_id,start,goals,Rect2i(Vector2i.ZERO,World.SIZE))
+	if walking_site_route_cells.is_empty():
+		walking_site_hint.emit("目前沒有通往%s的路。"%title)
+	else:
+		walking_site_hint.emit("前往%s・步行 %d 格"%[title,walking_site_route_cells.size()])
+		walking_site_route_cells.push_front(start)
+
+func _draw_walking_site_route(base:Vector2,cell_scale:float,cells:Rect2i) -> void:
+	if walking_site.is_empty() or not cells.has_point(walking_site.cell):return
+	var dark:=Color("365352")
+	var light:=Color("ffe6a2")
+	for i in range(1,walking_site_route_cells.size()):
+		var previous:=walking_site_route_cells[i-1]
+		var next:=walking_site_route_cells[i]
+		if not cells.has_point(previous) or not cells.has_point(next):continue
+		var from:=base+(Vector2(previous)+Vector2(0.5,0.5))*cell_scale
+		var to:=base+(Vector2(next)+Vector2(0.5,0.5))*cell_scale
+		if i==1:from=from.lerp(to,0.5)
+		draw_line(from,to,dark,5.0,true)
+		draw_line(from,to,light,2.0,true)
+	var at:=base+(Vector2(walking_site.cell)+Vector2(0.5,0.5))*cell_scale
+	draw_arc(at,9.0,0.0,TAU,24,dark,5.0,true)
+	draw_arc(at,9.0,0.0,TAU,24,light,2.0,true)
 
 func configure_oar(site:Vector2i,editable:bool)->void:
 	oar_focus=site
@@ -1788,6 +1875,7 @@ func draw_jibei_map(origin:Vector2,viewer:Dictionary) -> void:
 	draw_map_signals(origin,base,scale_value,area)
 
 func draw_map_signals(origin:Vector2,base:Vector2,cell_scale:float,cells:=Rect2i(Vector2i.ZERO,World.SIZE)) -> void:
+	_draw_walking_site_route(base,cell_scale,cells)
 	if cells.has_point(festival_pin):
 		var at:=(base+(Vector2(festival_pin)+Vector2(0.5,0.5))*cell_scale).round()
 		var emblem:=Rect2(at-Vector2(12,33),Vector2(24,24))

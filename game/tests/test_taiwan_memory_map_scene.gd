@@ -137,10 +137,165 @@ func visit_map(label:String) -> void:
 	if not await tap("TravelMemoryMap"):return
 	await key(KEY_ESCAPE)
 	check(app.modal.get_meta("travel_selected","")==expected_route,"Escape from the map returns to the original ticket")
+	if not await tap("TravelMemoryMap"):return
+	if not await tap("TaiwanMemoryPin_wangan"):return
+	check(btn("TaiwanMemoryTrip").disabled,"The island you are already on does not offer a ticket")
+	if not await tap("TaiwanMemoryPin_jinguashi"):return
+	var trip_hint:=app.modal.find_child("TaiwanMemoryTripHint",true,false) as Label
+	check(trip_hint.text.contains("頭城"),"The map explains the first connection to an unvisited mine")
+	fits("TaiwanMemoryTrip")
+	fits("TaiwanMemoryBack")
+	await shot("memory-map-connection-"+label)
+	if not await tap("TaiwanMemoryOpen"):return
+	if not await tap("HistoryIndexBack"):return
+	if not await tap("TaiwanMemoryTrip"):return
+	check(app.modal.get_meta("travel_station","")=="ferry" and app.modal.get_meta("travel_selected","")=="toucheng","Opening a ticket after reading selects the first actual leg")
+	check(depart().disabled and app.session.snapshot.region_id=="home","The map neither boards nor bypasses the distance requirement")
+	await shot("ticket-first-connection-"+label)
+	if not await tap("TravelMemoryMap"):return
+	if not await tap("TaiwanMemoryPin_yilan"):return
+	if not await tap("TaiwanMemoryTrip"):return
+	check(app.modal.get_meta("travel_station","")=="ferry" and app.modal.get_meta("travel_selected","")=="lanyang","Yilan opens the direct Lanyang ticket")
 	await key(KEY_ESCAPE)
 
+func ride_to_mine() -> void:
+	await key(KEY_M)
+	if not await tap("LocalMapTravel"):return
+	if not await tap("TravelMemoryMap"):return
+	if not await tap("TaiwanMemoryPin_jinguashi"):return
+	if not await tap("TaiwanMemoryTrip"):return
+	var legs:=["toucheng","ruifang","jiufen","jinguashi"]
+	for i:int in legs.size():
+		var stop:String=legs[i]
+		check(app.modal.get_meta("travel_selected","")==stop,"Journey prefills the actual leg to "+stop)
+		if i==0:
+			if not await tap("TravelMemoryMap"):return
+			check(app.modal.get_meta(MemoryMap.SELECTION,"")=="jinguashi","Reopening the map keeps the final destination pin")
+			if not await tap("TaiwanMemoryBack"):return
+		if i<legs.size()-1:
+			var caption:=app.modal.find_child("TravelMemoryConnection",true,false) as Label
+			check(caption!=null and caption.text.contains("金瓜石"),"The ticket shows the intended destination across transfers")
+			fits("TravelMemoryConnection")
+		var cell:Vector2i=app.modal.get_meta("travel_cell")
+		if not await tap("TravelLocalMap"):return
+		check(app.map_view.walking_site.get("cell")==cell,"The local map marks the ticket's exact boarding stop")
+		var walk:PackedVector2Array=[]
+		for step:Vector2i in app.map_view.walking_site_route_cells:walk.append(Vector2(step)+Vector2(0.5,0.5))
+		if i==1:
+			check(walk.size()>2,"Head-town connection has a real walking path from the arrival street")
+			fits("WalkDestinationStatus")
+			await shot("toucheng-boarding-walk")
+		follow_walk(walk)
+		app.session._send_snapshot(1)
+		await frames(6)
+		check(app.map_view.walking_site_route_cells.is_empty(),"Walking within boarding range clears the route line")
+		var status:=app.modal.find_child("WalkDestinationStatus",true,false) as Label
+		check(status!=null and status.text.begins_with("已到"),"The map confirms arrival beside the stop")
+		if not await tap("LocalMapTravel"):return
+		check(app.modal.get_meta("travel_selected","")==stop,"Returning from the walking map retains the leg")
+		if not await tap("TravelDepart"):return
+		check(actor.region==stop,"Boards and arrives at "+stop)
+		if actor.region!=stop:return
+		if i==0:
+			var arrival:=app.hud.get_node_or_null("TravelArrival") as Control
+			check(arrival!=null and root.get_visible_rect().encloses(arrival.get_global_rect()),"Transfer arrival sign fits on screen")
+			await shot("memory-trip-transfer-arrival")
+		Travel.dismiss_arrival(app)
+		if i<legs.size()-1:
+			await key(KEY_M)
+			check(not app.map_view.walking_site.is_empty(),"Opening the next town map immediately marks the next boarding stop")
+			if not await tap("LocalMapTravel"):return
+			if i==0:await shot("memory-trip-second-ticket")
+	check(not app.has_meta(Travel.MEMORY_TRIP),"Arriving at the final destination clears the trip")
+	await key(KEY_M)
+	if not await tap("LocalMapTravel"):return
+	check(app.modal.find_child("TravelMemoryConnection",true,false)==null,"Normal ticket no longer shows transfer tracking after arrival")
+
+func follow_walk(walk:PackedVector2Array) -> void:
+	for waypoint:Vector2 in walk:
+		for tick in 5:
+			var delta:=waypoint-Vector2(actor.x,actor.y)
+			app.session.world.move_player(token,delta.normalized(),minf(delta.length(),0.25)/World.MOVE_TILES_PER_SECOND)
+		check(waypoint.distance_to(Vector2(actor.x,actor.y))<0.01,"Can walk the displayed route tile by tile")
+
+func first_gold_memory() -> void:
+	await key(KEY_ESCAPE)
+	await key(KEY_M)
+	check(app.map_view.walking_site.get("cell")==World.GOLD_PANNING.SITE,"The first mountain visit points to the panning bank")
+	if not await tap("JinguashiMapHistory"):return
+	if not await tap("MineHistoryWalkToPan"):return
+	check(app.map_view.walking_site.get("cell")==World.GOLD_PANNING.SITE and app.map_view.walking_site_route_cells.size()>1,"The locked memory can open an actual walking route to the bank")
+	check(btn("JinguashiMapHistory")==null,"The route map has one return control for the same memory")
+	fits("WalkDestinationStatus")
+	await shot("jinguashi-walk-to-pan")
+	await key(KEY_ESCAPE)
+	check(btn("MineHistoryWalkToPan")!=null,"Esc from the trail map returns to the mining memory")
+	if not await tap("MineHistoryWalkToPan"):return
+	var walk:=PackedVector2Array()
+	for step:Vector2i in app.map_view.walking_site_route_cells:walk.append(Vector2(step)+Vector2(0.5,0.5))
+	follow_walk(walk)
+	app.session._send_snapshot(1)
+	await frames(6)
+	var hint:=app.modal.find_child("WalkDestinationStatus",true,false) as Label
+	check(hint!=null and hint.text.begins_with("已到淘砂處"),"The bank approach ends in reach on land")
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	await key(KEY_E)
+	for step:String in World.GOLD_PANNING.STEPS:
+		if not await tap("GpAction"):return
+	var fieldwork:Dictionary=app.session.snapshot.get("history_memory",{}).get("mine_fieldwork",{})
+	check(fieldwork.get("panned",false) and int(actor.inventory.get("gold_ore",0))==1,"Finishing a real pan gives gold and records the memory")
+	await key(KEY_ESCAPE)
+	await key(KEY_M)
+	check(app.map_view.walking_site.get("cell")==World.ORE_ROUTE.STOPS[0],"The map switches from the recorded panning memory to loading the mine cart")
+	if not await tap("JinguashiMapHistory"):return
+	if not await tap("MineHistoryPanningLook"):return
+	var art:=app.modal.find_child("MineChapterArt",true,false) as TextureRect
+	check(art!=null and art.texture!=null and art.is_visible_in_tree(),"The earned gold-panning history opens as an illustrated page")
+	await shot("jinguashi-earned-gold-memory")
+
+func first_haul_memory() -> void:
+	var ore:=World.ORE_ROUTE
+	var previous_coins:int=actor.coins
+	await key(KEY_ESCAPE)
+	await key(KEY_M)
+	if not await tap("JinguashiMapHistory"):return
+	if not await tap("MineHistoryWalkToCart"):return
+	check(app.map_view.walking_site.get("cell")==ore.STOPS[0],"The second memory opens the route to the loading platform")
+	await shot("jinguashi-route-to-cart")
+	# Follow the actual cart location for loading, all six pushes, and unloading.
+	for stage:int in range(ore.LAST+1):
+		check(ore.stage(app.session.snapshot)==stage and app.map_view.walking_site.get("cell")==ore.cart_cell(stage),"The local route matches the cart at stage %d"%stage)
+		var walk:=PackedVector2Array()
+		for step:Vector2i in app.map_view.walking_site_route_cells:walk.append(Vector2(step)+Vector2(0.5,0.5))
+		follow_walk(walk)
+		app.session._send_snapshot(1)
+		await frames(6)
+		var hint:=app.modal.find_child("WalkDestinationStatus",true,false) as Label
+		check(hint!=null and hint.text.begins_with("已到"),"The route stops in reach of the cart")
+		if stage==ore.LAST:await shot("jinguashi-unload-approach")
+		await key(KEY_ESCAPE)
+		if stage==0:await key(KEY_ESCAPE)
+		await key(KEY_E)
+		if stage==0:
+			if not await tap("OrAction"):return
+			await key(KEY_ESCAPE)
+		var next:=0 if stage==ore.LAST else stage+1
+		check(ore.stage(app.session.snapshot)==next,"The interaction advances the regular cart from stage %d"%stage)
+		if ore.stage(app.session.snapshot)!=next:return
+		if stage!=ore.LAST:await key(KEY_M)
+	var fieldwork:Dictionary=app.session.snapshot.get("history_memory",{}).get("mine_fieldwork",{})
+	check(fieldwork.get("delivered",false) and actor.coins==previous_coins+ore.PAY,"The first unload awards wages and records the hauling memory")
+	await key(KEY_M)
+	check(app.map_view.walking_site.is_empty(),"Recording both memories clears the automatic map route")
+	if not await tap("JinguashiMapHistory"):return
+	if not await tap("MineHistoryHaulingLook"):return
+	var artwork:=app.modal.find_child("MineChapterArt",true,false) as TextureRect
+	check(artwork!=null and artwork.texture!=null and artwork.is_visible_in_tree(),"Completing the route opens the mining transport illustration")
+	await shot("jinguashi-earned-hauling-memory")
+
 func run() -> void:
-	create_timer(90.0).timeout.connect(func():check(false,"Taiwan memory map watchdog");quit(1))
+	create_timer(115.0).timeout.connect(func():check(false,"Taiwan memory map watchdog");quit(1))
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
 	for arg:String in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture-dir="):output=arg.trim_prefix("--capture-dir=")
@@ -180,6 +335,14 @@ func run() -> void:
 		await visit_map("%dx%d"%[extent.x,extent.y])
 		if is_instance_valid(app.modal):app._close_modal()
 	check(original==JSON.stringify(actor) and float(world.state.time)==clock,"Map navigation does not change the player profile or island clock")
+	root.size=Vector2i(1024,640)
+	app.sound.preferred_text_scale=3
+	app._apply_font_scale_tree()
+	await frames(8)
+	await ride_to_mine()
+	if actor.region==World.GOLD_PANNING.REGION:
+		await first_gold_memory()
+		if World.GOLD_PANNING.total(app.session.snapshot)==1:await first_haul_memory()
 	app.session.shutdown()
 	for suffix:String in ["",".bak",".tmp",".writer-lock"]:
 		if FileAccess.file_exists(path+suffix):DirAccess.remove_absolute(path+suffix)

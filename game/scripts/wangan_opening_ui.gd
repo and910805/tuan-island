@@ -196,7 +196,7 @@ static func tracker_text(app,step:Dictionary) -> String:
 				return "%s\n先按 %s 選%s種子\n%s 播種 · 點翻好的土"%[heading,app.binding_label("seeds"),name,app.binding_label("seed")]
 			return "%s\n%s\n%s 播種 · %s 換種子"%[heading,text,app.binding_label("seed"),app.binding_label("seeds")]
 		"water":return "%s\n%s\n%s 澆水 · 點那一格"%[heading,text,app.binding_label("water")]
-		"wait":return "%s\n%s\n成熟前可以先逛逛"%[heading,text]
+		"wait":return "%s\n約 %d 秒後可採收\n%s 地圖可找出貨箱"%[heading,int(step.remaining),app.binding_label("map")]
 		"harvest":return "%s\n%s\n%s 採收 · 點成熟的作物"%[heading,text,app.binding_label("harvest")]
 		"ship":return "✓ 第一株收成了\n%s\n靠近出貨箱按 %s"%[text,app.binding_label("interact")]
 	return ""

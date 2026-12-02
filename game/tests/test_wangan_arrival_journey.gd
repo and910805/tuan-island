@@ -1147,16 +1147,29 @@ func first_radish()->bool:
 	await expect_tracker("%s\n替剛種下的作物澆水\n%s 澆水 · 點那一格"%[HEADING,app.binding_label("water")],"water")
 	await done_click("water",target,"水分充足 · 照料 1／5",{},["committed","crops","players.crop_care","players.receipts"],"water")
 	expect_step("wait","after watering")
-	await expect_tracker("%s\n作物正在長大，等它成熟\n成熟前可以先逛逛"%HEADING,"wait")
 	var left:=ceili(float(World.CROPS.radish.time)-float(w.state.crops[k].growth))
+	await expect_tracker("%s\n約 %d 秒後可採收\n%s 地圖可找出貨箱"%[HEADING,left,app.binding_label("map")],"wait")
 	await refused_click("harvest",target,"還沒成熟，再等 %d 秒"%left,"harvest an unripe radish")
 	# While it grows: try the shipping bin before any harvest.
 	var bin:=Shipping.cell_for(w.state)
 	check(bin==Shipping.CELL and bin==Shipping.cell_for(snap()),"Shipping bin at %s"%str(bin))
+	await key(bound("map"))
+	var route_button:=app.modal.find_child("ShippingWalkRoute",true,false) as Button if is_instance_valid(app.modal) else null
+	if not check(route_button!=null,"Map opens with a shipping-bin route while the first crop grows"):return false
+	route_button.pressed.emit()
+	var approach:Array[Vector2i]=app.map_view.home_route_cells
+	var letter:Dictionary=app.map_view.letter_target(snap(),me)
+	check(letter.at==centre,"Selecting shipping leaves the planted field marked on the map")
+	if not check(approach.size()>1 and (approach.back()-bin).length_squared()==1,"Marked path ends one tile from the shipping bin"):return false
+	var shipping_stand:Vector2i=approach.back()
+	await close_modal_with_esc("shipping route")
 	var t_walk:=float(w.state.time)
-	if not await walk_to([bin+Vector2i(0,1)]+beside(bin),"to the bin while it grows"):return false
+	if not await walk_to([shipping_stand],"to the map-marked bin while it grows"):return false
 	check(float(w.state.time)>t_walk,"Walking took world time (%.2f s)"%(float(w.state.time)-t_walk))
 	expect_step("wait","at the bin while growing")
+	var at_bin:=Chapter.first_crop_step(snap(),me)
+	check(int(at_bin.remaining)<left,"Time until harvest decreases while walking to the shipping bin")
+	await expect_tracker("%s\n約 %d 秒後可採收\n%s 地圖可找出貨箱"%[HEADING,int(at_bin.remaining),app.binding_label("map")],"wait at the bin")
 	await key(bound("interact"))
 	var panel=app.modal
 	if check(panel is ShippingPanel,"Interact key at the bin opens the shipping panel (%s)"%str(panel)):

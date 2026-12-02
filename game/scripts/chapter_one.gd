@@ -227,7 +227,7 @@ static func first_crop_step(state: Dictionary, owner: String) -> Dictionary:
 			ready.append(at)
 		elif world.plot_dormant(plot,roofs.get(tile,{}),"home",at,now,roofs.has(tile) and glass.covered(state,tile,covered)):
 			dormant=true
-		elif plot.get("wet", false) == true:
+		elif catalog.has(kind) and plot.get("wet", false) == true:
 			growing.append(at)
 		else:
 			dry.append(at)
@@ -236,7 +236,10 @@ static func first_crop_step(state: Dictionary, owner: String) -> Dictionary:
 	if not dry.is_empty():
 		return {"id": "water", "text": "替剛種下的作物澆水", "cell": _closest_to_plot(dry)}
 	if not growing.is_empty():
-		return {"id": "wait", "text": "作物正在長大，等它成熟", "cell": _closest_to_plot(growing)}
+		var cell:=_closest_to_plot(growing)
+		var plot:Dictionary=crops["%d,%d"%[cell.x,cell.y]]
+		var remaining:=ceili(float(catalog[plot.kind].time)-float(plot.get("growth",0.0)))
+		return {"id": "wait", "text": "作物正在長大，等它成熟", "cell": cell, "remaining": remaining}
 	if not soil.is_empty():
 		var target:=_closest_to_plot(soil)
 		var target_key:="%d,%d"%[target.x,target.y]

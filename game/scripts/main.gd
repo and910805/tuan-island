@@ -2074,6 +2074,7 @@ func _offer_return_news(snapshot:Dictionary) -> void:
 
 func _disconnected() -> void:
 	playing=false
+	if has_meta(TravelUI.MEMORY_TRIP):remove_meta(TravelUI.MEMORY_TRIP)
 	life_panels.chest_move_pending={}
 	avatar_setup_queued=false
 	gather_hold.clear()
@@ -2232,6 +2233,9 @@ func _state_changed(snapshot:Dictionary,id:String) -> void:
 			if previous_crop_step.get("id")!=next_crop_step.get("id") or previous_crop_step.get("source")!=next_crop_step.get("source"):
 				# Pair the next hint with the confirmed field change in the next frame.
 				ui_clock=0.2
+			if previous_crop_step.get("id")=="wait" and next_crop_step.get("id")=="harvest":
+				sound.defer_action(SoftAudio.FIRST_CROP_READY)
+				_caption("第一株作物熟了，可以回田裡採收。",1)
 		var previous_push:float=view.ore_cart_push_started
 		var fresh_tools:Array=view.update_snapshot(snapshot,id)
 		if sound and playing:
@@ -5719,7 +5723,8 @@ func _dadaocheng_market_map(from_site:String)->void:
 	_map_menu(DadaochengNewYearUI.open.bind(self,from_site),"返回年貨夜市")
 	if is_instance_valid(map_view):map_view.highlight_festival(event.SITE_CELLS[target])
 
-func _travel_menu(station_id:String="",selected:String="") -> void:
+func _travel_menu(station_id:String="",selected:String="",memory_place:String="") -> void:
+	if not memory_place.is_empty():set_meta(TravelUI.MEMORY_TRIP,memory_place)
 	TravelUI.open(self,station_id,selected)
 	if station_id=="ferry":LifeTasks.add_achao_route_marker(self,"ferry")
 	_layout_preview.call_deferred()
@@ -5805,7 +5810,7 @@ func _star_walk_project() -> void:
 	repair.disabled=not available
 	column.add_child(repair)
 
-func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票",oar_site:=World.OAR_SIGN.NO_CELL) -> void:
+func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票",oar_site:=World.OAR_SIGN.NO_CELL,walking_site:Dictionary={}) -> void:
 	var for_oar:=oar_site!=World.OAR_SIGN.NO_CELL
 	var col:=_open_modal("木槳路標  {map}" if for_oar else "周邊地圖  {map}")
 	modal.set_meta("life_modal_layout","island_map")
@@ -5837,6 +5842,19 @@ func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票"
 	if at_home:_home_walk_controls(col)
 	elif session.snapshot.get("region_id")==World.QIGU.REGION:_qigu_walk_controls(col)
 	elif session.snapshot.get("region_id")==World.DRAGON_BANK.REGION and session.snapshot.get("picnic",false):_dragon_bank_walk_controls(col)
+	if walking_site.is_empty() and not return_to_ticket.is_valid():
+		walking_site=TravelUI.tracked_boarding_site(self)
+		if walking_site.is_empty() and session.snapshot.get("region_id")==World.GOLD_PANNING.REGION:
+			var fieldwork:Dictionary=session.snapshot.get("history_memory",{}).get("mine_fieldwork",{})
+			if not fieldwork.get("panned",false):walking_site=GoldPanUI.walking_site()
+			else:walking_site=OreRouteUI.walking_site(session.snapshot)
+	if not walking_site.is_empty():
+		var status:=modal_feedback if is_instance_valid(modal_feedback) else label("",15)
+		if status.get_parent()==null:col.add_child(status)
+		status.name="WalkDestinationStatus"
+		status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		map_view.walking_site_hint.connect(func(message:String):status.text=message)
+		map_view.set_walking_site(walking_site)
 	var map_heading:Node=col.get_parent().get_parent().get_child(0) if village_art_preview else col.get_child(0)
 	var trip_link:Button
 	if return_to_ticket.is_valid():
@@ -5849,7 +5867,7 @@ func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票"
 		trip_link=button("台灣旅圖",_travel_menu)
 		map_heading.add_child(trip_link)
 	trip_link.name="LocalMapTravel"
-	if session.snapshot.get("region_id")=="jinguashi":
+	if session.snapshot.get("region_id")=="jinguashi" and not (return_to_ticket.is_valid() and return_caption==HistoryUI.MINE_MAP_BACK):
 		var history_link:=button("礦山記憶",func():HistoryUI.open(self,"jinguashi",Vector2i(-1,-1),_map_menu))
 		history_link.name="JinguashiMapHistory"
 		map_heading.add_child(history_link)
@@ -5938,6 +5956,7 @@ func _home_walk_controls(col:VBoxContainer)->void:
 	col.move_child(controls,map_view.get_index())
 	var choices:Dictionary={}
 	var destinations:=[["ForestWalkRoute","西北資源林","forest"],["RiverWalkRoute","河灣橋","river"],["MillWalkRoute","渡口磨坊","mill"]]
+	destinations.push_front(["ShippingWalkRoute","渡口出貨箱",IslandMap.SHIPPING_ROUTE])
 	if World.CHAPTER_ONE.phase(session.snapshot) == "works":
 		destinations.push_front(["FirstRepairWalkRoute", "渡口公告板", IslandMap.FIRST_REPAIR_ROUTE])
 	if World.PUBLIC_TILLER.open(session.snapshot):destinations.append(["TillerWalkRoute","渡口農機架","tiller"])

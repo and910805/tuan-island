@@ -12,6 +12,7 @@ const HAND_CUES:=["hoe_soil","seed_drop","water_pour","wood_hit","stone_hit","cr
 const PORTER_CUES:=["porter_greet","porter_steps","porter_crate","porter_gift"]
 const JOURNAL_PAGE:="journal_page"
 const HARVEST_PLAQUE:="harvest_plaque"
+const FIRST_CROP_READY:="first_crop_ready"
 const LIGHTHOUSE_HORN:="lighthouse_horn"
 const KILN_SHUTTER:="kiln_shutter"
 const XINPU_WIND:="xinpu_wind"
@@ -122,7 +123,7 @@ static func synthesize_startup_cues() -> Dictionary:
 static func startup_cue_keys() -> PackedStringArray:
 	var keys:=PackedStringArray([
 		"action","reward","notice","memorial_bell","ceramic_chime","shell_chime","water_chime",
-		"warm_lantern","dragon_drum","dragon_paddle",JOURNAL_PAGE,HARVEST_PLAQUE,LIGHTHOUSE_HORN,
+		"warm_lantern","dragon_drum","dragon_paddle",JOURNAL_PAGE,HARVEST_PLAQUE,FIRST_CROP_READY,LIGHTHOUSE_HORN,
 		KILN_SHUTTER,XINPU_WIND,MEADOW_WARNING,PORTER_ROCK_WARNING,"cart_roll"
 	])
 	keys.append_array(FISHING_CUES+WORLD_CUES+HAND_CUES)
@@ -132,7 +133,7 @@ static func startup_cue_keys() -> PackedStringArray:
 
 func cue_gain(kind:String) -> float:
 	if kind in ["ceramic_chime","shell_chime","water_chime"]:return master_volume*ambience_volume
-	return master_volume*(interface_volume if kind in ["notice","reward"] else volume)
+	return master_volume*(interface_volume if kind in ["notice","reward",FIRST_CROP_READY] else volume)
 
 static func action_cue(action:String,animal:String,mill_claimed:=false) -> String:
 	match action:
@@ -385,6 +386,7 @@ static func make_cue(kind:String) -> AudioStreamWAV:
 	if kind=="dragon_paddle":duration=0.31
 	if kind==JOURNAL_PAGE:duration=0.43
 	if kind==HARVEST_PLAQUE:duration=0.37
+	if kind==FIRST_CROP_READY:duration=0.42
 	if kind==LIGHTHOUSE_HORN:duration=0.86
 	if kind==KILN_SHUTTER:duration=0.60
 	if kind==XINPU_WIND:duration=0.82
@@ -411,6 +413,11 @@ static func make_cue(kind:String) -> AudioStreamWAV:
 		var wave:=sin(TAU*frequency*t)*0.11
 		if kind=="reward":wave+=sin(TAU*659.25*t)*0.035
 		match kind:
+			FIRST_CROP_READY:
+				var second_age:=maxf(0.0,t-0.14)
+				wave=sin(TAU*523.25*t)*0.11*minf(t/0.012,1.0)*exp(-t*17.0)
+				wave+=sin(TAU*659.25*second_age)*0.08*minf(second_age/0.012,1.0)*exp(-second_age*17.0)
+				envelope=1.0
 			"haikou_flag","haikou_wood","haikou_shell","haikou_mixed","haikou_seat","haikou_phrase_wood","haikou_phrase_shell","haikou_phrase_mixed":
 				wave=_haikou_wave(kind,t,i)
 				envelope=1.0

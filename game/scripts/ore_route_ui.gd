@@ -79,6 +79,17 @@ static func cart_name(s:Dictionary) -> String:
 	if story_active(s):return StoryCart.label(s)
 	return Route.cart_label(s)
 
+static func walking_site(s:Dictionary) -> Dictionary:
+	if region_of(s)!=Route.REGION or s.get("history_memory",{}).get("mine_fieldwork",{}).get("delivered",false):return {}
+	var stage:=Route.stage(s)
+	var title:=Route.LOAD_NAME if stage==0 else (Route.UNLOAD_NAME if stage==Route.LAST else Route.CART_NAME)
+	var next:="裝一車礦料" if stage==0 else ("卸下礦料" if stage==Route.LAST else "把台車往前推一段")
+	if story_active(s):
+		title="波波的空車"
+		next="先把空車推到展覽處"
+	return {"region":Route.REGION,"activity":Route.ACTION,"cell":cart_point_cell(s),"label":title,
+		"reach":Route.REACH,"arrived":"已到%s・%s"%[title,next]}
+
 ## Route.preferred_interaction for whichever cart is at the cart point.
 static func preferred_interaction(s:Dictionary,position:Vector2,closest:String,points:Dictionary) -> String:
 	if closest==LanternVenue.PREFIX+"board":

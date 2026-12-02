@@ -314,6 +314,26 @@ func verify_local_walks()->void:
 	await place("home",Vector2(39.5,33.5))
 	app._map_menu()
 	await frames()
+	await press("ShippingWalkRoute")
+	var shipping:=World.SHIPPING.cell_for(w.state)
+	var path_to_bin:Array[Vector2i]=app.map_view.home_route_cells.duplicate()
+	check(path_to_bin.size()>1 and (path_to_bin.back()-shipping).length_squared()==1,"The route leads beside the current shipping bin")
+	var covered:Array[String]=[]
+	for cell:Vector2i in World.SHIPPING.CANDIDATES:
+		var cell_key:=World.key(cell)
+		if w.state.objects.has(cell_key):continue
+		w.state.objects[cell_key]={"type":"chair","owner":id}
+		covered.append(cell_key)
+		app.session._send_snapshot(1)
+		var destination:=World.SHIPPING.cell_for(w.state)
+		var path:Array[Vector2i]=app.map_view.home_route_cells
+		if destination==World.SHIPPING.NO_CELL:
+			check(path.is_empty() and str(control("HomeWalkRouteStatus").text).contains("被擋住"),"A fully blocked chest clears the route")
+		else:
+			check(path.size()>1 and (path.back()-destination).length_squared()==1,"The open map follows the relocated shipping bin")
+	for cell_key in covered:w.state.objects.erase(cell_key)
+	app.session._send_snapshot(1)
+	check(app.map_view.home_route_cells==path_to_bin,"Removing temporary obstacles restores the initial shipping route")
 	await press("ForestWalkRoute")
 	var forest:Array[Vector2i]=app.map_view.home_route_cells.duplicate()
 	check(not forest.is_empty() and World.WOODLAND.GROVE.has_point(forest.back()),"Map shows a walk to the woodland")
