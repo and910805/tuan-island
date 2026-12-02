@@ -241,6 +241,8 @@ func walk_to(site:String)->bool:
 func run()->void:
 	root.size=BASE
 	out_dir=ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()+"/work/salt/scene-check"
+	for arg:String in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture-dir="):out_dir=arg.trim_prefix("--capture-dir=")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	session=FixtureSession.new()
 	root.add_child(session)
@@ -620,6 +622,7 @@ func run()->void:
 	expect(shelter_err<0.25,"96x64 bus shelter drawn bottom-centred on BUS_SHELTER (err %.3f)"%shelter_err)
 
 	await main_routing(site_cells)
+	await first_salt_guidance()
 	view.queue_free()
 	session.queue_free()
 	await process_frame
@@ -697,3 +700,102 @@ func main_routing(site_cells:Dictionary)->void:
 	app.playing=false
 	app.queue_free()
 	await process_frame
+
+func first_salt_guidance()->void:
+	var app=load("res://main.tscn").instantiate()
+	app.village_art_preview=true
+	root.add_child(app)
+	app.set_process(false)
+	app.session.set_physics_process(false)
+	app.sound.preferred_text_scale=3
+	app._apply_font_scale_tree()
+	app.session.profile.token=ACTOR
+	var path:=OS.get_environment("TEMP").path_join("beimen-guidance-%d.json"%OS.get_process_id())
+	var started:bool=app.session.host(0,"初訪北門",path)==OK
+	expect(started,"An isolated host starts for the salt guidance journey")
+	if not started:
+		app.queue_free()
+		return
+	var game:World=app.session.world
+	var person:Dictionary=game.state.players[ACTOR]
+	# Start at the bus arrival with the prior chapter, letter and exact repair materials.
+	game.state.picnic=true
+	game.state.time=day_with("sunny")*Weather.DAY_SECONDS+30.0
+	var flowers:Dictionary=World.FLOWER_NURSERY.FRESH.duplicate(true)
+	flowers.complete=true
+	game.state.flower_nursery.players[ACTOR]=flowers
+	var record:Dictionary=Salt.RECORD.duplicate(true)
+	record.letter=true
+	game.state.salt_pan.players[ACTOR]=record
+	person.travel_book.visited[Salt.REGION]=true
+	for material:String in Salt.GATE_MATERIALS:person.inventory[material]=3*Salt.GATE_NEEDS_EACH[material]
+	person.region=Salt.REGION
+	person.x=Salt.ARRIVAL.x
+	person.y=Salt.ARRIVAL.y
+	app.playing=true
+	app.hud.show()
+	app.menu.hide()
+	app.session._send_snapshot(1)
+	root.size=Vector2i(1024,640)
+	await process_frame
+	if await walk_guidance(app,game,"worker","beimen-walk-to-worker") and await press_guidance(app,"SaltIntro"):
+		for gate in Salt.GATE_ROWS.size():
+			if not await walk_guidance(app,game,"gate:%d"%gate,"beimen-walk-to-gate" if gate==0 else ""):break
+			for material:String in Salt.GATE_MATERIALS:
+				if not await press_guidance(app,"SaltGive_%d_%s"%[gate,material]):break
+			expect(Salt.gate_full(game.state.salt_pan.gates[gate]),"The guide led to the required gate")
+		var pan:="pan:%d"%(Salt.PUBLIC_LOT*2)
+		if Salt.repaired(game.state) and await walk_guidance(app,game,pan,"beimen-walk-to-hand-pan") and await press_guidance(app,"SaltFlood"):
+			game.step(Salt.NEED+5.0,true,false)
+			app.session._send_snapshot(1)
+			await process_frame
+			if await press_guidance(app,"SaltRake"):
+				expect(int(person.inventory.get("sea_salt",0))==Salt.YIELD and Salt.phase(game.state,ACTOR)=="claim","Native guided journey earned the first sea salt")
+				app._map_menu()
+				expect(app.map_view.walking_site.is_empty(),"The intro path ends once the first hand-rake is recorded")
+				if await press_guidance(app,"BeimenMapHistory") and await press_guidance(app,"SaltWalkHeritage"):
+					if await walk_guidance(app,game,"heritage","beimen-walk-to-heritage",false) and await press_guidance(app,"SaltNote"):
+						expect(Salt.own_record(game.state,ACTOR).note,"Walking to the actual heritage sign records the note")
+	app._close_modal()
+	app.playing=false
+	app.session.shutdown()
+	app.queue_free()
+	await process_frame
+	for suffix:String in ["",".bak",".tmp",".writer-lock"]:
+		if FileAccess.file_exists(path+suffix):DirAccess.remove_absolute(path+suffix)
+
+func press_guidance(app,name:String)->bool:
+	var control:=app.modal.find_child(name,true,false) as Button if is_instance_valid(app.modal) else null
+	expect(control!=null and not control.disabled,"Can use "+name)
+	if control==null or control.disabled:return false
+	app.session.rates[1].clear()
+	control.pressed.emit()
+	for frame in 5:await process_frame
+	return true
+
+func walk_guidance(app,game:World,site:String,preview:String,open_map:=true)->bool:
+	if open_map:app._map_menu()
+	for frame in 7:await process_frame
+	var route:Array[Vector2i]=app.map_view.walking_site_route_cells
+	expect(not route.is_empty(),"Map provides a walking line for "+site)
+	if route.is_empty():return false
+	if not preview.is_empty():
+		await RenderingServer.frame_post_draw
+		expect(root.get_texture().get_image().save_png(out_dir.path_join(preview+".png"))==OK,"Screenshot written for "+site)
+	var person:Dictionary=game.state.players[ACTOR]
+	for tile:Vector2i in route:
+		var waypoint:=Vector2(tile)+Vector2(0.5,0.5)
+		for tick in 5:
+			var delta:=waypoint-Vector2(person.x,person.y)
+			game.move_player(ACTOR,delta.normalized(),minf(delta.length(),0.25)/World.MOVE_TILES_PER_SECOND)
+		expect(waypoint.distance_to(Vector2(person.x,person.y))<0.01,"Player can walk each shown salt route tile")
+	app.session._send_snapshot(1)
+	await process_frame
+	var status:=app.modal.find_child("WalkDestinationStatus",true,false) as Label
+	expect(status!=null and status.text.begins_with("已到"),"The map recognizes arrival beside "+site)
+	app._close_modal()
+	app._interact()
+	await process_frame
+	var opened:=str(app.modal.get_meta("salt_site","")) if is_instance_valid(app.modal) else ""
+	expect(opened==site,"Normal interaction opens %s at the route endpoint (got %s)"%[site,opened])
+	return opened==site

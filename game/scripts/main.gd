@@ -5379,6 +5379,7 @@ func _close_modal(keep_epilogue_music:=false) -> void:
 	bindings_panel=null
 	var room_text_return:=modal.get_meta("room_text_return") as LineEdit if is_instance_valid(modal) and modal.has_meta("room_text_return") else null
 	if modal:modal.hide();modal.queue_free();modal=null
+	life_panels.clear_view()
 	if is_instance_valid(modal_shade):modal_shade.hide();modal_shade.queue_free()
 	modal_shade=null
 	modal_feedback=null
@@ -5839,15 +5840,24 @@ func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票"
 		_oar_map_controls(col,oar_site)
 		_layout_preview.call_deferred()
 		return
-	if at_home:_home_walk_controls(col)
-	elif session.snapshot.get("region_id")==World.QIGU.REGION:_qigu_walk_controls(col)
-	elif session.snapshot.get("region_id")==World.DRAGON_BANK.REGION and session.snapshot.get("picnic",false):_dragon_bank_walk_controls(col)
 	if walking_site.is_empty() and not return_to_ticket.is_valid():
 		walking_site=TravelUI.tracked_boarding_site(self)
+		if walking_site.is_empty() and session.snapshot.get("region_id")==World.REGIONS.LANYANG:
+			walking_site=LanyangUI.walking_site(session.snapshot)
+		if walking_site.is_empty() and session.snapshot.get("region_id")==SaltUI.REGION:
+			walking_site=SaltUI.walking_site(session.snapshot)
+		if walking_site.is_empty() and session.snapshot.get("region_id") in World.TRANSIT.TEA_STOPS:
+			walking_site=IslandMap.tea_walking_site(session.snapshot,session.own_id)
+		if walking_site.is_empty() and session.snapshot.get("region_id")==World.DONGGANG_SHIPWRIGHT.REGION:
+			walking_site=DonggangUI.walking_site(session.snapshot)
 		if walking_site.is_empty() and session.snapshot.get("region_id")==World.GOLD_PANNING.REGION:
 			var fieldwork:Dictionary=session.snapshot.get("history_memory",{}).get("mine_fieldwork",{})
 			if not fieldwork.get("panned",false):walking_site=GoldPanUI.walking_site()
 			else:walking_site=OreRouteUI.walking_site(session.snapshot)
+	if at_home and return_caption!=HistoryUI.COAST_MAP_BACK:_home_walk_controls(col)
+	elif session.snapshot.get("region_id")==World.QIGU.REGION:_qigu_walk_controls(col)
+	elif session.snapshot.get("region_id")==World.DRAGON_BANK.REGION and session.snapshot.get("picnic",false):
+		_dragon_bank_walk_controls(col,walking_site.is_empty())
 	if not walking_site.is_empty():
 		var status:=modal_feedback if is_instance_valid(modal_feedback) else label("",15)
 		if status.get_parent()==null:col.add_child(status)
@@ -5871,12 +5881,12 @@ func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票"
 		var history_link:=button("礦山記憶",func():HistoryUI.open(self,"jinguashi",Vector2i(-1,-1),_map_menu))
 		history_link.name="JinguashiMapHistory"
 		map_heading.add_child(history_link)
-	elif session.snapshot.get("region_id")==SaltUI.REGION:
+	elif session.snapshot.get("region_id")==SaltUI.REGION and return_caption!=SaltUI.HERITAGE_MAP_BACK:
 		var salt_history:=button("鹽田記憶",func():SaltUI.open(self,"journal"))
 		salt_history.name="BeimenMapHistory"
 		map_heading.add_child(salt_history)
 	var memory_place:String=preload("res://scripts/history_index.gd").place_for_region(str(session.snapshot.get("region_id","")))
-	if memory_place in ["yilan","wangan","donggang","maokong","yingge"]:
+	if return_caption!=HistoryUI.COAST_MAP_BACK and memory_place in ["yilan","wangan","donggang","maokong","yingge"]:
 		var place_memory:=button("地方記憶",func():preload("res://scripts/history_index_ui.gd").open(self,memory_place,"place",_map_menu))
 		place_memory.name="MapPlaceMemory"
 		map_heading.add_child(place_memory)
@@ -5921,12 +5931,12 @@ func _qigu_map_target(site:String="") -> void:
 	next.set_pressed_no_signal(site.is_empty())
 	deck.set_pressed_no_signal(site=="deck")
 
-func _dragon_bank_walk_controls(col:VBoxContainer)->void:
+func _dragon_bank_walk_controls(col:VBoxContainer,select_board:=true)->void:
 	var bank:=World.DRAGON_BANK
 	var controls:=HFlowContainer.new()
 	controls.add_theme_constant_override("h_separation",8)
 	col.add_child(controls)
-	col.move_child(controls,map_view.get_index())
+	if select_board:col.move_child(controls,map_view.get_index())
 	var choices:={}
 	var map:=map_view
 	for site:String in ["board"]+bank.SITE_IDS:
@@ -5937,15 +5947,18 @@ func _dragon_bank_walk_controls(col:VBoxContainer)->void:
 		choices[site]=route
 	var status:=label("",15)
 	status.name="DragonBankRouteStatus"
+	status.visible=select_board
 	col.add_child(status)
-	col.move_child(status,map_view.get_index())
+	if select_board:col.move_child(status,map_view.get_index())
 	map.home_route_hint.connect(func(message:String):
 		status.text=message
+		status.visible=not map.home_route.is_empty()
 		var available:=bank.sites(map.data)
 		for site:String in choices:
 			choices[site].visible=site=="board" or available.has(site)
 			choices[site].set_pressed_no_signal(map.home_route==bank.PREFIX+site))
-	map.select_home_route(bank.PREFIX+"board")
+	if select_board:map.select_home_route(bank.PREFIX+"board")
+	else:map.refresh_home_route()
 
 func _home_walk_controls(col:VBoxContainer)->void:
 	modal.set_meta("home_walk_routes",true)
@@ -6404,7 +6417,8 @@ func _calendar_open_route(id:String,region:String)->void:
 		var destination:=region if region!="lanyang" else "home"
 		var next:=TravelUI.route_toward(snapshot,session.own_id,destination)
 		if not next.is_empty():_travel_menu(str(next.station),str(next.selection));return
-	_map_menu(FestivalCalendarUI.open.bind(self,id),"返回節慶日曆")
+	var walking_site:=DonggangUI.walking_site(snapshot) if id==World.DONGGANG_SHIPWRIGHT.KEY else {}
+	_map_menu(FestivalCalendarUI.open.bind(self,id),"返回節慶日曆",World.OAR_SIGN.NO_CELL,walking_site)
 	if here!=region or not is_instance_valid(map_view):return
 	var prep_stop:=HuazhaiFestivalArt.next_preparation_stop(snapshot) if id=="huazhai" else 0
 	var festival_pin:Vector2i=World.HUAZHAI.STATION_CELLS[prep_stop] if prep_stop>0 else _calendar_site(id)
@@ -7337,6 +7351,7 @@ func _confirm_member_removal(target_id:String,display_name:String,block:bool) ->
 
 func _exit_tree()->void:
 	_stop_compatibility_draw_pacing()
+	life_panels.clear_view()
 	# Blueprint nodes first: unhook Session signals and drop the overlay/strip
 	# (which reference shared village art and item icons) before the texture
 	# caches below are cleared. dispose() never deletes a pending record.

@@ -75,17 +75,20 @@ var modal: Control
 var updates: Array[Callable] = []
 var chest_move_pending: Dictionary = {}
 
+func clear_view() -> void:
+	updates.clear()
+	modal = null
+
 func refresh(app) -> void:
 	if not is_instance_valid(modal) or app.modal != modal:
-		updates.clear()
-		modal = null
+		clear_view()
 		return
 	var person: Dictionary = app.session.snapshot.get("players", {}).get(app.session.own_id, {})
 	for update in updates:
 		update.call(person)
 
 func begin(app, title: String) -> VBoxContainer:
-	updates.clear()
+	clear_view()
 	var content: VBoxContainer = app._open_modal(title)
 	modal = app.modal
 	return content

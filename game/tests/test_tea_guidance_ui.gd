@@ -45,6 +45,73 @@ func home_letter_map(cell:Vector2i,expected_text:String,name:String)->void:
 	check(target.get("tea_route",false) and target.get("at")==Vector2(cell)+Vector2(0.5,0.5) and str(target.get("text","")).contains(expected_text),"Home map marks the current tea objective: "+name)
 	await shot(name)
 	app._close_modal()
+
+func walk_to_tea_site(expected:Vector2i,name:String)->bool:
+	app._map_menu()
+	await settle()
+	var site:Dictionary=app.map_view.walking_site
+	check(site.get("cell")==expected,"Walking map chooses the expected tea site: "+name)
+	if site.get("cell")!=expected:return false
+	var route:Array=app.map_view.walking_site_route_cells
+	check(not route.is_empty(),"A walk is marked from the starting position: "+name)
+	if not output.is_empty():await create_timer(0.22).timeout
+	await shot(name)
+	var player:Dictionary=world.state.players[actor]
+	for tile:Vector2i in route:
+		var waypoint:=Vector2(tile)+Vector2(0.5,0.5)
+		for tick in range(7):
+			var delta:=waypoint-Vector2(player.x,player.y)
+			world.move_player(actor,delta.normalized(),minf(delta.length(),0.25)/World.MOVE_TILES_PER_SECOND)
+		check(waypoint.distance_to(Vector2(player.x,player.y))<0.01,"The plotted step can be walked: "+str(tile))
+	await settle()
+	var status:=app.modal.find_child("WalkDestinationStatus",true,false) as Label
+	check(status!=null and status.text.begins_with("已到"),"Map recognizes the arrival: "+name)
+	app._close_modal()
+	app._interact()
+	await settle()
+	return true
+
+func press_station(name:String)->bool:
+	var control:=app.modal.find_child(name,true,false) as Button if is_instance_valid(app.modal) else null
+	check(control!=null and not control.disabled,"Arrived at the real interaction for "+name)
+	if control==null or control.disabled:return false
+	app.session.rates[1].clear()
+	control.pressed.emit()
+	await settle()
+	return true
+
+func workshop_walk()->void:
+	if not await walk_to_tea_site(Tea.POTTER,"walk-to-potter"):return
+	if not await press_station("TeaPotter"):return
+	check(app.objective.text.contains("燒") and app.selected_label.text.contains("公共工坊"),"Starter clay leads to firing and contextual tools")
+	app._close_modal()
+	if not await walk_to_tea_site(Tea.KILN,"walk-to-kiln"):return
+	if not await press_station("TeaFire"):return
+	world.step(Tea.KILN_SECONDS,true)
+	await settle()
+	check(app.objective.text.contains("取出陶罐"),"Actual completed kiln updates HUD")
+	app._close_modal()
+	await tea_map(Tea.KILN,false,"yingge-kiln-map")
+	await shot("kiln-ready-hud")
+	app._tea_next_step()
+	await settle()
+	check(app.modal.get_meta("tea_site")=="kiln","Local next step opens the correct station")
+	if not await press_station("TeaFireTake"):return
+	app._close_modal()
+	if not await walk_to_tea_site(World.TRANSIT.STATIONS.yingge.cell,"walk-back-to-transfer"):return
+	check(app.modal.get_meta("travel_station","")=="transfer","The route ends beside the actual transfer sign")
+	var next:=app.modal.find_child("TravelDepart",true,false) as Button
+	if next==null or next.disabled or app.modal.get_meta("travel_selected")!="maokong":
+		app._tea_next_step()
+		await settle()
+	if not await press_station("TravelDepart"):return
+	check(world.state.players[actor].region=="maokong","Actual transfer reaches the tea garden")
+	if not await walk_to_tea_site(Tea.TEA_NODES[0],"walk-to-tea-bush"):return
+	if not await press_station("TeaPick"):return
+	app._close_modal()
+	if not await walk_to_tea_site(Tea.ROASTER,"walk-to-roaster"):return
+	if not await press_station("TeaLight"):return
+	app._close_modal()
 func working_frames()->void:
 	if output.is_empty():return
 	var old_motion:bool=app.view.reduced_motion
@@ -146,34 +213,7 @@ func run()->void:
 		if depart!=null:depart.pressed.emit()
 		await settle()
 		check(world.state.players[actor].region==route[2],"The actual journey arrives at "+route[2])
-	place("home",Tea.RECEIVER)
-	world.state.players[actor].travel_book.visited.yingge=true
-	await settle()
-	preload("res://scripts/travel_ui.gd").open_toward(app,"yingge")
-	await settle()
-	check(app.modal.get_meta("travel_selected")=="yingge","An already visited workshop can use its through ticket")
-	app._close_modal()
-	place("yingge",Tea.POTTER)
-	app.session.perform("tea_potter",Tea.POTTER)
-	await settle()
-	check(app.objective.text.contains("燒") and app.selected_label.text.contains("公共工坊"),"Starter clay leads to firing and contextual tools")
-	place("yingge",Tea.KILN)
-	app.session.perform("tea_fire",Tea.KILN)
-	await settle()
-	world.step(Tea.KILN_SECONDS,true)
-	await settle()
-	check(app.objective.text.contains("取出陶罐"),"Actual completed kiln updates HUD")
-	await tea_map(Tea.KILN,false,"yingge-kiln-map")
-	await shot("kiln-ready-hud")
-	tracker.pressed.emit()
-	await settle()
-	check(app.modal.get_meta("tea_site")=="kiln","Local next step opens the correct station")
-	app._close_modal()
-	app.session.perform("tea_fire_take",Tea.KILN)
-	place("maokong",Tea.TEA_NODES[0])
-	app.session.perform("tea_pick",Tea.TEA_NODES[0])
-	place("maokong",Tea.ROASTER)
-	app.session.perform("tea_roast",Tea.ROASTER,"light")
+	await workshop_walk()
 	await settle()
 	await working_frames()
 	world.step(Tea.ROAST_SECONDS.light,true)
@@ -226,9 +266,14 @@ func run()->void:
 	app.session.perform("tea_fire_take",Tea.KILN)
 	await settle()
 	check(int(bag.get("tea_jar",0))==1 and app.objective.text.contains("包裝烘焙茶"),"Replacement jar returns guidance to packaging the same roasted tea")
-	place("maokong",Tea.PACKER)
-	app.session.perform("tea_pack",Tea.PACKER,"light:jar")
-	app.session.perform("tea_ship",Tea.PACKER)
+	# Resume at the garden's arrival point after the separate repair fixture.
+	place("maokong",Vector2i(World.TRANSIT.STATIONS.maokong.arrival)-Vector2i(0,1))
+	await settle()
+	if await walk_to_tea_site(Tea.PACKER,"walk-to-packer"):
+		if await press_station("TeaPackJar"):
+			await press_station("TeaPackConfirm")
+			await press_station("TeaShip")
+		app._close_modal()
 	world.step(Tea.SHIPPING_SECONDS,true)
 	await settle()
 	await tea_map(World.TRANSIT.STATIONS.maokong.cell,true,"maokong-delivery-map")
@@ -244,6 +289,10 @@ func run()->void:
 	app.session.perform("tea_sell",Tea.RECEIVER)
 	await settle()
 	check(app.objective.text.contains("寄回"),"Settlement switches to manual return")
+	preload("res://scripts/travel_ui.gd").open_toward(app,"yingge")
+	await settle()
+	check(app.modal.get_meta("travel_selected")=="yingge","An already visited workshop can use its through ticket")
+	app._close_modal()
 	for size in [Vector2i(1024,640),Vector2i(1280,800)]:
 		root.size=size
 		await settle()

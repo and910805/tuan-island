@@ -11,6 +11,7 @@ const MagongArt=preload("res://scripts/magong_fireworks_art.gd")
 const LukangArt=preload("res://scripts/lukang_egg_day_art.gd")
 const DonggangArt=preload("res://scripts/donggang_harbor_art.gd")
 const DonggangHost=preload("res://scripts/donggang_shipwright_host.gd")
+const DonggangUI=preload("res://scripts/donggang_shipwright_ui.gd")
 const Xingang=preload("res://scripts/xingang_pottery.gd")
 const Pinglin=preload("res://scripts/pinglin_tea_street.gd")
 const Chishang=preload("res://scripts/chishang_valley.gd")
@@ -24,6 +25,7 @@ const Items=preload("res://scripts/inventory_item_art.gd")
 const TransitArt=preload("res://scripts/transit_art.gd")
 const Opening=preload("res://scripts/wangan_opening.gd")
 const CanalArt=preload("res://scripts/lanyang_life_art.gd")
+const LanyangUI=preload("res://scripts/lanyang_ui.gd")
 const Revisit=World.LANYANG_REVISIT
 const OreRoute=World.ORE_ROUTE
 const OreRouteUI=preload("res://scripts/ore_route_ui.gd")
@@ -31,6 +33,7 @@ const BoboCart=World.BOBO_EMPTY_CART
 const CartArt=preload("res://scripts/ore_route_art.gd")
 const PanArt=preload("res://scripts/gold_panning_art.gd")
 const Salt=World.SALT_PAN
+const SaltUI=preload("res://scripts/salt_pan_ui.gd")
 const SaltRevisitUI=preload("res://scripts/salt_revisit_ui.gd")
 const Tea=World.TEA_CERAMICS
 const TeaGuide=preload("res://scripts/tea_guidance.gd")
@@ -217,6 +220,20 @@ static func tea_map_guide(snapshot:Dictionary,owner:String) -> Dictionary:
 	var destination:String=step.region
 	return {"target":step.cell if destination==region else World.TRANSIT.STATIONS[region].cell,
 		"title":step.title,"destination":str(TeaGuide.PLACES[destination]),"travelling":destination!=region}
+
+static func tea_walking_site(snapshot:Dictionary,owner:String) -> Dictionary:
+	var guide:=tea_map_guide(snapshot,owner)
+	if guide.is_empty():return {}
+	var region:String=snapshot.region_id
+	var target:Vector2i=guide.target
+	var labels:Dictionary={Tea.TEA_NPC:"茶茶",Tea.ROASTER:"烘焙台",Tea.PACKER:"包裝寄運台"} if region==Tea.MAOKONG else {Tea.POTTER:"陶師的工作桌",Tea.KILN:"製罐窯",Tea.CLAY:"備土台"}
+	var title:String=labels.get(target,"採茶區" if target in Tea.TEA_NODES else guide.title)
+	var instruction:="收起地圖，與工作點互動"
+	if guide.travelling:
+		title=World.TRANSIT.points(region).transfer.label
+		instruction="收起地圖，和站牌互動前往%s"%guide.destination
+	return {"activity":"tea_workshop","region":region,"cell":target,"label":title,
+		"reach":2.2,"arrived":"已到%s・%s"%[title,instruction]}
 
 func draw_return_sign(origin:Vector2,at:Vector2,hint:String,hint_y:=67.0) -> void:
 	draw_texture_rect(Shell.icon("home"),Rect2(at+Vector2(-11,-34),Vector2(22,22)),false)
@@ -508,11 +525,15 @@ func refresh_walking_site_route() -> void:
 	if region!=walking_site.region:
 		set_walking_site({})
 		return
-	if walking_site.get("activity","")==OreRoute.ACTION:
-		walking_site=OreRouteUI.walking_site(data)
-		if walking_site.is_empty():
-			set_walking_site({})
-			return
+	match walking_site.get("activity",""):
+		OreRoute.ACTION:walking_site=OreRouteUI.walking_site(data)
+		LanyangUI.WATER_ROUTE:walking_site=LanyangUI.walking_site(data)
+		SaltUI.WALK_ROUTE:walking_site=SaltUI.walking_site(data)
+		World.DONGGANG_SHIPWRIGHT.ACTION:walking_site=DonggangUI.walking_site(data)
+		"tea_workshop":walking_site=tea_walking_site(data,own_id)
+	if walking_site.is_empty():
+		set_walking_site({})
+		return
 	var person:Dictionary=data.get("players",{}).get(own_id,{})
 	if person.is_empty():return
 	var pos:=Vector2(person.x,person.y)
@@ -520,6 +541,8 @@ func refresh_walking_site_route() -> void:
 	var target:Vector2i=walking_site.cell
 	var reach:=float(walking_site.get("reach",3.2))
 	var near:=pos.distance_to(Vector2(target)+Vector2(0.5,0.5))<=reach
+	var approaches:Array=walking_site.get("approaches",[])
+	if not approaches.is_empty():near=near and start in approaches
 	var stamp:=[own_id,start,near,walking_site,hash(data.get("objects",{})),hash(data.get("edges",{})),hash(data.get("ground",{})),
 		hash(data.get("forest",{})),hash(data.get("removed",{})),World.STONE_WORKSHOP.bridge_open(data)]
 	if stamp==walking_site_route_stamp:return
@@ -533,10 +556,12 @@ func refresh_walking_site_route() -> void:
 	var goals:Array[Vector2i]=[]
 	var radius:=maxf(0.0,reach-sqrt(0.5))
 	var extent:=floori(radius)
-	for y in range(-extent,extent+1):
-		for x in range(-extent,extent+1):
-			var offset:=Vector2i(x,y)
-			if offset.length_squared()<=radius*radius:goals.append(target+offset)
+	if not approaches.is_empty():goals.assign(approaches)
+	else:
+		for y in range(-extent,extent+1):
+			for x in range(-extent,extent+1):
+				var offset:=Vector2i(x,y)
+				if offset.length_squared()<=radius*radius:goals.append(target+offset)
 	var local:=World.new()
 	local.state=data
 	local._region=region
@@ -936,7 +961,7 @@ func _draw() -> void:
 	if region=="home":
 		var letter:=letter_target(data,own_id)
 		var tea_route:bool=letter.get("tea_route",false)
-		if letter.personal or tea_route or not data.get("picnic",false):
+		if not walking_site.get("hide_onboarding",false) and (letter.personal or tea_route or not data.get("picnic",false)):
 			if letter.has("at"):
 				var point:=origin+Vector2(letter.at)*SCALE
 				if letter.personal or tea_route:
@@ -1111,11 +1136,11 @@ func draw_salt_landmarks(origin:Vector2) -> void:
 		draw_rect(Rect2(caption_at-Vector2(3,8),Vector2(width+6,16)),warm)
 		draw_string(font,caption_at+Vector2(0,4),title,HORIZONTAL_ALIGNMENT_LEFT,-1,12,ink)
 	var target:Vector2i=landmarks.target
-	if target.x>=0:
+	if target.x>=0 and not walking_site.has("salt_site"):
 		var at:=origin+(Vector2(target)+Vector2(0.5,0.5))*SCALE
 		draw_circle(at,7.0,warm,false,3.0)
 		draw_circle(at,7.0,personal,false,1.0)
-	if not landmarks.note.is_empty():
+	if not landmarks.note.is_empty() and walking_site.get("salt_site","")!="heritage":
 		draw_string(font,origin+Vector2(12,381),landmarks.note,HORIZONTAL_ALIGNMENT_LEFT,530,14,ink)
 
 func draw_fox_finds(origin:Vector2,viewer:Dictionary)->void:
@@ -1201,17 +1226,21 @@ func draw_tea_map(origin:Vector2,region:String) -> void:
 		draw_string(font,center+Vector2(Tea.TEA_NODES[0])*scale_value+Vector2(-11,28),"採茶區",HORIZONTAL_ALIGNMENT_LEFT,-1,13,ink)
 	var guide:=tea_map_guide(data,own_id)
 	if not guide.is_empty():
-		var at:=center+Vector2(guide.target)*scale_value
-		draw_circle(at,9.0,paper,false,4.0)
-		draw_circle(at,9.0,Color("9c5936"),false,1.5)
+		if walking_site.is_empty():
+			var at:=center+Vector2(guide.target)*scale_value
+			draw_circle(at,9.0,paper,false,4.0)
+			draw_circle(at,9.0,Color("9c5936"),false,1.5)
 		var note:="下一步・"+str(guide.title)
 		if guide.travelling:note="從轉乘站前往%s・%s"%[guide.destination,guide.title]
 		draw_string(font,origin+Vector2(18,373),note,HORIZONTAL_ALIGNMENT_LEFT,524,15,ink)
+	var map_cells:=Rect2i(8,12,30,19)
+	_draw_walking_site_route(base,scale_value,map_cells)
 	for id in data.players:
 		var person:Dictionary=data.players[id]
 		mark(base+Vector2(person.x,person.y)*scale_value,Color("c96755") if id==own_id else Color("537ea4"),true)
-	draw_string(font,origin+Vector2(18,403),"紅點是你 · 藍點是朋友 · 褐色環標出下一站",HORIZONTAL_ALIGNMENT_LEFT,524,14,ink)
-	draw_map_signals(origin,base,scale_value,Rect2i(8,12,30,19))
+	var legend:="紅點是你 · 藍點是朋友 · 淺色線指向下一站" if not walking_site.is_empty() else "紅點是你 · 藍點是朋友 · 褐色環標出下一站"
+	draw_string(font,origin+Vector2(18,403),legend,HORIZONTAL_ALIGNMENT_LEFT,524,14,ink)
+	draw_map_signals(origin,base,scale_value,map_cells)
 
 func draw_transit_map(origin:Vector2,region:String)->void:
 	var plaza:Rect2i=World.TRANSIT.PLAZA
@@ -1705,6 +1734,7 @@ func draw_donggang_map(origin:Vector2)->void:
 	draw_rect(Rect2(origin,Vector2(560,420)),Color("f1e0bc"))
 	# 與場景同一張碼頭美術，縮放到 48x32 格的範圍。
 	draw_texture_rect(DonggangArt.texture(),Rect2(base+Vector2(area.position)*zoom,Vector2(area.size)*zoom),false)
+	_draw_walking_site_route(base,zoom,area)
 	var stops:=[[Transit.DONGGANG_STATION,"造船碼頭站牌・回美濃"]]
 	for site:String in Transit.DONGGANG_ORDER:stops.append([Transit.DONGGANG_SITES[site],Transit.DONGGANG_LABELS[site]])
 	for i in stops.size():
@@ -1722,8 +1752,11 @@ func draw_donggang_map(origin:Vector2)->void:
 		var person:Dictionary=data.players[id]
 		mark(base+Vector2(person.x,person.y)*zoom,Color("c96755") if id==own_id else Color("537ea4"),true)
 	draw_string(font,origin+Vector2(26,35),Transit.DONGGANG_NAME,HORIZONTAL_ALIGNMENT_LEFT,508,19,ink)
-	draw_string(font,origin+Vector2(26,58),"從站牌往東，依序走過導覽牌、上漆台、旗幟架和試航碼頭。",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
-	draw_string(font,origin+Vector2(26,405),"紅點是你　·　藍點是同區的朋友",HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	var task:=str(walking_site.get("task",""))
+	var next_step:="下一步・"+task if not task.is_empty() else "從站牌往東，依序走過導覽牌、上漆台、旗幟架和試航碼頭。"
+	draw_string(font,origin+Vector2(26,58),next_step,HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
+	var legend:="紅點是你　·　藍點是朋友　·　淺色線是活動路線" if not walking_site.is_empty() else "紅點是你　·　藍點是同區的朋友"
+	draw_string(font,origin+Vector2(26,405),legend,HORIZONTAL_ALIGNMENT_LEFT,508,14,ink)
 	draw_map_signals(origin,base,zoom,area)
 
 func draw_pingxi_map(origin: Vector2) -> void:

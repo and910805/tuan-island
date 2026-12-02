@@ -18,6 +18,8 @@ extends SceneTree
 const World=preload("res://scripts/world.gd")
 const Transit=preload("res://scripts/transit.gd")
 const Map=preload("res://scripts/taiwan_map.gd")
+const History=preload("res://scripts/history_ui.gd")
+const CoastMemory=World.WANGAN_MEMORY
 var app
 var w
 var id:=""
@@ -166,6 +168,8 @@ func size_flow()->void:
 		await settle()
 		modal_fits("local walkway "+region+" "+tag)
 		var local_view:Control=app.map_view
+		# The public walkway tint is checked separately from the active guidance overlay.
+		local_view.set_walking_site({})
 		image=await shot("walkway_"+region)
 		# Sample an unobstructed stretch of each route, away from the map labels.
 		var route_sample:=Vector2(22.5,22.5) if region=="lanyang" else Vector2(20.5,20.5)
@@ -201,6 +205,155 @@ func size_flow()->void:
 	await shot("local_map_home")
 	app._close_modal()
 
+func press_named(name:String) -> bool:
+	var button:=app.modal.find_child(name,true,false) as Button if is_instance_valid(app.modal) else null
+	check(button!=null and not button.disabled,"Can use "+name)
+	if button==null or button.disabled:return false
+	app.session.rates[1].clear()
+	button.pressed.emit()
+	await settle()
+	return true
+
+func walk_to_waterway(expected:Vector2i,preview:="") -> bool:
+	app._map_menu()
+	await settle()
+	var site:Dictionary=app.map_view.walking_site
+	check(site.get("cell")==expected,"Waterway map selects the next actual step at %s"%expected)
+	if site.get("cell")!=expected:return false
+	if not preview.is_empty():
+		modal_fits(preview)
+		await shot(preview)
+	await walk_displayed_route()
+	app._close_modal()
+	app._interact()
+	await settle()
+	return true
+
+func walk_displayed_route() -> void:
+	var player:Dictionary=w.state.players[id]
+	var route:Array=app.map_view.walking_site_route_cells
+	check(not route.is_empty(),"Map plots a walking route")
+	for tile:Vector2i in route:
+		var waypoint:=Vector2(tile)+Vector2(0.5,0.5)
+		for tick in 5:
+			var delta:=waypoint-Vector2(player.x,player.y)
+			w.move_player(id,delta.normalized(),minf(delta.length(),0.25)/World.MOVE_TILES_PER_SECOND)
+		check(waypoint.distance_to(Vector2(player.x,player.y))<0.01,"Can walk the plotted route to %s"%tile)
+	app.session._send_snapshot(1)
+	await settle()
+	var status:=app.modal.find_child("WalkDestinationStatus",true,false) as Label
+	check(status!=null and status.text.begins_with("已到"),"Map recognizes a valid approach")
+
+func first_waterway_journey() -> void:
+	# Only ferry access and the materials are preset. The clearing, repair and
+	# observations use the game's own map, interactions and action buttons.
+	var player:Dictionary=w.state.players[id]
+	for item in World.LANYANG_LIFE.REPAIR_COST:player.inventory[item]=World.LANYANG_LIFE.REPAIR_COST[item]
+	app.session._send_snapshot(1)
+	app._travel_menu("ferry","lanyang")
+	await settle()
+	if not await press_named("TravelDepart"):return
+	check(player.region=="lanyang","Boards the ferry to Lanyang")
+	for i:int in World.LANYANG_LIFE.BLOCKAGES.size():
+		if not await walk_to_waterway(World.LANYANG_LIFE.BLOCKAGES[i],"first_waterway_route" if i==0 else ""):return
+		if not await press_named("ClearBlockage"):return
+		check(w.state.lanyang_life.cleared.size()==i+1,"Cleared the correct blockage from the map")
+		app._close_modal()
+	if not await walk_to_waterway(World.LANYANG_LIFE.SERVICE,"return_to_xinghe"):return
+	if not await press_named("CanalDonate"):return
+	check(w.state.lanyang_life.repaired,"Xinghe accepts the exact materials and repairs the canal")
+	app._close_modal()
+	for i:int in World.HISTORY_MEMORY.OBSERVATIONS.size():
+		if not await walk_to_waterway(World.HISTORY_MEMORY.OBSERVATIONS[i],"first_observation_route" if i==0 else ""):return
+		if not await press_named("MemoryObserve"):return
+		check(w.state.history_memory.players.get(id,{}).get("seen",[]).size()==i+1,"Recorded the correct waterway observation")
+		app._close_modal()
+	if not await walk_to_waterway(World.HISTORY_MEMORY.SERVICE):return
+	if not await press_named("LanyangOpenMemory"):return
+	if not await press_named("MemoryEnter"):return
+	var scene:=app.modal.find_child("MemoryScene",true,false) as Control
+	check(scene!=null and scene.is_visible_in_tree(),"Three observations lead to the actual water-sharing scene")
+	var scroll:=app.modal.find_child("ModalScroll",true,false) as ScrollContainer
+	if scene!=null and scroll!=null:
+		for control:Control in scene.find_children("*","Button",true,false):
+			check(scroll.get_global_rect().encloses(control.get_global_rect()),"Water-sharing controls fit without scrolling at 125% text")
+	await shot("earned_water_sharing")
+	if scene==null:return
+	for i:int in World.HISTORY_MEMORY.DEMANDS.size():
+		var demand:Array=World.HISTORY_MEMORY.DEMANDS[i]
+		for gate in range(2):
+			var current:int=scene.levels[gate]
+			var desired:=int(demand[gate]/2)
+			for _change in posmod(desired-current,4):
+				app.session.rates[1].clear()
+				scene.gates[gate].pressed.emit()
+				await settle()
+		if not await press_named("MemoryTryFlow"):return
+		check(w.state.history_memory.players[id].round==i+1,"The matching allocation completes round %d"%(i+1))
+	check(w.state.history_memory.players[id].completed,"All three rounds collect the memory")
+	if not await press_named("MemoryPlaque"):return
+	check(w.state.history_memory.plaque,"The player can place the finished memory plaque")
+	app._close_modal()
+	app._map_menu()
+	await settle()
+	check(app.map_view.walking_site.is_empty(),"The completed first memory stops the automatic route")
+
+func first_coast_memory_journey() -> void:
+	app._close_modal()
+	# Start from the restored dock chapter, with both memories still unrecorded.
+	w.state.dock_stage=1
+	await place("home",Vector2(41.5,27.5))
+	var player:Dictionary=w.state.players[id]
+	History.open(app,"wangan")
+	await settle()
+	if not await press_named("WanganHouseWalk"):return
+	check(app.map_view.walking_site.get("cell")==CoastMemory.SITE,"The house memory points to the harbor observation sign")
+	await walk_displayed_route()
+	if not await press_named("LocalMapTravel"):return
+	check(app.modal.get_meta("history_mode")=="wangan","Returns to the house memory")
+	if not await press_named("WanganAnswer_"+CoastMemory.ANSWER):return
+	check(player.get(CoastMemory.KEY,false),"Reached the sign and recorded the house memory")
+	app._close_modal()
+	await place("home",Vector2(41.5,27.5))
+	w.state.time=0.0
+	app.session._send_snapshot(1)
+	History.open(app,"wangan_weir")
+	await settle()
+	var clock:=app.modal.find_child("WanganWeirTideClock",true,false) as Label
+	check(clock!=null and clock.is_visible_in_tree(),"Tide countdown is visible before walking to the coast")
+	if not await press_named("WanganWeirWalk"):return
+	check(app.map_view.walking_site.get("cell")==CoastMemory.WEIR_SITE,"Can route to the harbor weir sign")
+	app._cancel_navigation()
+	await settle()
+	check(app.modal.get_meta("history_mode")=="wangan_weir","Esc returns to the stone weir memory")
+	if not await press_named("WanganLookoutWalk"):return
+	check(app.map_view.walking_site.get("cell")==CoastMemory.WEIR_LOOKOUT,"Can separately route to the south coast lookout")
+	check(app.map_view.walking_site.get("hide_onboarding",false),"Observation route hides unrelated onboarding pins")
+	check(app.modal.find_child("MapPlaceMemory",true,false)==null,"Observation route retains a single return to the memory")
+	modal_fits("south coast route")
+	await shot("wangan_coast_weir_route")
+	await walk_displayed_route()
+	if not await press_named("LocalMapTravel"):return
+	if not await press_named("WanganWeirObserve"):return
+	check(player.get(CoastMemory.WEIR_KEY,0)==1,"Observed high tide at the south coast lookout")
+	var observation:=app.modal.find_child("WanganWeirObserve",true,false) as Button
+	check(observation!=null and observation.disabled,"Low-tide observation waits for the tide to turn")
+	w.state.time=World.WANGAN_COAST.TIDE_SECONDS*0.5
+	app.session._send_snapshot(1)
+	await settle()
+	if not await press_named("WanganWeirObserve"):return
+	check(player.get(CoastMemory.WEIR_KEY,0)==2,"Recorded low tide at the same lookout")
+	app._close_modal()
+	History.open(app,"wangan_log")
+	await settle()
+	if not await press_named("WanganLogWalk"):return
+	check(app.map_view.walking_site.get("cell")==World.RESIDENT_BOND.dock_cell(app.session.snapshot),"Harbor log follows Achao's actual position")
+	await walk_displayed_route()
+	if not await press_named("LocalMapTravel"):return
+	if not await press_named("WanganHarborLogFinish"):return
+	check(player.get(CoastMemory.LOG_KEY,false),"Returns to Achao and completes the harbor log")
+	await shot("wangan_coast_log_complete")
+
 func run()->void:
 	create_timer(110.0).timeout.connect(func():
 		check(false,"Watchdog: suite exceeded 110 s")
@@ -219,6 +372,13 @@ func run()->void:
 		root.size=size
 		tag="%dx%d"%[size.x,size.y]
 		await size_flow()
+	root.size=Vector2i(1024,640)
+	tag="1024x640"
+	app.sound.preferred_text_scale=3
+	app._apply_font_scale_tree()
+	await settle()
+	await first_waterway_journey()
+	await first_coast_memory_journey()
 	check(shots>=20,"10 screenshots per size (%d)"%shots)
 	app.session.shutdown();await create_timer(0.3).timeout
 	app.queue_free();await process_frame;await process_frame

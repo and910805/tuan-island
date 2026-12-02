@@ -3,6 +3,46 @@ const World=preload("res://scripts/world.gd")
 const Shell=preload("res://scripts/life_ui_shell.gd")
 const Items=preload("res://scripts/inventory_item_art.gd")
 const Pixel=preload("res://scripts/inventory_pixel_theme.gd")
+const DragonBoatUI=preload("res://scripts/dragon_boat_ui.gd")
+const WATER_ROUTE:="lanyang_waterway"
+const WATER_STOPS:=["北段水口","中段水口","南段水口"]
+
+static func walking_site(snapshot:Dictionary) -> Dictionary:
+	if snapshot.get("region_id")!=World.REGIONS.LANYANG:return {}
+	var target:=World.LANYANG_LIFE.SERVICE
+	var title:="木橋旁的星禾"
+	var action:="找星禾交修閘門的材料"
+	var life:Dictionary=snapshot.get("lanyang_life",World.LANYANG_LIFE.fresh())
+	if not life.get("repaired",false):
+		var step:=World.LANYANG_LIFE.next_step(snapshot)
+		if step.id=="clear":
+			target=step.cell
+			title=WATER_STOPS[World.LANYANG_LIFE.BLOCKAGES.find(target)]
+			action="回到場景後清開枯枝"
+	else:
+		var memory:Dictionary=snapshot.get("history_memory",{}).get("own_memory",{})
+		if memory.get("completed",false):return {}
+		action="找星禾打開地方記憶，開始分水"
+		var seen:Array=memory.get("seen",[])
+		for i:int in World.HISTORY_MEMORY.OBSERVATIONS.size():
+			var cell:Vector2i=World.HISTORY_MEMORY.OBSERVATIONS[i]
+			if World.key(cell) in seen:continue
+			target=cell
+			title=WATER_STOPS[i]
+			action="回到場景後記下這處水路"
+			break
+	# Keep the player close to the intended water mouth when two interactions overlap.
+	var site:={"region":World.REGIONS.LANYANG,"activity":WATER_ROUTE,"cell":target,"label":title,
+		"reach":1.8,"arrived":"已到%s・%s"%[title,action]}
+	if target==World.LANYANG_LIFE.BLOCKAGES[0] and snapshot.get("picnic",false):
+		# The west-bank tile can be equidistant from the north mouth and festival board.
+		var board:=DragonBoatUI.board_cell(snapshot)
+		var approaches:Array[Vector2i]=[target+Vector2i(-1,-1),target+Vector2i.LEFT]
+		site.approaches=approaches.filter(func(tile:Vector2i):return tile.distance_squared_to(target)<tile.distance_squared_to(board))
+	return site
+
+static func open_walk_map(app) -> void:
+	app._map_menu(Callable(),"返回旅途車票",World.OAR_SIGN.NO_CELL,walking_site(app.session.snapshot))
 
 static func open(app,mode:String="canal",cell:Vector2i=Vector2i(-1,-1))->void:
 	if str(app.session.snapshot.get("region_id","home"))!="lanyang":return
@@ -135,7 +175,7 @@ static func refresh(app)->void:
 				revisit.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 				note.add_child(revisit)
 		elif count<3:
-			note.add_child(words(app,"沿著水圳找三團枯枝，靠近後按互動鍵清理。M 地圖上的葉片標記會帶路。"))
+			note.add_child(words(app,app.binding_text("打開地圖（{map}），沿著路線找到下一處枯枝。走到水口旁就能清理。")))
 		else:
 			costs(app,note,World.LANYANG_LIFE.REPAIR_COST,bag,life.get("donations",{}))
 			note.add_child(words(app,"左邊是隨身數量，右邊是公共工程還缺的數量。捐入只取缺少部分，朋友也能接著補。木板要先用鋸木台加工。",14))
@@ -156,5 +196,8 @@ static func refresh(app)->void:
 		chat.name="BondOpen"
 		routes.add_child(chat)
 		routes.add_child(app.button("看看育苗盤",func():open(app,"nursery")))
-	routes.add_child(app.button("看地圖找水口",app._map_menu))
-	if mode=="canal" and life.get("repaired",false):routes.add_child(app.button("地方記憶・舊分水板",app._history_menu))
+	routes.add_child(app.button("看地圖找水口",open_walk_map.bind(app)))
+	if mode=="canal" and life.get("repaired",false):
+		var memory:Button=app.button("地方記憶・舊分水板",app._history_menu)
+		memory.name="LanyangOpenMemory"
+		routes.add_child(memory)

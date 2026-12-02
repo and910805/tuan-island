@@ -6,6 +6,7 @@ extends RefCounted
 ## 不使用玩家目前座標。site：guide 導覽／paint 彩繪／flags 旗樣／pier 碼頭。
 ## 碼頭夜燈是本機演出，可略過、重播或減少動態。
 const Ship := preload("res://scripts/donggang_shipwright.gd")
+const Transit := preload("res://scripts/transit.gd")
 const Art := preload("res://scripts/donggang_harbor_art.gd")
 const Memory := preload("res://scripts/donggang_memory.gd")
 const LAYOUT := "donggang_shipwright"
@@ -40,6 +41,34 @@ static func site_cell(site: String) -> Variant:
 static func state(s: Dictionary) -> Dictionary:
 	var page: Variant = s.get(KEY, {})
 	return page if page is Dictionary else {}
+
+static func walking_site(snapshot: Dictionary) -> Dictionary:
+	if snapshot.get("region_id", "") != Ship.REGION:return {}
+	var page := state(snapshot)
+	var site := ""
+	var action := ""
+	if page.get("can_claim", false):
+		site = "pier"
+		action = "領取船匠夜卡"
+	elif page.get("watching", false):
+		site = "pier"
+		action = "看碼頭點燈"
+	elif page.get("can_paint", false) and str(page.get("color", "")).is_empty():
+		site = "paint"
+		action = "替小船上漆"
+	elif page.get("can_flag", false):
+		site = "flags"
+		action = "替小船掛旗"
+	elif page.get("phase") == "invite":
+		site = "guide"
+		action = "查看開場資訊"
+	if site.is_empty():return {}
+	var target: Vector2i = Ship.SITE_CELLS[site]
+	var label: String = Transit.DONGGANG_LABELS[site]
+	# 阿榮在南側步道。從工作台的其他方向靠近，可直接操作工作台。
+	return {"activity":Ship.ACTION, "region":Ship.REGION, "cell":target, "label":label, "reach":2.0, "task":action,
+		"approaches":[target, target+Vector2i.LEFT, target+Vector2i.RIGHT, target+Vector2i.UP],
+		"arrived":"已到%s・收起地圖後可%s"%[label, action]}
 
 static func preset_ids(name: String) -> Array:
 	return (Ship.COLORS if name == "COLORS" else Ship.FLAGS).keys()

@@ -21,7 +21,6 @@ var released:=false
 var submitted_allocation:Array[int]=[]
 
 func _ready()->void:
-	custom_minimum_size=Vector2(620,350)
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	var column:=VBoxContainer.new()
 	add_child(column)
@@ -30,7 +29,6 @@ func _ready()->void:
 	caption.text="沿水路看三塊田，調整甲、乙閘"
 	column.add_child(caption)
 	landscape=Control.new()
-	landscape.custom_minimum_size.y=190
 	landscape.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	landscape.clip_contents=true
 	column.add_child(landscape)
@@ -60,6 +58,7 @@ func _ready()->void:
 			gate_changed.emit("a" if index==0 else "b",(levels[index]+1)%4)
 		)
 	var flow:=Button.new()
+	flow.name="MemoryTryFlow"
 	flow.text="試放水"
 	flow.custom_minimum_size.y=42
 	row.add_child(flow)
@@ -71,7 +70,14 @@ func _ready()->void:
 		flow_requested.emit()
 	)
 	set_process(false)
+	get_viewport().size_changed.connect(_layout_landscape)
+	_layout_landscape()
 	update_readings()
+
+func _layout_landscape()->void:
+	var compact:=get_viewport_rect().size.y<720.0
+	custom_minimum_size=Vector2(620,294 if compact else 350)
+	landscape.custom_minimum_size.y=134 if compact else 190
 
 func configure(gate_levels:Array,target:Array,round_index:int,reduced_motion:bool)->void:
 	if gate_levels!=levels and round_index+1==round_number:released=false

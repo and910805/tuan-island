@@ -8,7 +8,9 @@ const SourceScene=preload("res://scripts/history_source_scene.gd")
 const Wangan=World.WANGAN_MEMORY
 const PanUI=preload("res://scripts/gold_panning_ui.gd")
 const HaulUI=preload("res://scripts/ore_route_ui.gd")
+const CanalUI=preload("res://scripts/lanyang_ui.gd")
 const MINE_MAP_BACK:="返回礦山記憶"
+const COAST_MAP_BACK:="返回地方記憶"
 const SERVICE:=Vector2i(33,29)
 const MINE_TIMELINE_URL:="https://www.gep.ntpc.gov.tw/xmdoc/cont?xsmsid=0Q018377887368898201"
 const MINE_EXHIBIT_URL:="https://tcmb.culture.tw/zh-tw/detail?id=561386&indexCode=Culture_Event"
@@ -36,6 +38,16 @@ static func near(app,cell:Vector2i)->bool:
 	var s:Dictionary=app.session.snapshot
 	var p:Dictionary=s.get("players",{}).get(app.session.own_id,{})
 	return str(s.get("region_id","home"))=="lanyang" and not p.is_empty() and Vector2(p.x,p.y).distance_to(Vector2(cell)+Vector2(0.5,0.5))<=3.2
+
+static func open_coast_map(app,target:Vector2i,label:String,instruction:String)->void:
+	var mode:=str(app.modal.get_meta("history_mode","journal"))
+	var cell:Vector2i=app.modal.get_meta("history_cell",Vector2i(-1,-1))
+	var shelf_back:Callable=app.modal.get_meta("history_back",Callable())
+	var direct_back:bool=app.modal.get_meta("history_direct_back",false)
+	var back:=open.bind(app,mode,cell,shelf_back,direct_back)
+	app._map_menu(back,COAST_MAP_BACK,World.OAR_SIGN.NO_CELL,
+		{"region":World.REGIONS.HOME,"cell":target,"label":label,"reach":1.8,"hide_onboarding":true,
+		"arrived":"已到%s・%s"%[label,instruction]})
 
 static func text(app,parent:Node,line:String,extent:int=16)->Label:
 	var label:Label=app.label(line,extent)
@@ -139,7 +151,8 @@ static func refresh(app)->void:
 	var repaired:bool=s.get("lanyang_life",{}).get("repaired",false)
 	var plaque:bool=s.get("history_memory",{}).get("plaque",false)
 	var mining_visited:bool=not fieldwork.is_empty() or s.get("region_id")=="jinguashi" or viewer.get("travel_book",{}).get("visited",{}).has("jinguashi")
-	var fingerprint:=JSON.stringify([mode,record,close_enough,repaired,plaque,wangan_near,wangan_site,wangan_seen,weir_site,weir_progress,log_done,dock_ready,near_achao,dock_cell,mode=="wangan_weir" and coast_is_high,mining_visited])
+	var at_home:bool=s.get("region_id")==World.REGIONS.HOME
+	var fingerprint:=JSON.stringify([mode,record,close_enough,repaired,plaque,at_home,wangan_near,wangan_site,wangan_seen,weir_site,weir_progress,log_done,dock_ready,near_achao,dock_cell,mode=="wangan_weir" and coast_is_high,mining_visited])
 	if app.modal.get_meta("history_fingerprint","")==fingerprint:
 		if mode=="wangan_weir":
 			var tide_clock:=app.modal.find_child("WanganWeirTideClock",true,false) as Label
@@ -189,7 +202,12 @@ static func refresh(app)->void:
 			finish.name="WanganHarborLogFinish"
 			finish.disabled=not near_achao
 			body.add_child(finish)
-			if not near_achao:text(app,body,"帶著兩項觀察回風鈴渡口找阿潮。",15)
+			if not near_achao:
+				text(app,body,"帶著兩項觀察回風鈴渡口找阿潮。",15)
+				if at_home:
+					var locate:Button=app.button("在地圖上找阿潮",open_coast_map.bind(app,dock_cell,"碼頭的阿潮","返回航記，和阿潮整理觀察"))
+					locate.name="WanganLogWalk"
+					body.add_child(locate)
 		body.add_child(app.button("回到地方記憶",journal_back))
 	elif mode=="wangan_weir":
 		add_weir_page(app,body,weir_site,weir_progress,coast_time,journal_back)
@@ -215,7 +233,12 @@ static func refresh(app)->void:
 				var choice:Button=app.button(option[1],func():app.session.perform(Wangan.ACTION,wangan_site,answer))
 				choice.name="WanganAnswer_"+answer
 				options.add_child(choice)
-		else:text(app,body,"到風鈴渡口的碼頭旁，可以查看花宅觀察牌並收錄這一頁。",16)
+		else:
+			text(app,body,"到風鈴渡口的碼頭旁，可以查看花宅觀察牌並收錄這一頁。",16)
+			if at_home:
+				var locate:Button=app.button("在地圖上找花宅觀察牌",open_coast_map.bind(app,Wangan.SITE,"花宅觀察牌","回到記憶頁後查看觀察牌"))
+				locate.name="WanganHouseWalk"
+				body.add_child(locate)
 		var link:=LinkButton.new()
 		link.text="文化部・望安花宅聚落"
 		link.uri=Wangan.SOURCE_BOOK
@@ -247,7 +270,10 @@ static func refresh(app)->void:
 		var header:=HBoxContainer.new();body.add_child(header)
 		header.add_child(Shell.picture(preload("res://scripts/lanyang_life_art.gd").portrait(),72))
 		text(app,header,Story.AFTER if record.completed else "星禾：阿榆換下的分水板，還留著修補的痕跡。帶著鈴婆婆的筆記，沿水路看看吧。",17)
-		if not repaired:text(app,body,"先完成水圳修復，再和星禾一起整理這段地方記憶。",18)
+		if not repaired:
+			text(app,body,"先完成水圳修復，再和星禾一起整理這段地方記憶。",18)
+			if s.get("region_id")==World.REGIONS.LANYANG:
+				body.add_child(app.button("看地圖找待修的水口",CanalUI.open_walk_map.bind(app)))
 		elif record.completed:
 			text(app,body,"✓ 三輪分水完成・地方記憶已收錄",20)
 			text(app,body,"同一條水路，不同田塊的需要；協調和維修讓日子接得起來。",16)
@@ -258,7 +284,9 @@ static func refresh(app)->void:
 			if record.seen.size()==3:
 				var enter:Button=app.button("繼續往日分水" if int(record.round)>0 else "走進往日分水",func():open(app,"play"))
 				enter.name="MemoryEnter";enter.disabled=not close_enough;body.add_child(enter)
-			else:body.add_child(app.button("看地圖找三處水路",app._map_menu))
+				if not close_enough and s.get("region_id")==World.REGIONS.LANYANG:
+					body.add_child(app.button("看地圖找木橋旁的星禾",CanalUI.open_walk_map.bind(app)))
+			else:body.add_child(app.button("看地圖找三處水路",CanalUI.open_walk_map.bind(app)))
 		var routes:=HFlowContainer.new();body.add_child(routes)
 		routes.add_child(app.button("史實與改編說明",open.bind(app,"sources",Vector2i(-1,-1),shelf_back)))
 		if not direct_back:
@@ -439,7 +467,8 @@ static func add_weir_page(app,body:VBoxContainer,site:Vector2i,progress:int,coas
 	var coast_is_high:=World.WANGAN_COAST.high_tide(coast_time)
 	text(app,body,"水淹與水渴",22)
 	text(app,body,"望安東南岸的萬興滬以玄武岩砌成。這張遊戲示意圖用兩個水位來看石滬如何留住魚群。",15)
-	if site.x>=0:
+	var at_home:bool=app.session.snapshot.get("region_id")==World.REGIONS.HOME
+	if at_home and progress<2:
 		var tide_row:=HBoxContainer.new()
 		tide_row.add_theme_constant_override("separation",18)
 		body.add_child(tide_row)
@@ -447,6 +476,14 @@ static func add_weir_page(app,body:VBoxContainer,site:Vector2i,progress:int,coas
 		tide.name="WanganWeirLiveTide"
 		var tide_clock:=text(app,tide_row,World.WANGAN_COAST.next_tide_text(coast_time),15)
 		tide_clock.name="WanganWeirTideClock"
+	if at_home and site.x<0 and progress<2:
+		var routes:=HFlowContainer.new()
+		body.add_child(routes)
+		for target:Array in [["WanganWeirWalk","石滬觀察牌",Wangan.WEIR_SITE],
+			["WanganLookoutWalk","南岸觀潮點",Wangan.WEIR_LOOKOUT]]:
+			var locate:Button=app.button("地圖・"+target[1],open_coast_map.bind(app,target[2],target[1],"返回記憶頁後觀察潮汐"))
+			locate.name=target[0]
+			routes.add_child(locate)
 	var picture:=TextureRect.new()
 	var atlas:=AtlasTexture.new()
 	atlas.atlas=preload("res://assets/ui-life/wangan-weir-tides.png")
@@ -476,7 +513,8 @@ static func add_weir_page(app,body:VBoxContainer,site:Vector2i,progress:int,coas
 		observe.disabled=coast_is_high!=(progress==0)
 		controls.add_child(observe)
 		if observe.disabled:text(app,controls,"等潮水回來" if progress==0 else "等石滬露出水面",15)
-	else:text(app,controls,"到風鈴渡口的石滬觀察牌或南岸觀潮點，就能開始記錄。",15)
+	else:
+		text(app,controls,"到風鈴渡口的石滬觀察牌或南岸觀潮點，就能開始記錄。",15)
 	var sources:=HBoxContainer.new()
 	sources.add_theme_constant_override("separation",14)
 	body.add_child(sources)

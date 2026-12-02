@@ -9,6 +9,7 @@ const FlowerNursery=preload("res://scripts/flower_nursery.gd")
 const SaltPan=preload("res://scripts/salt_pan.gd")
 const HistoryIndex=preload("res://scripts/history_index.gd")
 const HistoryMap=preload("res://scripts/taiwan_memory_map_ui.gd")
+const LanyangUI=preload("res://scripts/lanyang_ui.gd")
 const MEMORY_TRIP:=&"travel_memory_destination"
 const NOTES:={
 	"dadaocheng":"從瑞芳鐵路門到臺北轉乘，抵達大稻埕。下車往東走是迪化街，往西走到河岸。這段車程以遊戲縮時呈現。",
@@ -663,6 +664,10 @@ static func arrived(app,origin:String,destination:String)->void:
 		title.text+="\n開啟周邊地圖看乘車點" if app.controller_navigation else app.binding_text("\n{map} 開地圖看乘車點")
 	elif destination==World.GOLD_PANNING.REGION and not app.session.snapshot.get("history_memory",{}).get("mine_fieldwork",{}).get("panned",false):
 		title.text+="\n開啟周邊地圖找淘砂處" if app.controller_navigation else app.binding_text("\n{map} 開地圖找淘砂處")
+	elif destination==World.REGIONS.LANYANG and not LanyangUI.walking_site(app.session.snapshot).is_empty():
+		title.text+="\n開啟周邊地圖找水圳" if app.controller_navigation else app.binding_text("\n{map} 開地圖找水圳")
+	elif destination==World.SALT_PAN.REGION and app.session.snapshot.get("salt_pan",{}).get("own",{}).get("phase","")=="intro":
+		title.text+="\n開啟周邊地圖找阿曬" if app.controller_navigation else app.binding_text("\n{map} 開地圖找阿曬")
 	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical=Control.SIZE_SHRINK_CENTER

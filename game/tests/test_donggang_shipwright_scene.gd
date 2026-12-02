@@ -47,9 +47,11 @@ func dg_seed_meinong() -> bool:
 	return dd_ok(app.session.snapshot.get("region_id", "") == DG_MEINONG, "The view shows Meinong after the seed")
 
 ## Walk to a site, check the real focus prompt, optionally shoot the scene, then E opens the site page.
-func dg_visit(site: String, shot: String = "") -> bool:
+func dg_visit(site: String, shot: String = "", guided := false) -> bool:
 	var cell: Vector2i = Ship.SITE_CELLS[site]
-	if not await walk_to(cell):return false
+	if guided:
+		if not await dg_walk_from_map(site):return false
+	elif not await walk_to(cell):return false
 	var want: String = World.DONGGANG_POINT_PREFIX + site
 	dd_center_on(cell)
 	if dd_ok(app.view.interaction_focus() == want, "Interaction focus at %s is %s (got '%s')" % [site, want, app.view.interaction_focus()]):
@@ -60,6 +62,35 @@ func dg_visit(site: String, shot: String = "") -> bool:
 	dd_ok(str(app.modal.get_meta(ShipUI.SITE_META, "")) == site, "The opened page is the %s site" % site)
 	refresh()
 	await settle()
+	return true
+
+func dg_walk_from_map(site: String) -> bool:
+	if site == "flags":
+		app._calendar_open_route(Ship.KEY, Ship.REGION)
+		await settle()
+	else:
+		await key(KEY_M)
+	if not dd_ok(is_instance_valid(app.map_view) and app.map_view.walking_site.get("cell") == Ship.SITE_CELLS[site],
+		"Harbor map leads to the current "+site+" step"):return false
+	var route: Array[Vector2i] = app.map_view.walking_site_route_cells.duplicate()
+	if site in ["flags", "pier"] and not dg_view().get("watching", false):
+		dd_ok(route.size() > 1, "Route has walkable steps to "+site)
+		await capture("walk-to-"+site)
+	world.switch_region(Ship.REGION)
+	for tile: Vector2i in route:
+		var goal := dd_cell(tile)
+		for tick in range(7):
+			var delta := goal-point()
+			world.move_player(player_id, delta.normalized(), minf(delta.length(),0.25)/World.MOVE_TILES_PER_SECOND)
+		if not dd_ok(point().distance_to(goal) < 0.01, "Walked the map waypoint "+str(tile)):return false
+	refresh()
+	await settle()
+	var status := app.modal.find_child("WalkDestinationStatus", true, false) as Label
+	if not dd_ok(status != null and status.text.begins_with("已到"), "The map recognizes arrival at "+site):return false
+	if site == "flags":
+		await key(KEY_ESCAPE)
+		dd_ok(is_instance_valid(app.modal) and app.modal.get_meta("fc_sel", "") == Ship.KEY, "Map returns to the selected festival")
+	await dd_close()
 	return true
 
 func dg_feedback() -> String:
@@ -170,14 +201,14 @@ func dg_play(year: int, color: String, flag: String) -> bool:
 	await xp_clock(year, Ship.OPEN_FIRST, 600.0)
 	dd_ok(str(app.session.snapshot.get(Ship.PUBLIC_KEY, {}).get("phase", "")) == "open" and int(dg_view().get("year", 0)) == year, "Open day for festival year %d" % year)
 	if not await dg_talk("paint","host-morning",true):return false
-	if not await dg_visit("paint"):return false
+	if not await dg_visit("paint","",true):return false
 	await dd_page_fit("paint")
 	dd_ok(dg_enabled("DonggangColor_*") == Ship.COLORS.size(), "Every colour button is enabled on the open day")
 	if not await xp_tap("DonggangColor_" + color):return false
 	dd_ok(str(dg_view().get("color", "")) == color, "Painted %s (view %s)" % [color, str(dg_view().get("color", ""))])
 	await capture("03-paint")
 	await dd_close()
-	if not await dg_visit("flags"):return false
+	if not await dg_visit("flags","",true):return false
 	await dd_page_fit("flags")
 	if not await xp_tap("DonggangFlag_" + flag):return false
 	dd_ok(str(dg_view().get("flag", "")) == flag and bool(app.session.snapshot.get(Ship.PUBLIC_KEY, {}).get("done", false)), "Flag %s completes the shared boat" % flag)
@@ -185,7 +216,7 @@ func dg_play(year: int, color: String, flag: String) -> bool:
 	await capture("04-flag")
 	await dd_close()
 	var first := int(xp_person().inventory.get(Ship.REWARD, 0)) == 0
-	if not await dg_visit("pier", "05-dock"):return false
+	if not await dg_visit("pier", "05-dock",true):return false
 	if not dd_ok(bool(dg_view().get("can_claim", false)) and dg_enabled("DonggangClaim") == 1, "The finished boat lets this player claim"):return false
 	if not await xp_tap("DonggangClaim"):return false
 	dd_ok(dg_feedback().contains(Ship.GOT_FIRST if first else Ship.GOT_CARD), "Claim feedback: " + dg_feedback())
@@ -194,11 +225,14 @@ func dg_play(year: int, color: String, flag: String) -> bool:
 	await dd_page_fit("claimed pier")
 	await capture("06-claim")
 	await dd_close()
+	await key(KEY_M)
+	dd_ok(app.map_view.walking_site.is_empty(), "Claiming clears the daytime work route")
+	await dd_close()
 	# 18:00: everyone watches; the board stays closed but the harbor lights and the dusk preview work.
 	await xp_clock(year, Ship.OPEN_FIRST, float(Ship.SHOW_MINUTE) + 4.0)
 	dd_ok(bool(app.session.snapshot.get(Ship.PUBLIC_KEY, {}).get("watching", false)), "From 18:00 the harbor is watching")
 	dd_ok(Score.local_track(app.session.snapshot, Ship.REGION, xp_person()) == Ship.KEY, "The evening selects the shipwright night track")
-	if not await dg_visit("pier"):return false
+	if not await dg_visit("pier","",true):return false
 	dd_ok(dg_enabled("DonggangColor_*") == 0 and dg_enabled("DonggangClaim") == 0, "Evening offers no paint and no second claim")
 	if not await xp_tap("DonggangLights"):return false
 	if not app.view.reduced_motion:

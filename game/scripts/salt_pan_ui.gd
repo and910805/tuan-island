@@ -24,6 +24,8 @@ const MirrorUI=preload("res://scripts/salt_mirror_night_ui.gd")
 ## 送出動作一律經 send()：預設 app.session.perform(action,cell,extra)；測試可設 action_sink。
 
 const Salt=preload("res://scripts/salt_pan.gd")
+const SaltWorldArt=preload("res://scripts/salt_world_art.gd")
+const Transit=preload("res://scripts/transit.gd")
 const TastingVenue=preload("res://scripts/beimen_tasting_venue.gd")
 const Flower=preload("res://scripts/flower_nursery.gd")
 const FlowerUI=preload("res://scripts/flower_nursery_ui.gd")
@@ -36,6 +38,8 @@ const Folio=preload("res://scripts/kitchen_folio_art.gd")
 const Revisit=preload("res://scripts/salt_revisit_ui.gd")
 const LAYOUT:="salt_pan"
 const REGION:="beimen"
+const WALK_ROUTE:="beimen_salt_intro"
+const HERITAGE_MAP_BACK:="返回鹽田記憶"
 const WORKER_NAME:="阿曬"
 const XIAOLI_NAME:="小栗"
 const PORTRAIT:=64
@@ -80,6 +84,7 @@ const SEA:=Color("5f9fb0")
 static var art_provider:Callable
 ## Optional action interception: func(action:String,cell:Vector2i,extra:String)->void.
 static var action_sink:Callable
+static var _walking_approaches:Dictionary={}
 
 # ── 純資料 ─────────────────────────────────────────────────
 
@@ -109,6 +114,57 @@ static func reached(snapshot:Dictionary,id:String)->bool:
 static func next_step(snapshot:Dictionary)->Dictionary:
 	var guide=own(snapshot).get("guidance",{})
 	return guide if guide is Dictionary else {}
+
+static func walking_site(snapshot:Dictionary,heritage:=false)->Dictionary:
+	if snapshot.get("region_id")!=REGION:return {}
+	var site:=""
+	var title:=""
+	var instruction:=""
+	if heritage:
+		site="heritage"
+		title="瓦盤鹽田解說牌"
+		instruction="回到場景後閱讀解說牌"
+	else:
+		match phase(snapshot):
+			"intro":
+				site="worker"
+				title="合作社工寮前的阿曬"
+				instruction="回到場景後和阿曬打招呼"
+			"gates":
+				var cell:Vector2i=next_step(snapshot).get("cell",Vector2i(-1,-1))
+				var gate:=Salt.GATE_ROWS.find(cell.y-1)
+				if gate<0:return {}
+				site="gate:%d"%gate
+				title="第 %d 道海水閘門"%(gate+1)
+				instruction="在閘門旁捐修繕材料"
+			"first_salt":
+				var pan:=Salt.PUBLIC_LOT*2
+				site="pan:%d"%pan
+				title="保留手作池"
+				var state:=str(pan_view(snapshot,pan).get("s","empty"))
+				var raining:bool=shared(snapshot).get("weather",{}).get("raining",false)
+				match state:
+					"salt":instruction="沿池邊收第一份海鹽"
+					"brine":instruction="等雨停再繼續日曬" if raining else "等日曬結晶後再收鹽"
+					_:instruction="等雨停再引海水" if raining else "回到場景後引海水"
+			_:return {}
+	var target:=site_cell(site)
+	if site.begins_with("pan:"):target=Salt.pan_rect(Salt.PUBLIC_LOT*2).get_center()
+	if not _walking_approaches.has(site):
+		var approaches:Array[Vector2i]=[]
+		for y in range(-3,4):
+			for x in range(-3,4):
+				var tile:=target+Vector2i(x,y)
+				if x*x+y*y>10 or not Salt.land(tile) or Salt.blocked(tile):continue
+				if SaltWorldArt.focus(Vector2(tile)+Vector2(0.5,0.5),Transit.points(REGION),{},[])=="salt:"+site:
+					approaches.append(tile)
+		_walking_approaches[site]=approaches
+	var result:={"region":REGION,"cell":target,"label":title,"arrived":"已到%s・%s"%[title,instruction],"approaches":_walking_approaches[site],"salt_site":site}
+	if not heritage:result.activity=WALK_ROUTE
+	return result
+
+static func open_heritage_map(app) -> void:
+	app._map_menu(open.bind(app,"journal"),HERITAGE_MAP_BACK,Vector2i(-1,-1),walking_site(app.session.snapshot,true))
 
 static func item_name(id:String)->String:
 	return NAMES.get(id,id)
@@ -1335,6 +1391,8 @@ static func memory_page(ctx:Dictionary,page:VBoxContainer)->void:
 	claim.add_theme_stylebox_override("panel",Folio.story_style())
 	page.add_child(claim)
 	label(app,claim,ORIGINAL_NOTE+"。",12,BROWN).name="SaltOriginal"
+	if site_kind(ctx.site)=="journal" and ctx.region==REGION:
+		local(ctx,page,"SaltWalkHeritage","在地圖上找解說牌",open_heritage_map.bind(app))
 	tight(app,page,"資料來源",12,FADED)
 	for index in SOURCES.size():
 		var entry:Array=SOURCES[index]
