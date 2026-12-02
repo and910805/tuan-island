@@ -73,9 +73,12 @@ class Client:
 		for secret in secrets:
 			if text.contains(secret) and not leaked.has(secret):leaked.append(secret)
 		for e in events:
-			var keys:Array=e.keys()
+			var keys:Array=e.keys().map(func(key):return str(key))
 			keys.sort()
-			if keys!=EVENT_KEYS:payload_keys_ok=false
+			var expected_keys:=["actor","items","n","tool","x","y"] if e.tool=="gather_pickup" else EVENT_KEYS
+			if keys!=expected_keys:
+				payload_keys_ok=false
+				print("Unexpected tool event fields: %s %s"%[e.tool,keys])
 			received[int(e.n)]=e
 		var now:=Time.get_ticks_msec()/1000.0
 		var fresh:Array=feedback.observe(previous,data,id,now)
@@ -365,6 +368,7 @@ func scenario()->bool:
 	verify_structure_cache()
 	await verify_structure_projection()
 	verify_early_projection_parity()
+	await verify_simultaneous_pickups()
 
 	# 6. A peer leaves: its pending events are dropped and nothing animates for it.
 	var b_last:=await act(beta,"water",PLOT)
@@ -380,7 +384,7 @@ func scenario()->bool:
 	# 7. Data minimisation over the wire.
 	for c in [alpha,gamma]:
 		expect(c.leaked.is_empty(),"%s never received a raw token in tool_actions: %s"%[c.label,c.leaked])
-		expect(c.payload_keys_ok,"%s only received {actor,n,tool,x,y} events"%c.label)
+		expect(c.payload_keys_ok,"%s only received the expected public tool fields"%c.label)
 	expect(gamma.received.is_empty() and gamma.started.is_empty(),"other-region client never received or animated a tool event")
 	var tree:=PLOT+Vector2i.DOWN
 	var tree_key:=World.key(tree)
@@ -397,6 +401,33 @@ func scenario()->bool:
 	expect(not server.world.state.forest.has(tree_key),"The last hit removes the authoritative tree")
 	await verify_night_vote(port)
 	return true
+
+func verify_simultaneous_pickups()->void:
+	var collector:Dictionary=server.world.state.players[ALPHA]
+	var cell:=Vector2i(Vector2(collector.x,collector.y).floor())
+	var next_cell:=cell+Vector2i.RIGHT
+	var wood_before:=int(collector.inventory.get("wood",0))
+	var stone_before:=int(collector.inventory.get("stone",0))
+	var last_event:=newest_n()
+	alpha.notices.clear()
+	beta.notices.clear()
+	var first:bool=server.world._drop_gather_items(ALPHA,World.key(cell),{"wood":2})
+	var second:bool=server.world._drop_gather_items(ALPHA,World.key(next_cell),{"wood":3,"stone":1})
+	expect(first and second,"Two overlapping material bundles become ready on the same tick")
+	var received:=await wait_until(func():
+		var bag:Dictionary=alpha.me().get("inventory",{})
+		return int(bag.get("wood",0))==wood_before+5 and int(bag.get("stone",0))==stone_before+1
+	,4.0)
+	expect(received,"WebSocket collector gets all five wood and one stone")
+	await settle(live())
+	var notices:=alpha.notices.filter(func(row):return str(row[0]).begins_with("撿到 "))
+	expect(notices==[["撿到 木材 +5、石材 +1",true]],"One private message sums both bundles (got %s)"%str(notices))
+	expect(not beta.notices.any(func(row):return str(row[0]).begins_with("撿到 ")),"Same-region observer does not get the collector's notice")
+	for client in [alpha,beta]:
+		var pickups:Array=client.received.values().filter(func(event):return event.tool=="gather_pickup" and int(event.n)>last_event)
+		expect(pickups.size()==2 and pickups.any(func(event):return Vector2i(event.x,event.y)==cell and event.items==["wood"])
+			and pickups.any(func(event):return Vector2i(event.x,event.y)==next_cell and event.items==["wood","stone"]),
+			"%s still receives distinct animations and item kinds from both tiles"%client.label)
 
 func verify_view_interest()->void:
 	var player:Dictionary=server.world.state.players[BETA]

@@ -1452,11 +1452,11 @@ func home_layer(field: String) -> Variant:
 func order_board(token: String,channel:="village") -> Dictionary:
 	return order_boards(token,[channel]).get(channel,{})
 
-func order_boards(token:String,channels:Array[String]) -> Dictionary:
+func order_boards(token:String,channels:Array[String],stations:Variant=null) -> Dictionary:
 	var person: Dictionary = state.players.get(token, {})
 	if person.is_empty():return {}
 	var now := float(state.time)
-	var contexts:=ORDER_CATALOG.contexts_from_world(self,token,channels)
+	var contexts:=ORDER_CATALOG.contexts_from_world(self,token,channels,stations)
 	var boards:={}
 	for channel in channels:
 		var view:=ORDER_CATALOG.snapshot(person.get("orders",{}),now,contexts[channel])

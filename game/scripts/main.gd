@@ -207,6 +207,7 @@ var address_input:LineEdit
 var key_input:LineEdit
 var port_input:LineEdit
 var room_join_status:Label
+var local_open_status:Label
 var room_join_pending:=false
 var toast_time:=0.0
 var toast_success:=true
@@ -1954,6 +1955,7 @@ func _world_pointer_allowed(point:Vector2) -> bool:
 
 func _host(lan:bool,mode:="life") -> void:
 	_clear_room_join_status()
+	if is_instance_valid(local_open_status):local_open_status.hide()
 	# Ordinary solo play only needs a private loopback connection. Let the OS
 	# choose its port so a friend's room cannot prevent opening a local save.
 	var requested_port:=port_input.text if lan else arg_value("port","")
@@ -1971,6 +1973,7 @@ func _host(lan:bool,mode:="life") -> void:
 
 func _join() -> void:
 	_clear_room_join_status()
+	if is_instance_valid(local_open_status):local_open_status.hide()
 	var address:=address_input.text.strip_edges()
 	var websocket:=address.begins_with("ws://") or address.begins_with("wss://")
 	if address.is_empty() or (address.contains("://") and not websocket):
@@ -2505,6 +2508,13 @@ func _action_completed(sequence:int,action:String,result:Dictionary) -> void:
 		modal.complete(result)
 
 func _notice(message:String,success:bool) -> void:
+	if message==Session.SAVE_UNREADABLE_NOTICE and local_mode and not playing and is_instance_valid(local_open_status):
+		local_open_status.text="小島存檔無法讀取。原檔已保留，請先備份存檔再處理。"
+		local_open_status.show()
+		if is_instance_valid(toast):toast.hide()
+		toast_time=0.0
+		print("NOTICE "+message)
+		return
 	var legacy_room_rejection:bool=room_join_pending and message==session.LEGACY_ROOM_REJECTION_NOTICE
 	var room_version_help:bool=legacy_room_rejection or message==session.VERSION_MISMATCH_NOTICE
 	if room_join_pending and not playing and not success:
@@ -5826,6 +5836,7 @@ func _map_menu(return_to_ticket:=Callable(),return_caption:="返回旅途車票"
 		return
 	if at_home:_home_walk_controls(col)
 	elif session.snapshot.get("region_id")==World.QIGU.REGION:_qigu_walk_controls(col)
+	elif session.snapshot.get("region_id")==World.DRAGON_BANK.REGION and session.snapshot.get("picnic",false):_dragon_bank_walk_controls(col)
 	var map_heading:Node=col.get_parent().get_parent().get_child(0) if village_art_preview else col.get_child(0)
 	var trip_link:Button
 	if return_to_ticket.is_valid():
@@ -5891,6 +5902,32 @@ func _qigu_map_target(site:String="") -> void:
 	var deck:=modal.find_child("QiguMapDeck",true,false) as Button
 	next.set_pressed_no_signal(site.is_empty())
 	deck.set_pressed_no_signal(site=="deck")
+
+func _dragon_bank_walk_controls(col:VBoxContainer)->void:
+	var bank:=World.DRAGON_BANK
+	var controls:=HFlowContainer.new()
+	controls.add_theme_constant_override("h_separation",8)
+	col.add_child(controls)
+	col.move_child(controls,map_view.get_index())
+	var choices:={}
+	var map:=map_view
+	for site:String in ["board"]+bank.SITE_IDS:
+		var route:=button(bank.TITLES.get(site,"端午公告牌"),map.select_home_route.bind(bank.PREFIX+site))
+		route.name="DragonBankRoute_"+site
+		route.toggle_mode=true
+		controls.add_child(route)
+		choices[site]=route
+	var status:=label("",15)
+	status.name="DragonBankRouteStatus"
+	col.add_child(status)
+	col.move_child(status,map_view.get_index())
+	map.home_route_hint.connect(func(message:String):
+		status.text=message
+		var available:=bank.sites(map.data)
+		for site:String in choices:
+			choices[site].visible=site=="board" or available.has(site)
+			choices[site].set_pressed_no_signal(map.home_route==bank.PREFIX+site))
+	map.select_home_route(bank.PREFIX+"board")
 
 func _home_walk_controls(col:VBoxContainer)->void:
 	modal.set_meta("home_walk_routes",true)
@@ -6114,7 +6151,7 @@ func _open_inventory_grid() -> void:
 	backpack.ginger_tea_replace_requested.connect(func():session.perform("drink_ginger_tea",Vector2i.ZERO,World.MEAL_BUFF.CONFIRM))
 	backpack.meal_requested.connect(func(dish:String):session.perform(World.KITCHEN_STOVE.EAT_ACTION,Vector2i.ZERO,dish))
 	backpack.rope_requested.connect(func():session.perform("handcraft_rope",Vector2i.ZERO))
-	backpack.setup(session.snapshot,session.own_id,hud.theme,binding_label)
+	backpack.setup(session.snapshot,session.own_id,hud.theme,binding_label,controller_navigation)
 	backpack.layout_for(get_viewport().get_visible_rect().size)
 	LifeShell.reveal(self,backpack)
 	_layout_preview.call_deferred()

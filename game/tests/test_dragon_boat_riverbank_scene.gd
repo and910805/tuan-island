@@ -115,6 +115,39 @@ func rotation()->void:
 	await capture("06-even-year")
 	await key(KEY_ESCAPE)
 
+func market_walk_map()->void:
+	await key(KEY_M)
+	await settle()
+	var map:Variant=app.map_view
+	var snacks:=button("DragonBankRoute_snacks")
+	var status:=app.modal.find_child("DragonBankRouteStatus",true,false) as Label
+	if not check(is_instance_valid(map) and snacks!=null and is_instance_valid(status),"The local map offers the riverbank walking routes"):return
+	if not await press("DragonBankRoute_snacks"):return
+	var start:=Vector2i(point().floor())
+	var before:Vector2i=snapshot_sites().snacks
+	var route_cells:Array[Vector2i]=map.home_route_cells
+	if not check(route_cells.size()>=2 and route_cells[0]==start and route_cells[-1].distance_to(before)==1.0,"The marked route runs from the player to a tile beside the snack stand"):return
+	for i in range(1,route_cells.size()):
+		check(world._activity_can_step(player_id,route_cells[i-1],route_cells[i]),"Each marked tile is walkable under the actual world rules")
+	check(status.text.contains(Bank.TITLES.snacks) and snacks.button_pressed,"The active path labels the selected snack stand")
+	await capture("00-market-route")
+	world.switch_region(Festival.REGION)
+	var objects:Dictionary=world.state.objects
+	var blocked:=World.key(before)
+	objects[blocked]={"type":"chair","owner":player_id,"items":{}}
+	refresh()
+	await settle()
+	var after:Vector2i=snapshot_sites().snacks
+	route_cells=map.home_route_cells
+	check(after!=before and route_cells.size()>=2 and route_cells[-1].distance_to(after)==1.0 and blocked!=World.key(route_cells[-1]),"The open map reroutes to the stand's spare position")
+	objects.erase(blocked)
+	await set_day(1,Festival.OPEN_LAST+1)
+	check(not snacks.visible and map.home_route_cells.is_empty(),"Closing the festival hides the stand route while the map stays open")
+	var board:=button("DragonBankRoute_board")
+	check(board!=null and board.visible,"The replay day keeps the path to the festival board")
+	await key(KEY_ESCAPE)
+	await set_day(1,SUMMER_4)
+
 func replay_day()->void:
 	await set_day(1,Festival.OPEN_LAST+1)
 	check(not Bank.is_public(app.session.snapshot),"Replay day closes the market")
@@ -145,6 +178,7 @@ func exercise()->void:
 	var sites:=snapshot_sites()
 	check(sites.size()==3 and sites.has("snacks") and sites.has("crafts") and sites.has("host"),"Snack, craft and host sites are present")
 	check(Bank.points(app.session.snapshot).size()==3,"Three interaction points are published")
+	await market_walk_map()
 	await shop_buy("snacks",DUMPLING,24)
 	await shop_buy("crafts",SACHET_ODD,90)
 	await host_actions()

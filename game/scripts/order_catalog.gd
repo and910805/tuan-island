@@ -185,10 +185,10 @@ static func validate_catalog() -> Array:
 static func context_from_world(world, token: String, channel := "village") -> Dictionary:
 	return contexts_from_world(world,token,[channel])[channel]
 
-static func contexts_from_world(world,token:String,channels:Array[String]) -> Dictionary:
+static func contexts_from_world(world,token:String,channels:Array[String],stations:Variant=null) -> Dictionary:
 	var state: Dictionary = world.state
 	var home:={"roofs":world.home_layer("roofs"),"crops":world.home_layer("crops"),"objects":world.home_layer("objects")}
-	var base:=context_from_layers(state,home.roofs,home.crops,home.objects,token,world.CROP_SEASONS)
+	var base:=context_from_layers(state,home.roofs,home.crops,home.objects,token,world.CROP_SEASONS,stations)
 	var contexts:={}
 	for channel in channels:
 		# Each channel gets its own pantry, since field supply is added per board.
@@ -227,20 +227,27 @@ static func _add_field_supply(ctx:Dictionary,field:Dictionary,token:String,kinds
 		ctx.pantry[kind]+=harvests*int(crop.yield)
 
 
-static func context_from_layers(state: Dictionary, roofs: Variant, crops: Variant, objects: Variant,
-		token: String, crop_seasons: Dictionary) -> Dictionary:
+## Group the station facts once for one broadcast. Owner keys stay on the host.
+static func station_access(objects:Variant,recipient:Variant=null) -> Dictionary:
 	var stations := {}
+	var jam_owners := {}
 	if objects is Dictionary:
 		for obj: Variant in (objects as Dictionary).values():
 			if not obj is Dictionary:continue
 			var kind:=str(obj.get("type",""))
-			if kind=="jam_pot" and obj.get("owner")==token:
-				stations[kind]=true
+			if kind=="jam_pot" and (recipient==null or obj.get("owner")==recipient):
+				jam_owners[obj.get("owner")]=true
 			elif kind=="stove" or kind=="bench" or kind=="mill":
 				stations[kind]=true
 			else:continue
-			if stations.size()==4:break
-	var station_list: Array = stations.keys()
+			if recipient!=null and stations.size()==3 and jam_owners.has(recipient):break
+	return {"common":stations,"jam_owners":jam_owners}
+
+static func context_from_layers(state: Dictionary, roofs: Variant, crops: Variant, objects: Variant,
+		token: String, crop_seasons: Dictionary,stations:Variant=null) -> Dictionary:
+	var access:Dictionary=stations if stations is Dictionary else station_access(objects,token)
+	var station_list:Array=access.common.keys()
+	if access.jam_owners.has(token):station_list.append("jam_pot")
 	station_list.sort()
 	var context:=make_context(int(WEATHER.day_index(state.get("time", 0.0))), state.get("board", false) == true,
 		own_greenhouse(roofs, crops, token, objects), station_list, crop_seasons)

@@ -9,6 +9,7 @@ const BlueprintProtocol = preload("res://scripts/blueprint_protocol.gd")
 const SnapshotWire = preload("res://scripts/snapshot_wire.gd")
 const CropSprites = preload("res://scripts/crop_sprite_art.gd")
 const ViewProjection = preload("res://scripts/view_projection.gd")
+const SAVE_UNREADABLE_NOTICE := "存檔無法讀取，已保留原檔，沒有建立新檔覆蓋。"
 ## 45: chapter 4 Beimen cooperative salt pans (save 26): beimen region, sea_salt,
 ## salt machine kits, salt_grilled_fish; salt_* actions through request_action
 ## (gate/rake/install/uninstall/auto_cfg/order/box_take correlated; extras use the
@@ -354,7 +355,7 @@ func host(port:int, nickname:String, save_file:String, key_value:String="", bind
 	multiplayer.server_relay=false
 	world=World.new()
 	if not world.load_world(save_file):
-		notice.emit("存檔無法讀取，已保留原檔，沒有建立新檔覆蓋。",false)
+		notice.emit(SAVE_UNREADABLE_NOTICE,false)
 		world=null
 		if membership == null:write_guard.release()
 		return ERR_FILE_CORRUPT
@@ -779,12 +780,7 @@ func _server_tick(dt:float) -> void:
 			var notice:="北門鹽田的資料出現異常，世界已暫停以保護進度，請管理員檢查世界資料後重新開啟。" if world.step_error==World.STEP_FAIL_SALT else "設備保存失敗，世界已暫停操作，請檢查儲存空間後重新進入。"
 			for id in peers:_send_notice(id,notice,false)
 			return
-		for pickup in world.gather_pickup_events:
-			_record_tool_action(pickup.token,"gather_pickup",pickup.tile,"",pickup.items.keys())
-			var parts:=PackedStringArray()
-			for item:String in pickup.items:parts.append("%s +%d"%[World.NAMES[item],pickup.items[item]])
-			for id in peers:
-				if peers[id]==pickup.token:_send_notice(id,"撿到 "+"、".join(parts),true)
+		if not world.gather_pickup_events.is_empty():_publish_gather_pickups()
 		var move_started:=_t090_begin()
 		var solo_before:=_solo_pose()
 		for id in peers:
@@ -834,6 +830,21 @@ func _server_tick(dt:float) -> void:
 		for id in identities.keys():
 			if (periodic or not identity_allows_play(id)) and not identity_requests.has(id):
 				identity_request(id, "validate", {"admission_id": identities[id].admission_id})
+
+func _publish_gather_pickups() -> void:
+	var by_collector:Dictionary={}
+	for pickup in world.gather_pickup_events:
+		_record_tool_action(pickup.token,"gather_pickup",pickup.tile,"",pickup.items.keys())
+		if not by_collector.has(pickup.token):by_collector[pickup.token]={}
+		var totals:Dictionary=by_collector[pickup.token]
+		for item:String in pickup.items:
+			totals[item]=int(totals.get(item,0))+int(pickup.items[item])
+	for id in peers:
+		if not by_collector.has(peers[id]):continue
+		var totals:Dictionary=by_collector[peers[id]]
+		var parts:=PackedStringArray()
+		for item:String in totals:parts.append("%s +%d"%[World.NAMES[item],totals[item]])
+		_send_notice(id,"撿到 "+"、".join(parts),true)
 
 func _publish_periodic_snapshots(dt:float) -> void:
 	broadcast_clock+=dt
@@ -2573,7 +2584,10 @@ func _snapshot_data(id:int,plan:Dictionary) -> Dictionary:
 	if data.get("wangan_star_walk",false):order_channels.append("dock")
 	if data.region_id==World.REGIONS.LANYANG and data.get("lanyang_life",{}).get("repaired",false):
 		order_channels.append("lanyang")
-	var order_boards:Dictionary=world.order_boards(route_actor,order_channels)
+	var order_stations:Variant=null
+	if _bcast_active:
+		order_stations=_shared("order_station_access",func():return World.ORDER_CATALOG.station_access(world.home_layer("objects")))
+	var order_boards:Dictionary=world.order_boards(route_actor,order_channels,order_stations)
 	data.order_board=order_boards.get("village",{})
 	if "dock" in order_channels:data.dock_order_board=order_boards.get("dock",{})
 	if "lanyang" in order_channels:data.lanyang_order_board=order_boards.get("lanyang",{})

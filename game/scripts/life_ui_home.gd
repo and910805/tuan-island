@@ -68,6 +68,11 @@ static func make_menu(app) -> void:
 	var adventure:Button=app.button("開啟冒險小島",func():app._host(false,"adventure"))
 	adventure.name="TitleAdventure"
 	content.add_child(adventure)
+	app.local_open_status=app.label("",15)
+	app.local_open_status.name="LocalOpenStatus"
+	app.local_open_status.add_theme_color_override("font_color",Color("853e2b"))
+	app.local_open_status.hide()
+	content.add_child(app.local_open_status)
 	var identity:Button=app.button("封測島嶼",app._open_identity)
 	identity.icon=Shell.icon("letter")
 	content.add_child(identity)

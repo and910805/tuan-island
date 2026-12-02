@@ -119,6 +119,15 @@ func run() -> void:
 		var first := await focus_ok(app, tag + " first press")
 		await shot("%s-2-after-first-dpad" % tag, first)
 		if tag == "inventory":
+			var inventory = app.modal
+			expect(inventory.control_hint.text.contains("B 返回") and not inventory.control_hint.text.contains("Esc"), "Inventory shows gamepad controls after D-pad input")
+			var keyboard := InputEventKey.new()
+			keyboard.keycode = KEY_SHIFT
+			keyboard.pressed = true
+			root.push_input(keyboard)
+			await settle()
+			expect(inventory.control_hint.text.contains("Tab / Esc 返回") and not inventory.control_hint.text.contains("右搖桿"), "Inventory switches to keyboard and mouse instructions")
+			await shot("inventory-keyboard-hint")
 			# The held-only grid has one slot on the second row. Reaching its bottom is valid.
 			await tap(JOY_BUTTON_DPAD_UP)
 			await settle()
@@ -133,8 +142,21 @@ func run() -> void:
 			var bottom := await focus_ok(app, "inventory down to the short row")
 			expect(bottom == first and bottom != adjacent, "Down selects the nearest item on a short final row")
 			await shot("inventory-3-short-row", bottom)
-			app._close_modal()
+			for i in 3:
+				await tap(JOY_BUTTON_DPAD_UP)
+			var filter := await focus_ok(app, "inventory header filter")
+			expect(filter == inventory.catalogue_toggle, "Up from the first category reaches the catalogue toggle")
+			await tap(JOY_BUTTON_DPAD_RIGHT)
+			var close := await focus_ok(app, "inventory header Close")
+			expect(close == inventory.find_child("CloseInventory", true, false), "Right moves from the filter to Close")
+			await shot("inventory-4-close-focus", close)
+			await tap(JOY_BUTTON_DPAD_DOWN)
+			var category := await focus_ok(app, "inventory last category")
+			expect(category == inventory.tabs.back(), "Down from Close reaches the last category")
+			await tap(JOY_BUTTON_DPAD_UP)
+			await tap(JOY_BUTTON_A)
 			await settle()
+			expect(app.modal == null, "A closes the inventory from the header button")
 			continue
 		var moved := 0
 		var last := first

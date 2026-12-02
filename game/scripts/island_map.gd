@@ -375,6 +375,9 @@ func _festival_destination() -> Dictionary:
 	return {}
 
 func refresh_home_route()->void:
+	if data.get("region_id")==World.DRAGON_BANK.REGION and home_route.begins_with(World.DRAGON_BANK.PREFIX):
+		_refresh_dragon_bank_route()
+		return
 	if home_route.is_empty() or data.get("region_id","home")!="home":
 		home_route_cells.clear()
 		home_route_hint.emit("選一個地點，看看可以怎麼走。")
@@ -436,6 +439,33 @@ func refresh_home_route()->void:
 	if not home_route_cells.is_empty():home_route_cells.push_front(start)
 	var guidance:="已到%s"%summary if start in goals else ("%s · 步行 %d 格"%[summary,home_route_cells.size()-1] if not home_route_cells.is_empty() else "目前沒有通往%s的路。"%summary)
 	if home_route=="river" and not bridge:guidance+=" · 修好橋後可往東岸"
+	home_route_hint.emit(guidance)
+
+func _refresh_dragon_bank_route()->void:
+	var sites:=World.DRAGON_BANK.sites(data)
+	var site:=home_route.trim_prefix(World.DRAGON_BANK.PREFIX)
+	var person:Dictionary=data.get("players",{}).get(own_id,{})
+	if person.is_empty() or not data.get("picnic",false) or (site!="board" and not sites.has(site)):
+		home_route_cells.clear()
+		home_route_stamp.clear()
+		home_route_hint.emit("這個攤位目前未開放，可到端午公告牌查看活動。")
+		return
+	var target:Vector2i=World.DRAGON_BOAT.DOCK if site=="board" else sites[site]
+	var start:=Vector2i(Vector2(person.x,person.y).floor())
+	var stamp:=[start,own_id,target,sites,hash(data.get("objects",{})),hash(data.get("edges",{})),
+		hash(data.get("ground",{})),hash(data.get("forest",{})),hash(data.get("removed",{}))]
+	if stamp==home_route_stamp:return
+	home_route_stamp=stamp
+	var goals:Array[Vector2i]=[]
+	for offset:Vector2i in [Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP]:
+		goals.append(target+offset)
+	var local:=World.new()
+	local.state=data
+	local._region=World.DRAGON_BANK.REGION
+	home_route_cells=local.walk_route(own_id,start,goals,Rect2i(Vector2i.ZERO,World.SIZE))
+	if not home_route_cells.is_empty():home_route_cells.push_front(start)
+	var title:String=World.DRAGON_BANK.TITLES.get(site,"端午公告牌")
+	var guidance:="已到%s"%title if start in goals else ("%s · 步行 %d 格"%[title,home_route_cells.size()-1] if not home_route_cells.is_empty() else "目前沒有通往%s的路。"%title)
 	home_route_hint.emit(guidance)
 
 func draw_home_route(origin:Vector2)->void:
@@ -707,6 +737,7 @@ func _draw() -> void:
 		else:
 			draw_return_sign(origin,origin+(Vector2(sign_info.cell)+Vector2(0.5,0.5))*SCALE,sign_info.hint)
 	# Landmarks are separate from player markers so nobody's location is hidden.
+	if region==World.DRAGON_BANK.REGION:draw_home_route(origin)
 	if region=="home":
 		draw_home_route(origin)
 		if home_route.begins_with(World.ROAD_PROJECT.ROUTE_PREFIX):

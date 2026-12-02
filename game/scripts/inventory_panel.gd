@@ -51,12 +51,15 @@ var warmth_left:=0.0
 var meal_effect:Dictionary={}
 var replace_armed:=""
 var notice: Label
+var control_hint: Label
+var using_controller:=false
 var binding_name:Callable
 var layout_bounds:=Vector2.ZERO
 var tray_overhead:=0.0
 
-func setup(snapshot: Dictionary, own_id: String, base_theme: Theme, key_name:Callable=Callable()) -> void:
+func setup(snapshot: Dictionary, own_id: String, base_theme: Theme, key_name:Callable=Callable(), controller:bool=false) -> void:
 	binding_name=key_name
+	using_controller=controller
 	theme = PixelTheme.make(base_theme)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_theme_stylebox_override("panel", LifeTheme.panel_style())
@@ -80,6 +83,7 @@ func setup(snapshot: Dictionary, own_id: String, base_theme: Theme, key_name:Cal
 	balance = make_label("", 20)
 	header.add_child(balance)
 	var close := Button.new()
+	close.name = "CloseInventory"
 	close.text = "關閉"
 	close.custom_minimum_size = Vector2(72, 34)
 	close.pressed.connect(func(): close_requested.emit())
@@ -101,6 +105,9 @@ func setup(snapshot: Dictionary, own_id: String, base_theme: Theme, key_name:Cal
 		tab.pressed.connect(select_category.bind(index))
 		tab_bar.add_child(tab)
 		tabs.append(tab)
+	for tab in tabs:
+		tab.focus_neighbor_top=tab.get_path_to(close if tab==tabs.back() else catalogue_toggle)
+	close.focus_neighbor_bottom=close.get_path_to(tabs.back())
 	var content := HBoxContainer.new()
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 14)
@@ -151,10 +158,10 @@ func setup(snapshot: Dictionary, own_id: String, base_theme: Theme, key_name:Cal
 	notice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	notice.hide()
 	body.add_child(notice)
-	var hint := make_label("方向鍵選物品 · X 前往物品操作 · 右搖桿閱讀詳情 · %s / Esc 返回"%key("inventory","Tab"), 15)
-	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(hint)
+	control_hint=make_label("",15)
+	control_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	control_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(control_hint)
 	refresh(snapshot, own_id)
 	select_category(0)
 	minimum_size_changed.connect(_fit_panel)
@@ -167,13 +174,37 @@ func _focus_initial_item(item:String) -> void:
 	scroller.follow_focus=true
 
 func _input(event:InputEvent) -> void:
-	if not is_visible_in_tree() or not event is InputEventJoypadButton or not event.pressed or event.button_index!=JOY_BUTTON_X:return
+	if not is_visible_in_tree() or not is_instance_valid(control_hint):return
+	var controller:=using_controller
+	if event is InputEventJoypadButton and event.pressed:
+		controller=true
+	elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y] and absf(event.axis_value)>0.25:
+		controller=true
+	elif (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed():
+		controller=false
+	elif event is InputEventMouseMotion and event.relative.length_squared()>=16.0:
+		controller=false
+	if controller!=using_controller:
+		using_controller=controller
+		_update_control_hint()
+	if not event is InputEventJoypadButton or not event.pressed or event.button_index!=JOY_BUTTON_X:return
 	if selected_id.is_empty() or get_viewport().gui_get_focus_owner()!=slots.get(selected_id):return
+	var action:=_item_action()
+	if action!=null:
+		action.grab_focus()
+		get_viewport().set_input_as_handled()
+
+func _item_action() -> Button:
 	for action in [eat_rice_ball,craft_rope]:
-		if action.visible and not action.disabled:
-			action.grab_focus()
-			get_viewport().set_input_as_handled()
-			return
+		if action.visible and not action.disabled:return action
+	return null
+
+func _update_control_hint() -> void:
+	if using_controller:
+		var action:="X 前往物品操作 · " if _item_action()!=null else ""
+		control_hint.text="方向鍵選道具 · %s右搖桿捲動詳情 · B 返回"%action
+	else:
+		control_hint.text="點選道具查看詳情 · %s / Esc 返回"%key("inventory","Tab")
 
 func _unhandled_input(event:InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel") or not is_visible_in_tree():return
@@ -270,7 +301,9 @@ func select_item(id: String) -> void:
 	selected_id = id
 	for item in slots:
 		slots[item].set_selected(item == id)
-	if not id.is_empty():tabs[category].focus_neighbor_bottom = tabs[category].get_path_to(slots[id])
+	if not id.is_empty():
+		for tab in tabs:
+			tab.focus_neighbor_bottom=tab.get_path_to(slots[id])
 	update_details()
 
 func link_focus() -> void:
@@ -279,12 +312,12 @@ func link_focus() -> void:
 		if slot.visible:
 			visible_slots.append(slot)
 	var tab:=tabs[category]
-	tab.focus_neighbor_top=tab.get_path_to(catalogue_toggle)
 	catalogue_toggle.focus_neighbor_bottom=catalogue_toggle.get_path_to(tab)
 	var selected_slot:Control=slots.get(selected_id)
 	var tab_target:Control=selected_slot if is_instance_valid(selected_slot) and selected_slot.visible else tab
 	if tab_target==tab and not visible_slots.is_empty():tab_target=visible_slots[0]
-	tab.focus_neighbor_bottom=tab.get_path_to(tab_target)
+	for category_tab in tabs:
+		category_tab.focus_neighbor_bottom=category_tab.get_path_to(category_tab if tab_target==tab else tab_target)
 	for i in visible_slots.size():
 		var slot := visible_slots[i]
 		var column := i % grid.columns
@@ -411,6 +444,7 @@ func update_details() -> void:
 	craft_rope.disabled=int(inventory.get("fiber",0))<World.ROPE_FIBER_COST
 	for action in [eat_rice_ball,craft_rope]:
 		if action.visible and not id.is_empty():action.focus_neighbor_left=action.get_path_to(slots[id])
+	_update_control_hint()
 
 ## True when eating `id` here would replace a different active meal effect (needs confirmation).
 func meal_conflict(id:String) -> bool:

@@ -195,6 +195,7 @@ func check_inventory_panel() -> void:
 	panel.slots["fiber"].grab_focus()
 	var crafted := [0]
 	panel.rope_requested.connect(func(): crafted[0]+=1)
+	expect(panel.control_hint.text.contains("X 前往物品操作"),"inventory: gamepad hint shows the available craft shortcut")
 	await tap(JOY_BUTTON_X)
 	expect(focus_owner()==panel.craft_rope,"inventory: X moves from selected fiber to the craft action")
 	await tap(JOY_BUTTON_A)
@@ -202,22 +203,23 @@ func check_inventory_panel() -> void:
 	await tap(JOY_BUTTON_DPAD_LEFT)
 	expect(focus_owner()==panel.slots["fiber"],"inventory: left returns to the selected slot")
 
-	# Close: A on the header button works; B relies on main's Escape-only routing.
-	var close_button: Button = null
-	for node in panel.find_children("*", "Button", true, false):
-		if node.text == "關閉":
-			close_button = node
-	expect(close_button != null, "inventory: close button exists")
+	var close_button := panel.find_child("CloseInventory",true,false) as Button
 	panel.tabs[0].grab_focus()
 	await process_frame
 	await tap(JOY_BUTTON_DPAD_UP)
-	gap("C4-inv-close-reach", focus_owner() == close_button,
-		"inventory: d-pad up from the tab row does not reach 關閉 (no explicit neighbour; geometric search)")
-	if close_button:
-		close_button.grab_focus()
-		await process_frame
-		await tap(JOY_BUTTON_A)
-		expect(closes[0] == 1, "inventory: A on 關閉 emits close_requested")
+	expect(focus_owner()==panel.catalogue_toggle,"inventory: up from the first tab reaches the catalogue toggle")
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	expect(close_button!=null and focus_owner()==close_button,"inventory: right from the catalogue toggle reaches Close")
+	await tap(JOY_BUTTON_DPAD_DOWN)
+	expect(focus_owner()==panel.tabs.back(),"inventory: down from Close reaches the last category")
+	await tap(JOY_BUTTON_DPAD_DOWN)
+	expect(focus_owner()==panel.slots[panel.selected_id],"inventory: down from an inactive category reaches the current grid")
+	await tap(JOY_BUTTON_DPAD_UP)
+	await tap(JOY_BUTTON_DPAD_UP)
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	expect(focus_owner()==close_button,"inventory: can return to Close from the grid")
+	await tap(JOY_BUTTON_A)
+	expect(closes[0] == 1, "inventory: A on 關閉 emits close_requested")
 	panel.slots[panel.selected_id].grab_focus()
 	await process_frame
 	var before: int = closes[0]
